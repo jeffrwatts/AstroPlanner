@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+Significant decisions are recorded here as short, numbered documents. Each ADR states the
+context, the decision and its consequences. ADRs are immutable once accepted; a later ADR
+supersedes an earlier one rather than editing it.
+
+To add one, copy [`0000-template.md`](0000-template.md) to `NNNN-short-title.md` using the
+next free number, and link it from the PR that implements it.
+
+| ADR | Title | Status |
+|-----|-------|--------|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-kotlin-multiplatform-build.md) | Kotlin Multiplatform build setup | Accepted |
+| [0003](0003-ci-on-github-actions.md) | CI on GitHub Actions | Accepted |

@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+
+# Gradle / Kotlin / Android
+.gradle/
+build/
+.kotlin/
+local.properties
+*.iml
+.idea/
+captures/
+*.apk
+*.aab
+
+# Xcode / iOS
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# Secrets and signing material (held by CI only)
+.env
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+sentry.properties
+
+# Local, uncommitted agent notes
+CLAUDE.local.md
