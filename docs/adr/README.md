@@ -17,3 +17,4 @@ next free number, and link it from the PR that implements it.
 | [0006](0006-data-layer-organized-by-data-type.md) | Organize the data layer by data type, not by screen | Accepted |
 | [0007](0007-dependency-injection-with-koin.md) | Dependency injection with Koin | Proposed |
 | [0008](0008-shared-viewmodels-and-ui-state.md) | Shared ViewModels and UI state | Proposed |
+| [0009](0009-release-pipeline-to-play-internal.md) | Release pipeline to the Play internal track | Proposed |
