@@ -12,3 +12,6 @@ next free number, and link it from the PR that implements it.
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-kotlin-multiplatform-build.md) | Kotlin Multiplatform build setup | Accepted |
 | [0003](0003-ci-on-github-actions.md) | CI on GitHub Actions | Accepted |
+| [0004](0004-networking-with-ktor.md) | Networking with Ktor and kotlinx.serialization | Accepted |
+| [0005](0005-offline-first-data-with-room.md) | Offline-first data with Room KMP | Accepted |
+| [0006](0006-data-layer-organized-by-data-type.md) | Organize the data layer by data type, not by screen | Accepted |
