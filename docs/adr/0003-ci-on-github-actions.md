@@ -18,7 +18,10 @@ contributors and agents.
 - `gradle/actions/setup-gradle` provides Gradle caching and validates the wrapper JAR checksum.
 - The workflow token is read-only (`permissions: contents: read`). Release workflows will be
   separate and will read secrets only through protected GitHub Environments.
-- Test and lint reports are uploaded as artifacts when a run fails.
+- Every run lists each test and its result on the run's Summary page, and uploads the HTML
+  test and lint reports as an artifact kept for 7 days. The summary step fails the run if no
+  test results are found, so tests that silently stop running are caught.
+- Third-party actions (outside `actions/*` and `gradle/*`) are pinned to a commit SHA.
 
 ## Consequences
 

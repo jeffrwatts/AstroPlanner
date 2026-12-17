@@ -31,11 +31,25 @@ jobs:
       - name: Check and assemble
         run: ./gradlew check :androidApp:assembleDebug
 
+      # Lists every test and its result on the run's Summary page, and annotates failures.
+      # annotate_only writes to the job summary instead of creating a separate check run,
+      # so the workflow token stays read-only. Third-party action pinned to a commit SHA.
+      - name: Test summary
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
+        with:
+          report_paths: '**/build/test-results/**/TEST-*.xml'
+          annotate_only: true
+          detailed_summary: true
+          include_passed: true
+          require_tests: true
+
       - name: Upload reports
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: reports
+          retention-days: 7
           path: |
             **/build/reports/
             **/build/test-results/
