@@ -19,7 +19,9 @@ Android Studio locally.
     data layers. Further modules are split out by feature and layer once there is more than one
     feature.
   - `:androidApp` — the Android application with the Jetpack Compose UI.
-- **Toolchain:** JDK 21 via `jvmToolchain(21)`; Gradle 9.9.1 via the wrapper; Kotlin 2.4.20;
+- **Toolchain:** JDK 21 via `jvmToolchain(21)`, and for the Gradle daemon itself via
+  `gradle/gradle-daemon-jvm.properties` (regenerate with `./gradlew updateDaemonJvm` when the JDK
+  changes); Gradle 9.9.1 via the wrapper; Kotlin 2.4.20;
   AGP 9.4.1. AGP is held at the newest version the current stable Android Studio syncs, and the
   two are upgraded together.
 - **SDK levels:** `minSdk` 26, `compileSdk`/`targetSdk` 37.
