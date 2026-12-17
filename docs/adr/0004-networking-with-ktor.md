@@ -1,6 +1,6 @@
 # 0004. Networking with Ktor and kotlinx.serialization
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

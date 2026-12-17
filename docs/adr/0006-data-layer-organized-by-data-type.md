@@ -1,6 +1,6 @@
 # 0006. Organize the data layer by data type, not by screen
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 
 ## Context

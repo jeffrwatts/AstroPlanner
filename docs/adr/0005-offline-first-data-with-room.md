@@ -1,6 +1,6 @@
 # 0005. Offline-first data with Room KMP
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context
