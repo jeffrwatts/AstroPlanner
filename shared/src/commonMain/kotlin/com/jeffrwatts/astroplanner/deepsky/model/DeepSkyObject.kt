@@ -1,4 +1,4 @@
-package com.jeffrwatts.astroplanner.catalog.model
+package com.jeffrwatts.astroplanner.deepsky.model
 
 /** A deep-sky photography target from the catalog. */
 data class DeepSkyObject(

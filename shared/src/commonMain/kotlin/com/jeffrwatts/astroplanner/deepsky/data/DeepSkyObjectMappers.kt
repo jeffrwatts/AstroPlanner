@@ -1,9 +1,9 @@
-package com.jeffrwatts.astroplanner.catalog.data
+package com.jeffrwatts.astroplanner.deepsky.data
 
-import com.jeffrwatts.astroplanner.catalog.data.local.DeepSkyObjectEntity
-import com.jeffrwatts.astroplanner.catalog.data.network.NetworkDeepSkyObject
-import com.jeffrwatts.astroplanner.catalog.model.DeepSkyObject
-import com.jeffrwatts.astroplanner.catalog.model.ObjectType
+import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
+import com.jeffrwatts.astroplanner.deepsky.data.network.NetworkDeepSkyObject
+import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 
 internal fun NetworkDeepSkyObject.toEntity() = DeepSkyObjectEntity(
     objectId = objectId,

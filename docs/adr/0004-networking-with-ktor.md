@@ -20,7 +20,7 @@ shared module, so it must run on Android and iOS.
   - `ignoreUnknownKeys = true`, so the server can add fields without breaking installed apps;
   - a 30-second request timeout.
 - Each remote endpoint gets its own network data source behind an interface (for example
-  `CatalogNetworkDataSource`). It returns network DTOs (`Network*` classes) that never leave
+  `DeepSkyObjectNetworkDataSource`). It returns network DTOs (`Network*` classes) that never leave
   the data layer.
 - Repositories map transport and parsing failures (`IOException`, `ResponseException`,
   serialization errors) to domain error types. Other exceptions propagate to crash reporting.

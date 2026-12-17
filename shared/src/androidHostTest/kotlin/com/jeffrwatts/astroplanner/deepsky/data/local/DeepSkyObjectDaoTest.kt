@@ -1,4 +1,4 @@
-package com.jeffrwatts.astroplanner.catalog.data.local
+package com.jeffrwatts.astroplanner.deepsky.data.local
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -35,7 +35,7 @@ class DeepSkyObjectDaoTest {
     }
 
     @Test
-    fun replaceAllRemovesObjectsMissingFromNewCatalog() = runTest {
+    fun replaceAllRemovesObjectsMissingFromNewList() = runTest {
         dao.insertAll(listOf(entity("old", "Old")))
 
         dao.replaceAll(listOf(entity("new", "New", constellation = null)))

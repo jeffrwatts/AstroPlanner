@@ -18,8 +18,8 @@ that the local database owns business data. A database library is needed for the
 - **Offline-first repositories.** Reads always come from the database (`Flow`); a refresh
   writes network data into the database, and observers update from there. A failed refresh
   leaves the cached data untouched and reports an error.
-- The catalog refresh replaces the whole table in one transaction, since the feed is the
-  complete catalog (about 100 rows).
+- The deep-sky object refresh replaces the whole table in one transaction, since the feed is
+  the complete list (about 100 rows).
 - Exported schemas in `shared/schemas/` are committed, so every schema change shows up in review
   and future migrations can be tested against real past schemas.
 - Testing: repository logic is tested in common code against fake data sources. DAO SQL is

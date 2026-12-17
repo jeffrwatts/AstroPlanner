@@ -5,8 +5,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import com.jeffrwatts.astroplanner.catalog.data.local.DeepSkyObjectDao
-import com.jeffrwatts.astroplanner.catalog.data.local.DeepSkyObjectEntity
+import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectDao
+import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 

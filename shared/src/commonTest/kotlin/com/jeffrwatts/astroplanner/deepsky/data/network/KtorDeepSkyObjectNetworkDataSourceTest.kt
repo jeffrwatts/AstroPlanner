@@ -1,4 +1,4 @@
-package com.jeffrwatts.astroplanner.catalog.data.network
+package com.jeffrwatts.astroplanner.deepsky.data.network
 
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -13,14 +13,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-class KtorCatalogNetworkDataSourceTest {
+class KtorDeepSkyObjectNetworkDataSourceTest {
 
-    private fun dataSource(body: String, status: HttpStatusCode = HttpStatusCode.OK): KtorCatalogNetworkDataSource {
+    private fun dataSource(body: String, status: HttpStatusCode = HttpStatusCode.OK): KtorDeepSkyObjectNetworkDataSource {
         val engine = MockEngine { request ->
             assertEquals(DSO_FEED_URL, request.url.toString())
             respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
         }
-        return KtorCatalogNetworkDataSource(createHttpClient(engine))
+        return KtorDeepSkyObjectNetworkDataSource(createHttpClient(engine))
     }
 
     @Test

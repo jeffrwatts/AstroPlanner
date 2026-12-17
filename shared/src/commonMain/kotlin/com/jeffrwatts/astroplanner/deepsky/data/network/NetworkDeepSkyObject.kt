@@ -1,4 +1,4 @@
-package com.jeffrwatts.astroplanner.catalog.data.network
+package com.jeffrwatts.astroplanner.deepsky.data.network
 
 import kotlinx.serialization.Serializable
 
