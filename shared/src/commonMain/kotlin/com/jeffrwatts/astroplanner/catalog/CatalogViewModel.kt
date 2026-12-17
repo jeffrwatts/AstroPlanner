@@ -1,0 +1,72 @@
+package com.jeffrwatts.astroplanner.catalog
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.jeffrwatts.astroplanner.core.data.RefreshError
+import com.jeffrwatts.astroplanner.core.data.RefreshResult
+import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Everything the catalog screen renders. */
+data class CatalogUiState(
+    /** Cached objects, or null until the database has answered for the first time. */
+    val objects: List<DeepSkyObject>? = null,
+    val isRefreshing: Boolean = false,
+    /** The last refresh failure, until the UI reports it has been shown. */
+    val refreshError: RefreshError? = null,
+)
+
+/**
+ * State holder for the catalog screen. State flows down as one immutable [CatalogUiState];
+ * user events come up as function calls ([refresh], [refreshErrorShown]).
+ *
+ * The list always comes from the database (offline-first). A refresh starts when the screen is
+ * first created, and on demand.
+ */
+class CatalogViewModel(
+    private val deepSkyObjects: DeepSkyObjectRepository,
+) : ViewModel() {
+
+    private val isRefreshing = MutableStateFlow(false)
+    private val refreshError = MutableStateFlow<RefreshError?>(null)
+
+    val uiState: StateFlow<CatalogUiState> = combine(
+        deepSkyObjects.observeDeepSkyObjects(),
+        isRefreshing,
+        refreshError,
+    ) { objects, refreshing, error ->
+        CatalogUiState(objects = objects, isRefreshing = refreshing, refreshError = error)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = CatalogUiState(isRefreshing = true),
+    )
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        if (isRefreshing.value) return
+        isRefreshing.value = true
+        refreshError.value = null
+        viewModelScope.launch {
+            try {
+                val result = deepSkyObjects.refresh()
+                if (result is RefreshResult.Failure) refreshError.value = result.error
+            } finally {
+                isRefreshing.value = false
+            }
+        }
+    }
+
+    fun refreshErrorShown() {
+        refreshError.value = null
+    }
+}

@@ -1,0 +1,38 @@
+package com.jeffrwatts.astroplanner.di
+
+import androidx.room.RoomDatabase
+import com.jeffrwatts.astroplanner.catalog.CatalogViewModel
+import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
+import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
+import com.jeffrwatts.astroplanner.core.network.createHttpClient
+import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.deepsky.data.OfflineFirstDeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.deepsky.data.network.DeepSkyObjectNetworkDataSource
+import com.jeffrwatts.astroplanner.deepsky.data.network.KtorDeepSkyObjectNetworkDataSource
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
+/**
+ * Platform-specific bindings: an `HttpClientEngine` and a
+ * `RoomDatabase.Builder<AstroPlannerDatabase>`.
+ */
+internal expect val platformModule: Module
+
+internal val coreModule = module {
+    single { createHttpClient(engine = get()) }
+    single<AstroPlannerDatabase> { get<RoomDatabase.Builder<AstroPlannerDatabase>>().buildAstroPlannerDatabase() }
+}
+
+internal val deepSkyModule = module {
+    single<DeepSkyObjectNetworkDataSource> { KtorDeepSkyObjectNetworkDataSource(client = get()) }
+    single { get<AstroPlannerDatabase>().deepSkyObjectDao() }
+    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get()) }
+}
+
+internal val viewModelModule = module {
+    viewModel { CatalogViewModel(deepSkyObjects = get()) }
+}
+
+/** Every module the app needs. Each platform starts Koin with these at launch. */
+fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, viewModelModule)

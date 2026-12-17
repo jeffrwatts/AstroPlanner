@@ -7,13 +7,32 @@ Kotlin Multiplatform module and is reused on Android and iOS.
 ```
 androidApp (Compose UI)         iosApp (SwiftUI, Stage 3)
             \                      /
-             ViewModels  (shared, Stage 1)
+             ViewModels  (shared)
                    |
              Repositories (interfaces)
               /                 \
    Local data sources       Network data sources
    (Room DAOs)              (Ktor)
 ```
+
+## UI layer
+
+Each screen has one shared ViewModel exposing a single immutable UI state as a `StateFlow`;
+user events are plain functions on the ViewModel (ADR 0008).
+
+| Class | Role |
+|-------|------|
+| `CatalogViewModel` (`:shared`) | Combines the deep-sky object stream with refresh status into `CatalogUiState`; refreshes on creation and on demand |
+| `CatalogUiState` (`:shared`) | Objects (null until the database answers), whether a refresh is running, the last refresh error |
+| `CatalogRoute` (`:androidApp`) | Gets the ViewModel from Koin and collects its state lifecycle-aware |
+| `CatalogScreen` (`:androidApp`) | Stateless Compose UI: list, pull-to-refresh, snackbar for errors over cached data, full-screen message when there is no data |
+| `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and a larger type scale for readability at night |
+
+## Dependency injection
+
+Koin builds the graph from modules in `:shared/di` (ADR 0007). Production classes use plain
+constructor injection and never reference Koin. `platformModule` supplies the HTTP engine and the
+database builder per platform. `AstroPlannerApplication` starts Koin on Android.
 
 ## Data layer
 
@@ -42,4 +61,4 @@ format is specified there in `specs/dso_json_spec.md`.
 
 ## Decisions
 
-See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006.
+See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008.
