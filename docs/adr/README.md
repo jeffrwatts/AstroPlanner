@@ -10,5 +10,5 @@ next free number, and link it from the PR that implements it.
 | ADR | Title | Status |
 |-----|-------|--------|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [0002](0002-kotlin-multiplatform-build.md) | Kotlin Multiplatform build setup | Proposed |
-| [0003](0003-ci-on-github-actions.md) | CI on GitHub Actions | Proposed |
+| [0002](0002-kotlin-multiplatform-build.md) | Kotlin Multiplatform build setup | Accepted |
+| [0003](0003-ci-on-github-actions.md) | CI on GitHub Actions | Accepted |

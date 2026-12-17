@@ -1,6 +1,6 @@
 # 0002. Kotlin Multiplatform build setup
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context
