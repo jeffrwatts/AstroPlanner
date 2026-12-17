@@ -14,6 +14,7 @@ principles, review policy and the stage plan.
 | `shared/` | Kotlin Multiplatform module: ViewModels, domain and data layers (Android + iOS targets) |
 | `androidApp/` | Android application: Jetpack Compose UI |
 | `docs/architecture.md` | Layers and the classes in each |
+| `docs/release.md` | How builds reach Google Play, and the one-time credential setup |
 | `docs/adr/` | Architecture Decision Records |
 | `.github/` | CI workflows and the pull request template |
 
