@@ -1,0 +1,15 @@
+name: Research
+description: A question to investigate. The Planner agent replies with findings and options.
+labels: [research]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What you have noticed
+      description: Symptoms, examples, links.

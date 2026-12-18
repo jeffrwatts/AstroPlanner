@@ -1,0 +1,160 @@
+name: Agent - Reviewer
+
+# Reviews every pull request and sets the agent-review status that gates merging.
+# Prompt: .claude/prompts/reviewer.md. Design: docs/agentic-workflow.md.
+#
+# agent-review is green when the Reviewer approves and either the change is not
+# architectural, the owner opened the pull request, or the owner has approved it.
+# Owner approval is enforced here rather than by a code-owner rule, because GitHub does not
+# let the owner approve pull requests they opened themselves.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: agent
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write # labels and summary comments
+      statuses: write
+      actions: write # dispatches the Builder for another round
+      id-token: write # exchanged for the Claude GitHub App's token
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Mark review pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=pending -f context=agent-review \
+            -f description="Reviewer agent is reviewing" -f target_url="$RUN_URL" > /dev/null
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Reviewer
+        id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The Builder's pull requests are opened by the Claude App.
+          allowed_bots: "claude[bot]"
+          prompt: |
+            Read and follow .claude/prompts/reviewer.md.
+            Repository: ${{ github.repository }}
+            Pull request: ${{ github.event.pull_request.number }}
+          # A strict tool list: the Reviewer reads and comments, nothing else.
+          claude_args: |
+            --max-turns 40
+            --permission-mode default
+            --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment"
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["approve","request_changes"]},"architecture":{"type":"boolean"},"summary":{"type":"string"}},"required":["verdict","architecture","summary"]}'
+
+      - name: Set agent-review status
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.claude.outputs.github_token }}
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          AUTO_MERGE: ${{ vars.AGENT_AUTO_MERGE }}
+        run: |
+          set -euo pipefail
+          status() {
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$1" -f context=agent-review \
+              -f description="${2:0:139}" -f target_url="$RUN_URL" > /dev/null
+          }
+          result="${RESULT:-}"; [ -n "$result" ] || result='{}'
+          verdict=$(jq -r '.verdict // empty' <<< "$result")
+          architecture=$(jq -r '.architecture // false' <<< "$result")
+          summary=$(jq -r '.summary // ""' <<< "$result")
+
+          if [ -z "$verdict" ]; then
+            status error "The Reviewer returned no verdict. Rerun this workflow or review manually."
+            exit 0
+          fi
+
+          # Paths that always count as architecture, whatever the Reviewer judged.
+          if gh pr diff "$PR" --name-only | grep -Eq '(^|/)build\.gradle\.kts$|^settings\.gradle\.kts$|^gradle/|^\.github/|^\.claude/|^CLAUDE\.md$|/di/|/schemas/|^docs/adr/'; then
+            architecture=true
+          fi
+
+          # A machine-readable record of this verdict, read by later rounds and by owner approval.
+          record=$(jq -cn --arg sha "$SHA" --arg v "$verdict" --argjson a "$architecture" '{sha:$sha,verdict:$v,architecture:$a}')
+          gh pr comment "$PR" --body "$(printf '<!-- agent-review %s -->\n**Reviewer:** `%s`%s — %s' \
+            "$record" "$verdict" "$([ "$architecture" = true ] && echo ', architectural change')" "$summary")" > /dev/null
+
+          if [ "$verdict" = request_changes ]; then
+            status failure "Changes requested: $summary"
+            if [[ "$HEAD_REF" == agent/* ]]; then
+              rounds=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+                --jq '.[] | select(.user.login == "github-actions[bot]") | select(.body | contains("\"verdict\":\"request_changes\"")) | .id' | wc -l)
+              if [ "$rounds" -le 3 ]; then
+                gh workflow run agent-build.yml -f number="$PR" -f mode=revise
+              else
+                gh pr edit "$PR" --add-label needs-human
+                gh pr comment "$PR" --body "Three review rounds without agreement. Over to @$OWNER." > /dev/null
+              fi
+            fi
+          elif [ "$architecture" = true ] && [ "$AUTHOR" != "$OWNER" ]; then
+            status pending "Architectural change: waiting for @$OWNER to approve"
+            gh pr edit "$PR" --add-reviewer "$OWNER" || true
+          else
+            status success "Approved by the Reviewer agent"
+            if [ "$AUTO_MERGE" = true ] && [[ "$HEAD_REF" == agent/* ]] && [ -n "$APP_TOKEN" ]; then
+              # Enabled with the Claude App's token: a merge made with the workflow token would
+              # not start CI on main, so no release would follow.
+              GH_TOKEN="$APP_TOKEN" gh pr merge "$PR" --auto --squash
+            fi
+          fi
+
+  owner-approval:
+    # Turns agent-review green on an architectural pull request once the owner approves it
+    # and the Reviewer has approved the same commit.
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.state == 'approved' &&
+      github.event.review.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      issues: read
+      statuses: write
+    steps:
+      - name: Set agent-review status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          approved=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            | jq -s --arg needle "\"sha\":\"$SHA\",\"verdict\":\"approve\"" \
+              '[add[] | select(.user.login == "github-actions[bot]") | select(.body | contains($needle))] | length')
+          if [ "$approved" -gt 0 ]; then
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context=agent-review \
+              -f description="Approved by the Reviewer agent and the owner" > /dev/null
+          else
+            echo "The Reviewer has not approved this commit; agent-review is unchanged."
+          fi

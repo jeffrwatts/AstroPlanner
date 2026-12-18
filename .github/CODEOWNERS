@@ -1,0 +1,11 @@
+# Requests the owner's review on architectural paths. Approval itself is enforced by the
+# agent-review check (see docs/agentic-workflow.md), because GitHub does not let the owner
+# approve pull requests they opened.
+*.gradle.kts     @jeffrwatts
+/gradle/         @jeffrwatts
+/.github/        @jeffrwatts
+/.claude/        @jeffrwatts
+/CLAUDE.md       @jeffrwatts
+**/di/           @jeffrwatts
+/shared/schemas/ @jeffrwatts
+/docs/adr/       @jeffrwatts

@@ -1,0 +1,80 @@
+name: Agent - Crash triage
+
+# Explains a crash reported by Sentry and hands it to the Builder.
+# Prompt: .claude/prompts/crash-triage.md. Design: docs/agentic-workflow.md.
+#
+# Sentry's GitHub integration creates the issue with the crash label. The workflow fetches the
+# latest event with a read-only Sentry token; the agent itself has no Sentry access.
+
+on:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: agent-crash-triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  triage:
+    if: github.event.label.name == 'crash'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: agent
+    permissions:
+      contents: read
+      issues: write
+      actions: write # dispatches the Builder
+      id-token: write # exchanged for the Claude GitHub App's token
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      SENTRY_ORG: island-skies-astro
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the latest Sentry event
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
+        run: |
+          body=$(gh issue view "$ISSUE" --json body --jq .body)
+          id=$(grep -oE 'sentry\.io/(organizations/[^/]+/)?issues/[0-9]+' <<< "$body" | head -1 | grep -oE '[0-9]+$' || true)
+          if [ -z "$id" ]; then echo "::warning::No Sentry issue link in the issue body"; exit 0; fi
+          if [ -z "$SENTRY_READ_TOKEN" ]; then echo "::warning::SENTRY_READ_TOKEN is not set"; exit 0; fi
+          curl -fsS -H "Authorization: Bearer $SENTRY_READ_TOKEN" \
+            "https://sentry.io/api/0/organizations/$SENTRY_ORG/issues/$id/events/latest/" \
+            -o sentry-event.json || echo "::warning::Could not fetch the Sentry event"
+
+      - name: Crash triage
+        id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Sentry's app creates and labels the issue. Repository variable if its name differs.
+          allowed_bots: ${{ vars.CRASH_REPORTER_BOT || 'sentry-io[bot]' }}
+          prompt: |
+            Read and follow .claude/prompts/crash-triage.md.
+            Repository: ${{ github.repository }}
+            Issue: ${{ github.event.issue.number }}
+          claude_args: |
+            --max-turns 40
+            --permission-mode default
+            --allowedTools "Read,Glob,Grep,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*)"
+            --json-schema '{"type":"object","properties":{"fixable":{"type":"boolean"},"summary":{"type":"string"}},"required":["fixable","summary"]}'
+
+      - name: Hand off
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          result="${RESULT:-}"; [ -n "$result" ] || result='{}'
+          if [ "$(jq -r '.fixable // false' <<< "$result")" = true ]; then
+            gh workflow run agent-build.yml -f number="$ISSUE" -f mode=fix
+          else
+            gh issue edit "$ISSUE" --add-label needs-human
+          fi
