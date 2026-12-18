@@ -20,3 +20,4 @@ next free number, and link it from the PR that implements it.
 | [0009](0009-release-pipeline-to-play-internal.md) | Release pipeline to the Play internal track | Proposed |
 | [0010](0010-crash-reporting-with-sentry.md) | Crash reporting with Sentry | Proposed |
 | [0011](0011-agent-roles-and-workflow.md) | Agent roles and workflow | Proposed |
+| [0012](0012-astronomy-calculations-with-vendored-astronomy-engine.md) | Astronomy calculations with a vendored Astronomy Engine | Proposed |
