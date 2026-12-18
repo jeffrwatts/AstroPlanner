@@ -5,7 +5,7 @@
 
 ## Context
 
-The app now has more than one screen: the catalog (soon Sky Tonight) and Settings. More
+The app now has more than one screen: Sky Tonight and Settings. More
 follow (object details, Jupiter). Navigation needs a back stack that survives rotation and
 process death, system back handling, and a ViewModel per screen that is cleared when the
 screen is left. The iOS app (Stage 3) will have its own UI, so navigation is platform UI code;
@@ -17,7 +17,7 @@ the shared ViewModels must not depend on it.
   - **The back stack is app-owned state:** a list of keys from `rememberNavBackStack`.
     Navigating is `backStack.add(key)` and `removeLastOrNull()`; `NavDisplay` shows the last
     entry and handles system back.
-  - **Destinations are `@Serializable` keys** (`CatalogKey`, `SettingsKey`), so the stack
+  - **Destinations are `@Serializable` keys** (`SkyTonightKey`, `SettingsKey`), so the stack
     is saved across process death. Arguments, when a screen needs them, are fields of its
     key, checked by the compiler.
   - **Entry decorators** give each entry its own saved UI state and its own

@@ -22,18 +22,25 @@ user events are plain functions on the ViewModel (ADR 0008).
 
 | Class | Role |
 |-------|------|
-| `CatalogViewModel` (`:shared`) | Combines the deep-sky object stream with refresh status and the type filter into `CatalogUiState`; refreshes on creation and on demand |
-| `CatalogUiState` (`:shared`) | Objects (filtered by type; null until the database answers), selected type, available types, whether a refresh is running, the last refresh error |
-| `CatalogRoute` (`:androidApp`) | Gets the ViewModel from Koin and collects its state lifecycle-aware |
-| `CatalogScreen` (`:androidApp`) | Stateless Compose UI: type filter chips, list, pull-to-refresh, snackbar for errors over cached data, full-screen message when there is no data |
+| `SkyTonightViewModel` (`:shared`) | Combines the active site, the catalog and the time (live each minute, or a planning time set by the night slider, day steps, a date or Tonight) into `SkyTonightUiState`, running `ComputeSkyTonightUseCase` off the main thread and keeping only the latest result; refreshes the catalog and the device position when created |
+| `SkyTonightUiState` (`:shared`) | Site name and time zone, the time shown, whether it is live and where it falls in the night, the computed sky, the search text and the objects shown (above the horizon, or every match while searching), refresh status and error |
+| `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Site in the top bar with search; fixed compact header (◀ date ▶ with a date picker; Tonight/Live/Now chip; time in the site's zone with a chevron opening the dusk-to-dawn slider; Moon for the night); object list with catalog ids and green/orange rising/setting markers, pull-to-refresh; messages when there is no position or no data |
 | `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form as `SettingsUiState`; locates the device when the screen opens with the device location selected |
 | `SettingsRoute` / `SettingsScreen` (`:androidApp`) | Site list with selection, delete confirmation, add-site dialog; Android's location permission prompt, after which it asks the ViewModel to locate again |
 | `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and a larger type scale for readability at night |
 
+### Domain layer
+
+Used where logic combines several repositories and is worth testing on its own (ADR 0015).
+
+| Class | Role |
+|-------|------|
+| `ComputeSkyTonightUseCase` | Deep-sky objects + location + instant → `SkyTonight`: the night, the Moon, and each object's position, nearest transit and next rise or set. Pure; calls the `:astro` Sky API |
+
 ### Navigation
 
 Navigation 3 (ADR 0014). `AstroPlannerNavigation` owns the back stack, a list of
-`@Serializable` keys (`CatalogKey`, `SettingsKey`) saved across process death, and maps each
+`@Serializable` keys (`SkyTonightKey`, `SettingsKey`) saved across process death, and maps each
 key to its screen. Each entry gets its own `ViewModelStore`, so a screen's ViewModel is
 cleared when the screen is popped. Screens receive navigation as callbacks (`onOpenSettings`,
 `onBack`).
@@ -114,4 +121,4 @@ caller.
 
 ## Decisions
 
-See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012, observing sites in ADR 0013, navigation in ADR 0014.
+See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012, observing sites in ADR 0013, navigation in ADR 0014, Sky Tonight in ADR 0015.

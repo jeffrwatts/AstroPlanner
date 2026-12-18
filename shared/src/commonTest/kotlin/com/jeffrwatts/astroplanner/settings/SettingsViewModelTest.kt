@@ -1,18 +1,14 @@
 package com.jeffrwatts.astroplanner.settings
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
-import com.jeffrwatts.astroplanner.site.data.SiteRepository
+import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
 import com.jeffrwatts.astroplanner.site.model.LocationFix
 import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
 import com.jeffrwatts.astroplanner.site.model.NewSite
-import com.jeffrwatts.astroplanner.site.model.ObservingSite
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -148,46 +144,5 @@ class SettingsViewModelTest {
         assertEquals("47.61", form.latitude)
         assertEquals("-122.33", form.longitude)
         assertEquals("America/Los_Angeles", form.timeZoneId)
-    }
-}
-
-/** In-memory [SiteRepository] following the real one's rules. */
-private class FakeSiteRepository : SiteRepository {
-    private val sites = MutableStateFlow<List<ObservingSite>>(emptyList())
-    private val selectedId = MutableStateFlow<Long?>(null)
-    private val lastFix = MutableStateFlow<LocationFix?>(null)
-    private var nextId = 1L
-
-    var refreshResult: LocationRefreshResult = LocationRefreshResult.Unavailable
-    var pendingRefresh: CompletableDeferred<LocationRefreshResult>? = null
-    var refreshCount = 0
-
-    override fun observeSavedSites(): Flow<List<ObservingSite>> = sites
-
-    override fun observeLastDeviceFix(): Flow<LocationFix?> = lastFix
-
-    override fun observeActiveSite(): Flow<ActiveSite> = combine(sites, selectedId, lastFix) { list, id, fix ->
-        list.firstOrNull { it.id == id }?.let { ActiveSite.Saved(it) } ?: ActiveSite.DeviceLocation(fix)
-    }
-
-    override suspend fun selectSavedSite(siteId: Long) { selectedId.value = siteId }
-
-    override suspend fun selectDeviceLocation() { selectedId.value = null }
-
-    override suspend fun addSite(site: NewSite): Long {
-        val id = nextId++
-        sites.value = sites.value + ObservingSite(id, site.name, site.location, site.timeZoneId)
-        return id
-    }
-
-    override suspend fun deleteSite(siteId: Long) {
-        sites.value = sites.value.filterNot { it.id == siteId }
-    }
-
-    override suspend fun refreshDeviceLocation(): LocationRefreshResult {
-        refreshCount++
-        val result = pendingRefresh?.await() ?: refreshResult
-        if (result is LocationRefreshResult.Updated) lastFix.value = result.fix
-        return result
     }
 }

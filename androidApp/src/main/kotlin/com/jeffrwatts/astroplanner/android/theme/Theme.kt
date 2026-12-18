@@ -25,6 +25,12 @@ private val NightColors = darkColorScheme(
     error = Color(0xFFFFB4AB),
 )
 
+/** Rising and setting markers: distinct from each other and readable on black. */
+object SkyColors {
+    val Rising = Color(0xFF5FD47A)
+    val Setting = Color(0xFFFFA040)
+}
+
 /** Material's scale, one step larger throughout, for readability. */
 private val ReadableTypography = Typography().run {
     copy(
