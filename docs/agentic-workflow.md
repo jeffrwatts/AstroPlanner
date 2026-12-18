@@ -130,10 +130,16 @@ workflow sets that status:
 
 **Architectural** means the Reviewer judged that the change adds a new architectural element,
 or the change touches a path that always counts: build files, `gradle/`, `.github/`, `.claude/`,
-`CLAUDE.md`, DI modules, database schemas or ADRs. CODEOWNERS requests the owner's review on
-those paths. The approval itself is enforced through `agent-review`, not a code-owner rule,
-because GitHub does not let the owner approve pull requests they opened (the owner merging their
-own PR is their approval).
+`CLAUDE.md`, DI modules, database schemas or ADRs. The approval itself is enforced through
+`agent-review`, not a code-owner rule, because GitHub does not let the owner approve pull requests
+they opened (the owner merging their own PR is their approval).
+
+**Notifications.** CODEOWNERS assigns every path to the owner, so any pull request opened by
+someone else (an agent or an outside contributor) requests the owner's review once, which is the
+one notification a single maintainer needs per PR. With the repository watched as "Participating
+and @mentions", bot comments and passing CI do not notify. Outside contributors' pull requests
+cannot trigger agents, and their workflows wait for the owner's approval (Settings → Actions →
+"Require approval for all outside collaborators").
 
 **Auto-merge** is off until the repository variable `AGENT_AUTO_MERGE` is `true`. Then the
 Reviewer's workflow enables auto-merge on agent PRs that pass without architecture changes, using
