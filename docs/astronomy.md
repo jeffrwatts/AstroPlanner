@@ -1,0 +1,110 @@
+# Astronomy calculations
+
+How the `:astro` module answers "where is it, and when?" The code is in
+`astro/src/commonMain/kotlin/com/jeffrwatts/astroplanner/astro/Sky.kt`. It is built on a vendored
+Astronomy Engine (ADR 0012), and its tests compare against JPL Horizons.
+
+## Coordinates
+
+| System | Coordinates | Depends on | Used for |
+|---|---|---|---|
+| **Equatorial** | Right ascension (RA, hours, 0–24) and declination (Dec, degrees, ±90) | Nothing local: fixed to the stars | Catalogs, planet positions |
+| **Horizontal** | Altitude (degrees above the horizon) and azimuth (degrees from north through east) | Observer's location and the time | What the telescope points at |
+
+RA is in **hours** because the sky turns 15° an hour. Names in the code carry their units
+(`rightAscensionHours`, `altitudeDegrees`) so the two cannot be mixed up.
+
+### J2000 and "of date"
+
+Earth's axis wobbles slowly (precession, about 50″ a year, plus a small nutation), so the
+equatorial grid itself moves. Catalog coordinates are given for one reference moment, **J2000**
+(1 January 2000). Converting to altitude/azimuth needs coordinates for the **current date**.
+
+`Sky` keeps catalog targets in J2000 (`SkyTarget.Fixed`) and rotates them to the date on every
+call (`apparentEquatorial`). Skipping that step puts every altitude and azimuth about 0.35° off
+in the mid-2020s, and the error grows each year. The data feed stays at J2000: precessing in
+the feed would be right for one date only, and correcting twice would be wrong.
+
+Solar System bodies (`SkyTarget.SolarSystem`) have no fixed coordinates. The engine computes
+where each one appears at the requested time, from the observer's position, including light
+travel time.
+
+## The turning sky
+
+- **Sidereal time** is the RA currently on the meridian at Greenwich; adding longitude/15
+  gives **local sidereal time (LST)**, the RA on your meridian. The sky turns once per
+  **sidereal day** (23 h 56 m 4 s), slightly faster than the clock: sidereal hours are
+  converted to clock hours by dividing by 1.0027379.
+- **Hour angle** = LST − RA: how many hours since the object crossed your meridian.
+  - 0: on the meridian, at its highest (**transit**).
+  - 0–12 h: west of the meridian, **setting**.
+  - 12–24 h: east of the meridian, **rising** (`SkyPosition.isRising`).
+- **Transit** of a fixed target is when its hour angle next reaches 0. Planets move against the
+  stars, so the engine searches for their transit instead.
+
+## Rise and set
+
+An object "rises" when its *apparent* altitude reaches 0. The atmosphere bends light upward by
+about 34′ at the horizon (**refraction**), so the geometric altitude at rising is about −0.57°.
+Thinner air at high sites bends less: `Sky` scales the 34′ by the air density at the site's
+elevation (about −0.34° on Mauna Kea), the same model the engine uses for planets. The Sun and
+the Moon also count from their upper edge.
+
+**Fixed targets** use a closed form. A fixed object's path is symmetric around its transit, so
+it rises and sets the same time either side of it. That time, the **semi-arc** `H0`, comes from
+the altitude equation solved for hour angle:
+
+```
+sin(alt) = sin(lat)·sin(dec) + cos(lat)·cos(dec)·cos(H)
+cos(H0)  = (sin(h0) − sin(lat)·sin(dec)) / (cos(lat)·cos(dec))     h0 = horizon altitude
+```
+
+- `cos(H0) > 1`: the object never reaches the horizon: it **never rises** (`null`).
+- `cos(H0) < −1`: it never gets down to the horizon: **circumpolar, never sets** (`null`).
+- Otherwise rise = transit − H0 and set = transit + H0, converted to clock time. Both the
+  next transit and the one before it are considered, since the next set may belong to the
+  transit that has already happened.
+
+**Solar System bodies** move, so the engine searches for the crossing (`searchRiseSet`).
+
+## Night and twilight
+
+Twilight is defined by how far the Sun's center is below the horizon (geometric, without
+refraction):
+
+| Twilight | Sun's altitude | Meaning |
+|---|---|---|
+| Civil | −6° | Bright objects only |
+| Nautical | −12° | Horizon no longer visible at sea |
+| **Astronomical** | **−18°** | **The sky is fully dark** |
+
+`Sky.nextNight` returns the first astronomical night after a given moment: from evening
+twilight's end (Sun sinking through −18°) to morning twilight's start. At high latitudes in
+summer the Sun never gets that low, and there is no astronomical night (`null`).
+
+## The Moon
+
+`Sky.moonPhase` returns the **illuminated fraction** (0 new, 1 full) and whether the Moon is
+**waxing** (its ecliptic longitude is less than 180° ahead of the Sun's, between new and full).
+Moonrise and moonset come from the same rise/set search as the planets.
+
+## Time and time zones
+
+`Sky` works only in absolute time (`kotlin.time.Instant`). It has no notion of time zones or
+of "tonight". The caller decides which night is meant and formats times in the **observing
+site's** time zone, so a site on Mauna Kea shows Hawaii time wherever the phone is.
+
+## Accuracy
+
+Checked against JPL Horizons at Kitt Peak and Mauna Kea, on Android and iOS
+(`EngineReferenceTest`, `SkyTest`):
+
+| Quantity | Agreement |
+|---|---|
+| Sun, Moon and planet positions | 1–4″ |
+| Altitude/azimuth, including a J2000 catalog position | under 0.4′ |
+| Transit, astronomical twilight | under 1 s |
+| Rise and set | 30–60 s (refraction at altitude, see above) |
+| Moon illuminated fraction | under 0.2% |
+
+For comparison, an eyepiece field is typically 30′ or more across.
