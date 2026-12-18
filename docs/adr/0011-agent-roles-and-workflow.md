@@ -18,12 +18,16 @@ the access its job needs, and be readable in the repository.
 - **GitHub Issues are the work queue**; labels (`feature`, `bug`, `crash`, `research`, `chore`,
   `agent:build`, `needs-human`) carry state.
 - **Agents are GitHub Actions workflows** running Claude Code (`anthropics/claude-code-action`),
-  one per role: Planner, Builder, Reviewer, Crash triage. Their prompts live in `.github/agents/`
-  and change through pull requests. Release stays the existing non-AI workflow.
+  one per role: Planner, Builder, Reviewer, Crash triage. Their prompts live in
+  `.claude/prompts/`, which the action takes from the base branch on pull requests, and change
+  through pull requests. Release stays the existing non-AI workflow.
 - **The Reviewer is a separate, read-only agent** that posts a required `agent-review` status.
-- **Gates sit on the pull request**: CI, `agent-review`, and the owner's approval for
-  architectural changes (CODEOWNERS plus the Reviewer's judgment). Other changes merge
-  automatically when green. The `main` ruleset enforces this.
+- **Gates sit on the pull request**: CI and `agent-review`. For architectural changes opened by
+  an agent, `agent-review` stays pending until the owner approves; architecture is the
+  Reviewer's judgment plus a fixed list of paths. This is enforced through the status rather
+  than a code-owner rule, because the owner cannot approve pull requests they opened. Other
+  changes can merge automatically when green, once auto-merge is switched on. The `main`
+  ruleset enforces this.
 - **Conversations are a front door, not a bypass**: Claude Code cloud sessions use repository
   skills to file issues in the same format as the issue forms, or open small pull requests that
   pass the same gates.
@@ -49,5 +53,5 @@ The full design, with the flow chart, is in [`docs/agentic-workflow.md`](../agen
 - Each role is small, testable on its own and can be built in order: crash loop first, then the
   conversation lane, then the feature lane.
 - Agent runs draw on the account's Claude usage; limits and caps are part of each workflow.
-- Prompts in `.github/agents/` become code that needs review like any other.
+- Prompts in `.claude/prompts/` become code that needs review like any other.
 - A person reviews only what the policy says needs one, and does it in GitHub (web or mobile).

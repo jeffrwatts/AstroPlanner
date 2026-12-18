@@ -4,8 +4,9 @@ How work enters AstroPlanner, which agents act on it, where people decide, and h
 reaches testers' phones. The decision behind this design is
 [ADR 0011](adr/0011-agent-roles-and-workflow.md).
 
-> **Status:** this is the target design. Pieces land in the order given under
-> [Build order](#build-order); that section shows what exists today.
+> **Status:** the four agents exist (`.github/workflows/agent-*.yml`). The conversation lane
+> lands later; [Build order](#build-order) shows what exists today, and [Setup](#setup) lists
+> the one-time steps.
 
 ## The idea in one paragraph
 
@@ -44,7 +45,7 @@ flowchart TD
 
     QUEUE -->|"crash"| TRIAGE["Crash triage agent<br/>Sentry event, release, suspect PR"]
     TRIAGE --> BUILDER
-    QUEUE -->|"bug, chore"| BUILDER["Builder agent<br/>failing test first, then code"]
+    QUEUE -->|"bug, chore,<br/>once you add agent:build"| BUILDER["Builder agent<br/>failing test first, then code"]
 
     CHAT -->|"small fix"| PR
     TERM --> PR
@@ -86,11 +87,11 @@ both alike.
 | Label | Meaning | Picked up by |
 |---|---|---|
 | `feature` | New behavior | Planner |
-| `bug` | Wrong behavior, not a crash | Builder (fix mode) |
+| `bug` | Wrong behavior, not a crash | Builder, once the owner adds `agent:build` |
 | `crash` | Created by Sentry | Crash triage, then Builder (fix mode) |
 | `research` | A question to investigate; may end in no change | Planner (research mode), or a conversation |
-| `chore` | Dependencies, docs, cleanup | Builder |
-| `agent:build` | Go-ahead for the Builder on a planned feature | Builder |
+| `chore` | Dependencies, docs, cleanup | Builder, once the owner adds `agent:build` |
+| `agent:build` | The owner's go-ahead for the Builder on any issue | Builder |
 | `needs-human` | An agent stopped and is waiting for a person | Nobody until a person acts |
 
 Timing labels for deferred work (`backend`, `post-launch`, `needs-design`) keep the items out of
@@ -98,15 +99,17 @@ the pipeline until their stage.
 
 ## Roles
 
-Each role is a GitHub Actions workflow running Claude Code (`anthropics/claude-code-action`)
-with a prompt in `.github/agents/`. Prompts are versioned, so changing an agent's behavior is a
-reviewed pull request.
+Each role is a GitHub Actions workflow (`.github/workflows/agent-*.yml`) running Claude Code
+(`anthropics/claude-code-action`) with a prompt in `.claude/prompts/`. Prompts are versioned, so
+changing an agent's behavior is a reviewed pull request. They live under `.claude/` because the
+action always takes that folder from the base branch when it runs on a pull request: a pull
+request cannot rewrite the instructions of the agent reviewing it.
 
 | Role | Trigger | Does | May | May not |
 |---|---|---|---|---|
 | **Planner** | Issue labeled `feature` or `research` | Restates the request, asks questions in comments, writes a plan and classifies it as iteration or architecture. In research mode, reports ranked hypotheses with evidence and options. | Comment, add labels | Write code |
-| **Builder** | `agent:build`, `bug`, `chore`, a handoff from triage, an `@agent` comment, a CI failure or review on its own PR | Branches, writes a failing test first for fixes, implements, runs `./gradlew check`, opens a PR that closes the issue, answers review rounds | Push `agent/*` branches, open PRs, enable auto-merge | Push to `main`, approve, see signing or Play secrets |
-| **Reviewer** | A pull request opened or updated | Reviews the diff against `CLAUDE.md`, the ADRs and the PR template: correctness, tests, layering, best-practice mapping, and whether a new architectural element appears. Posts comments and the `agent-review` status. | Read code, comment, set a status | Push, edit code |
+| **Builder** | The owner adds `agent:build` to an issue; the owner comments `@agent …` on a PR; Crash triage hands off a crash; the Reviewer requests changes on an agent PR | Branches, writes a failing test first for fixes, implements, runs `./gradlew check`, opens a PR that closes the issue, answers review rounds | Push `agent/*` branches, open PRs, enable auto-merge | Push to `main`, approve, see signing or Play secrets |
+| **Reviewer** | A pull request opened or updated (any author) | Reviews the diff against `CLAUDE.md`, the ADRs and the PR template: correctness, tests, layering, best-practice mapping, and whether a new architectural element appears. Posts comments; the workflow turns its verdict into the `agent-review` status. | Read code, comment | Push, edit code, set the status itself |
 | **Crash triage** | Issue labeled `crash` | Reads the Sentry event (read-only token), identifies the release and the change that likely caused it, writes the reproduction notes, hands off to the Builder | Read Sentry, comment | Change Sentry, push |
 | **Release** | Merge to `main` (CI green) | Signs the bundle, uploads mapping files, publishes to the internal track. Not an AI agent. | Upload to testing tracks | Promote to production (a human action) |
 
@@ -115,24 +118,35 @@ same run.
 
 ## Gates
 
-A pull request merges when:
+A pull request merges when CI passes and the **`agent-review`** status is green. The Reviewer's
+workflow sets that status:
 
-1. **CI** passes (`Build and test (Android + shared)`).
-2. **`agent-review`** passes: the Reviewer found no blocking problems.
-3. **For architectural changes, you approve.** CODEOWNERS requires your approval on build files,
-   workflows, DI modules, database schemas, ADRs and agent configuration. The Reviewer also
-   requests your review when a change introduces a new architectural element that paths alone do
-   not reveal, such as the first repository of a new kind.
+| Reviewer verdict | Change | `agent-review` |
+|---|---|---|
+| No verdict (run failed) | any | error: rerun or review manually |
+| Request changes | any | failure. On an agent's PR the Builder is sent back, at most 3 rounds, then `needs-human` |
+| Approve | not architectural, or the owner opened the PR | success |
+| Approve | architectural, opened by an agent | pending until the owner approves the PR, then success |
 
-Iterations, bug fixes and chores that pass 1 and 2 merge automatically (the review policy in
-`CLAUDE.md`). The `main` ruleset enforces all three gates; no agent can push to `main`.
+**Architectural** means the Reviewer judged that the change adds a new architectural element,
+or the change touches a path that always counts: build files, `gradle/`, `.github/`, `.claude/`,
+`CLAUDE.md`, DI modules, database schemas or ADRs. CODEOWNERS requests the owner's review on
+those paths. The approval itself is enforced through `agent-review`, not a code-owner rule,
+because GitHub does not let the owner approve pull requests they opened (the owner merging their
+own PR is their approval).
+
+**Auto-merge** is off until the repository variable `AGENT_AUTO_MERGE` is `true`. Then the
+Reviewer's workflow enables auto-merge on agent PRs that pass without architecture changes, using
+the Claude App's token: a merge made with the workflow's own token would not start CI on `main`,
+so no release would follow. The `main` ruleset requires CI and `agent-review`; no agent can push
+to `main`.
 
 ## Where you review
 
 In GitHub: on the web or in the GitHub mobile app. Open the pull request, read the description
 and its best-practice mapping, then the **Files changed** tab. Comment on lines, then approve or
-request changes. A comment that mentions `@agent` sends the Builder back to work on the same pull
-request.
+request changes. A comment that starts with `@agent` sends the Builder back to work on the same
+pull request.
 
 For larger architectural reviews, a terminal session can walk through the change with you, and
 `/code-review ultra` gives a deep multi-agent review before you approve.
@@ -141,10 +155,11 @@ For larger architectural reviews, a terminal session can walk through the change
 
 | Environment | Holds | Used by |
 |---|---|---|
-| `agent` | Claude credential, read-only Sentry token | Planner, Builder, Reviewer, Crash triage |
+| `agent` | `CLAUDE_CODE_OAUTH_TOKEN`, `SENTRY_READ_TOKEN` (read-only) | Planner, Builder, Reviewer, Crash triage |
 | `play-internal` | Upload key, Play service account, Sentry auth token for mapping upload | Release only, `main` only |
 
-No agent can reach both. The Claude credential starts as a subscription token
+No agent can reach both. The Sentry token is used by a workflow step that saves the latest
+event to a file; the triage agent reads the file and never holds the token. The Claude credential starts as a subscription token
 (`claude setup-token`), so agent runs share the account's usage limits. It moves to an API key
 with a spending limit if volume grows.
 
@@ -156,6 +171,16 @@ with a spending limit if volume grows.
   write access can trigger agents.
 - Everything an agent does is visible as issue and pull request comments: the audit trail is the
   conversation.
+- The Reviewer runs on `pull_request_target`: its workflow and prompt always come from `main`,
+  and the pull request's code is read as git objects, never checked out or run.
+- The Builder cannot edit `.github/`, `.claude/` or `CLAUDE.md` (tool deny rules), so agent
+  pull requests cannot change workflows, agent prompts or project rules.
+- **Known gap:** a pull request's own workflow can still set a commit status, including
+  `agent-review`, with its workflow token. Only the owner and the Claude App can push branches,
+  and the Builder cannot touch workflows, so this needs a person to add such a workflow. The
+  owner reviews every workflow change.
+- Dependabot and Renovate pull requests skip the agent review (`agent-review` is set green);
+  CI is their gate.
 
 ## Your touchpoints
 
@@ -169,10 +194,33 @@ with a spending limit if volume grows.
 
 | Step | What | Status |
 |---|---|---|
-| 1 | This design and ADR 0011 | This PR |
-| 2 | Crash loop: Crash triage, Builder (fix mode), Reviewer, `agent-review` check, CODEOWNERS, `agent` environment ([crash-loop.md](crash-loop.md)) | Next |
-| 3 | Conversation lane: cloud environment setup, `file-bug`, `file-feature` and `research` skills | Planned |
-| 4 | Feature lane: Planner, issue forms | Planned |
+| 1 | This design and ADR 0011 | Done |
+| 2 | Agents: Planner, Builder, Reviewer, Crash triage; issue forms; CODEOWNERS; `agent-review` | Done; first runs tune the prompts |
+| 3 | Crash intake: Sentry GitHub integration and alert rule ([crash-loop.md](crash-loop.md)) | Before the first field crash |
+| 4 | Conversation lane: cloud environment setup, `file-bug`, `file-feature` and `research` skills | Planned |
+
+## Setup
+
+One-time steps, done by the owner:
+
+1. **Claude GitHub App:** install it on this repository (github.com/apps/claude). The agents act
+   through it: their comments, branches and pull requests come from `claude[bot]`, and its pull
+   requests start CI.
+2. **`agent` environment** (Settings → Environments → New environment), with deployment
+   branches limited to `main`. Every agent job runs in `main`'s context (issue events, dispatch,
+   and `pull_request_target` for the Reviewer), so a pull request's own workflows never get these
+   secrets:
+   - secret `CLAUDE_CODE_OAUTH_TOKEN`: the output of `claude setup-token`, run in your own
+     terminal;
+   - secret `SENTRY_READ_TOKEN`: a Sentry personal token with read access to issues and events
+     (only needed for crash triage).
+3. **Labels:** `feature`, `bug`, `research`, `crash`, `chore`, `agent:build`, `needs-human`.
+4. **After the first Reviewer run:** add `agent-review` to the required status checks of the
+   `main` ruleset.
+5. **Optional:** repository variable `AGENT_AUTO_MERGE` = `true`, and "Allow auto-merge" in the
+   repository settings, once the agents' work has earned it.
+
+Issue and comment workflows run from `main`, so changes to the agents take effect once merged.
 
 ## Upgrade path
 

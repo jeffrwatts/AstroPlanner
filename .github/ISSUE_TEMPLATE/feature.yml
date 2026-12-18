@@ -1,0 +1,21 @@
+name: Feature
+description: Something new the app should do. The Planner agent replies with a plan.
+labels: [feature]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should the app do?
+      description: Describe it the way you would to a person. Rough is fine; the Planner asks questions.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The problem it solves, or when you would use it.
+  - type: textarea
+    id: done
+    attributes:
+      label: How will you know it works?
+      description: What you expect to see when you try the build.

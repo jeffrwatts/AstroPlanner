@@ -1,0 +1,58 @@
+name: Agent - Planner
+
+# Plans a feature or investigates a research question, as comments on the issue.
+# Prompt: .claude/prompts/planner.md. Design: docs/agentic-workflow.md.
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    # A feature or research label starts planning; the owner's later comments (before the
+    # Builder starts) get an updated plan.
+    if: >-
+      github.event.issue.pull_request == null && (
+        (github.event_name == 'issues' &&
+          (github.event.label.name == 'feature' || github.event.label.name == 'research')) ||
+        (github.event_name == 'issue_comment' &&
+          github.event.comment.user.login == github.repository_owner &&
+          !contains(github.event.issue.labels.*.name, 'agent:build') &&
+          (contains(github.event.issue.labels.*.name, 'feature') ||
+            contains(github.event.issue.labels.*.name, 'research')))
+      )
+    # Job-level, so events that the if: skips never join (and displace) the group.
+    concurrency:
+      group: agent-plan-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: agent
+    permissions:
+      contents: read
+      issues: write
+      id-token: write # exchanged for the Claude GitHub App's token
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Planner
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Read and follow .claude/prompts/planner.md.
+            Repository: ${{ github.repository }}
+            Issue: ${{ github.event.issue.number }}
+            Mode: ${{ contains(github.event.issue.labels.*.name, 'research') && 'research' || 'feature' }}
+          # A strict tool list: the Planner reads and comments, nothing else.
+          claude_args: |
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read,Glob,Grep,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(git log:*),Bash(git show:*)"
