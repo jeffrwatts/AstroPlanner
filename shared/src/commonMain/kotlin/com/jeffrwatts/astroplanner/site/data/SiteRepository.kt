@@ -1,0 +1,29 @@
+package com.jeffrwatts.astroplanner.site.data
+
+import com.jeffrwatts.astroplanner.site.model.ActiveSite
+import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
+import com.jeffrwatts.astroplanner.site.model.NewSite
+import com.jeffrwatts.astroplanner.site.model.ObservingSite
+import kotlinx.coroutines.flow.Flow
+
+/** Observing sites: saved sites, which one is active, and the device's position. */
+interface SiteRepository {
+    /** Saved sites, sorted by name, and again whenever they change. */
+    fun observeSavedSites(): Flow<List<ObservingSite>>
+
+    /** The site calculations use. Defaults to the device location until a saved site is chosen. */
+    fun observeActiveSite(): Flow<ActiveSite>
+
+    suspend fun selectSavedSite(siteId: Long)
+
+    suspend fun selectDeviceLocation()
+
+    /** Saves [site] and returns its id. */
+    suspend fun addSite(site: NewSite): Long
+
+    /** Deletes a saved site; if it was active, the device location becomes active. */
+    suspend fun deleteSite(siteId: Long)
+
+    /** Asks the device for its position and records it as the last fix on success. */
+    suspend fun refreshDeviceLocation(): LocationRefreshResult
+}

@@ -66,6 +66,20 @@ stars and spectroscopy targets side by side without the data layer knowing about
 The deep-sky object feed is published from the `AstroPlannerData` repository via GitHub Pages; its
 format is specified there in `specs/dso_json_spec.md`.
 
+## Observing sites
+
+Every calculation uses the **active site**: a saved site or the device location (ADR 0013).
+
+| Class | Role |
+|-------|------|
+| `SiteRepository` | Public interface: saved sites, the active site, selection, add/delete, `refreshDeviceLocation()` |
+| `DefaultSiteRepository` | Sites and selection from the database; device position from `DeviceLocationDataSource`, stored as the last fix with the device's time zone |
+| `SiteDao`, `ObservingSiteEntity`, `SiteSettingsEntity` | Room: saved sites, and one settings row (selection plus last fix) |
+| `DeviceLocationDataSource` | Platform location: `FusedDeviceLocationDataSource` (Android, coarse), a placeholder on iOS |
+| `ObservingSite`, `ActiveSite`, `LocationFix`, `NewSite` | Domain models. A site always carries an IANA time zone; `NewSite` validates input |
+
+Times for a site are shown in the site's time zone, not the phone's.
+
 ## Astronomy calculations
 
 The `:astro` module holds the astronomy math, with no dependencies on the rest of the app
@@ -89,4 +103,4 @@ caller.
 
 ## Decisions
 
-See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012.
+See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012, observing sites in ADR 0013.

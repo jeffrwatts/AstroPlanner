@@ -1,0 +1,45 @@
+# 0013. Observing sites and device location
+
+- **Status:** Proposed
+- **Date:** 2026-12-18
+
+## Context
+
+Every sky calculation needs a place and a time zone. The planner is used both at the
+telescope (where the phone is) and for planning ahead from elsewhere: in Seattle, planning a
+night on Mauna Kea, with times in Hawaii time. Dark sites often have no signal. The previous
+implementation did not keep the chosen site across restarts.
+
+## Decision
+
+- **A site is a location plus an IANA time zone** (`ObservingSite`, `LocationFix`). Times for
+  a site are shown in its zone, not the phone's. Saved sites carry their own zone; a device
+  fix records the device's zone when it was taken.
+- **The active site is either a saved site or the device location** (`ActiveSite`, a sealed
+  type). The device location is the default.
+- **Sites, the selection and the last device fix are stored in Room** (schema v2: tables
+  `observing_sites` and a single-row `site_settings`). One database stays the single source
+  of truth and everything is observable as a `Flow`; a separate preferences store (DataStore)
+  would add a second persistence mechanism for three values. Deleting the active site falls
+  back to the device location in the same transaction.
+- **Device location from Google Play's fused provider, coarse permission only.** About 1–3 km
+  of accuracy changes sky positions by far less than an arcminute, and coarse location is the
+  less intrusive request. The last fix is kept, so the app has a location offline.
+  `DeviceLocationDataSource` is an interface; iOS has a placeholder that reports no location
+  until the iOS app is built (Stage 3).
+- **Input is validated in the domain model** (`NewSite`): name, coordinate ranges and a known
+  time zone id, before anything reaches the database.
+- **Schema upgrades are tested against real old databases** built from the exported schemas
+  (`DatabaseMigrationTest`).
+
+## Consequences
+
+- Any screen can observe the active site and get a location and a zone, and the Settings
+  screen can manage sites without new storage.
+- Adds `play-services-location` (Android), `kotlinx-coroutines-play-services` and
+  `kotlinx-datetime`. `:shared` now exposes `:astro` (`GeoLocation`) and `kotlinx-datetime`
+  to the apps.
+- The location permission is requested by the UI; the repository reports
+  `PermissionDenied` until it is granted.
+- A saved site's time zone is entered by the user (or defaulted); it is not looked up from
+  coordinates, which would need a time zone boundary database.

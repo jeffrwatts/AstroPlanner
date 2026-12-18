@@ -9,13 +9,15 @@ import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.OfflineFirstDeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.network.DeepSkyObjectNetworkDataSource
 import com.jeffrwatts.astroplanner.deepsky.data.network.KtorDeepSkyObjectNetworkDataSource
+import com.jeffrwatts.astroplanner.site.data.DefaultSiteRepository
+import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /**
- * Platform-specific bindings: an `HttpClientEngine` and a
- * `RoomDatabase.Builder<AstroPlannerDatabase>`.
+ * Platform-specific bindings: an `HttpClientEngine`, a
+ * `RoomDatabase.Builder<AstroPlannerDatabase>` and a `DeviceLocationDataSource`.
  */
 internal expect val platformModule: Module
 
@@ -30,9 +32,14 @@ internal val deepSkyModule = module {
     single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get()) }
 }
 
+internal val siteModule = module {
+    single { get<AstroPlannerDatabase>().siteDao() }
+    single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get()) }
+}
+
 internal val viewModelModule = module {
     viewModel { CatalogViewModel(deepSkyObjects = get()) }
 }
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
-fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, viewModelModule)
+fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, siteModule, viewModelModule)

@@ -21,3 +21,4 @@ next free number, and link it from the PR that implements it.
 | [0010](0010-crash-reporting-with-sentry.md) | Crash reporting with Sentry | Proposed |
 | [0011](0011-agent-roles-and-workflow.md) | Agent roles and workflow | Proposed |
 | [0012](0012-astronomy-calculations-with-vendored-astronomy-engine.md) | Astronomy calculations with a vendored Astronomy Engine | Proposed |
+| [0013](0013-observing-sites-and-device-location.md) | Observing sites and device location | Proposed |
