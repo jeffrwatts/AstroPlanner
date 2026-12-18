@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "9cbff27bc985b6e3f5214e82c05eaf15",
+    "identityHash": "dbd92495f74598157829297e6dcbff3b",
     "entities": [
       {
         "tableName": "deep_sky_objects",
@@ -107,7 +107,7 @@
       },
       {
         "tableName": "site_settings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `selectedSiteId` INTEGER, `fixLatitudeDegrees` REAL, `fixLongitudeDegrees` REAL, `fixElevationMeters` REAL, `fixTimeZoneId` TEXT, `fixEpochMillis` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `selectedSiteId` INTEGER, `fixLatitudeDegrees` REAL, `fixLongitudeDegrees` REAL, `fixElevationMeters` REAL, `fixTimeZoneId` TEXT, `fixEpochMillis` INTEGER, `fixAccuracyMeters` REAL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -144,6 +144,11 @@
             "fieldPath": "fixEpochMillis",
             "columnName": "fixEpochMillis",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fixAccuracyMeters",
+            "columnName": "fixAccuracyMeters",
+            "affinity": "REAL"
           }
         ],
         "primaryKey": {
@@ -156,7 +161,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9cbff27bc985b6e3f5214e82c05eaf15')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dbd92495f74598157829297e6dcbff3b')"
     ]
   }
 }

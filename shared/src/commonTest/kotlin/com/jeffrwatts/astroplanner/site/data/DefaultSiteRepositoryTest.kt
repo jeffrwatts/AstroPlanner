@@ -18,13 +18,14 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class DefaultSiteRepositoryTest {
 
     private val dao = FakeSiteDao()
     private val device = FakeDeviceLocation()
-    private val now = Instant.parse("2026-12-18T20:00:00Z")
+    private var now = Instant.parse("2026-12-18T20:00:00Z")
     private val repository = DefaultSiteRepository(
         dao = dao,
         deviceLocation = device,
@@ -42,18 +43,18 @@ class DefaultSiteRepositoryTest {
 
     @Test
     fun refreshRecordsFixWithDeviceTimeZone() = runTest {
-        device.result = DeviceLocationResult.Fix(seattle)
+        device.result = DeviceLocationResult.Fix(seattle, accuracyMeters = 500.0)
 
         val result = repository.refreshDeviceLocation()
 
-        val expected = LocationFix(seattle, "America/Los_Angeles", now)
+        val expected = LocationFix(seattle, "America/Los_Angeles", now, accuracyMeters = 500.0)
         assertEquals(LocationRefreshResult.Updated(expected), result)
         assertEquals(ActiveSite.DeviceLocation(expected), repository.observeActiveSite().first())
     }
 
     @Test
     fun failedRefreshKeepsLastFix() = runTest {
-        device.result = DeviceLocationResult.Fix(seattle)
+        device.result = DeviceLocationResult.Fix(seattle, accuracyMeters = 500.0)
         repository.refreshDeviceLocation()
         device.result = DeviceLocationResult.PermissionDenied
 
@@ -62,8 +63,45 @@ class DefaultSiteRepositoryTest {
     }
 
     @Test
+    fun imprecisePositionDoesNotReplaceRecentPreciseFix() = runTest {
+        device.result = DeviceLocationResult.Fix(seattle, accuracyMeters = 500.0)
+        val precise = (repository.refreshDeviceLocation() as LocationRefreshResult.Updated).fix
+        now += 2.hours
+        device.result = DeviceLocationResult.Fix(GeoLocation(47.0, -121.0), accuracyMeters = 50_000.0)
+
+        val result = repository.refreshDeviceLocation()
+
+        assertEquals(LocationRefreshResult.IgnoredImprecise(50_000.0, kept = precise), result)
+        assertEquals(seattle, repository.observeActiveSite().first().location)
+    }
+
+    @Test
+    fun imprecisePositionReplacesStaleFix() = runTest {
+        device.result = DeviceLocationResult.Fix(seattle, accuracyMeters = 500.0)
+        repository.refreshDeviceLocation()
+        now += 30.hours
+        val elsewhere = GeoLocation(19.7, -155.1)
+        device.result = DeviceLocationResult.Fix(elsewhere, accuracyMeters = 50_000.0)
+
+        assertEquals(elsewhere, (repository.refreshDeviceLocation() as LocationRefreshResult.Updated).fix.location)
+        assertEquals(elsewhere, repository.observeActiveSite().first().location)
+    }
+
+    @Test
+    fun positionWithoutAccuracyIsAccepted() = runTest {
+        device.result = DeviceLocationResult.Fix(seattle, accuracyMeters = 500.0)
+        repository.refreshDeviceLocation()
+        val elsewhere = GeoLocation(47.0, -121.0)
+        device.result = DeviceLocationResult.Fix(elsewhere, accuracyMeters = null)
+
+        repository.refreshDeviceLocation()
+
+        assertEquals(elsewhere, repository.observeActiveSite().first().location)
+    }
+
+    @Test
     fun selectedSavedSiteUsesItsOwnTimeZone() = runTest {
-        device.result = DeviceLocationResult.Fix(seattle)
+        device.result = DeviceLocationResult.Fix(seattle, accuracyMeters = 500.0)
         repository.refreshDeviceLocation()
         val id = repository.addSite(maunaKea)
 
@@ -126,13 +164,21 @@ private class FakeSiteDao : SiteDao {
         settings.value = settings.value?.copy(selectedSiteId = siteId)
     }
 
-    override suspend fun setFixRow(latitude: Double, longitude: Double, elevation: Double, timeZoneId: String, epochMillis: Long) {
+    override suspend fun setFixRow(
+        latitude: Double,
+        longitude: Double,
+        elevation: Double,
+        timeZoneId: String,
+        epochMillis: Long,
+        accuracy: Double?,
+    ) {
         settings.value = settings.value?.copy(
             fixLatitudeDegrees = latitude,
             fixLongitudeDegrees = longitude,
             fixElevationMeters = elevation,
             fixTimeZoneId = timeZoneId,
             fixEpochMillis = epochMillis,
+            fixAccuracyMeters = accuracy,
         )
     }
 

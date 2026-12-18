@@ -13,15 +13,22 @@ import com.jeffrwatts.astroplanner.site.model.NewSite
 import com.jeffrwatts.astroplanner.site.model.ObservingSite
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
  * Sites and the selection live in the database; the device position comes from
  * [DeviceLocationDataSource] and is stored as the last fix, with the device's time zone at that
  * moment, so the app still has a location offline at a dark site.
+ *
+ * A much less precise position (worse than [POOR_ACCURACY_METERS]) does not replace a precise
+ * fix (within [GOOD_ACCURACY_METERS]) taken in the last [RECENT]: a rough network-only estimate
+ * should not move a good site by tens of kilometers. Once the good fix is older, any new fix
+ * wins, since the observer may have moved.
  */
 internal class DefaultSiteRepository(
     private val dao: SiteDao,
@@ -58,20 +65,38 @@ internal class DefaultSiteRepository(
     override suspend fun refreshDeviceLocation(): LocationRefreshResult =
         when (val result = deviceLocation.currentLocation()) {
             is DeviceLocationResult.Fix -> {
-                val fix = LocationFix(result.location, deviceTimeZoneId(), clock.now())
-                dao.recordFix(
-                    latitude = fix.location.latitudeDegrees,
-                    longitude = fix.location.longitudeDegrees,
-                    elevation = fix.location.elevationMeters,
-                    timeZoneId = fix.timeZoneId,
-                    epochMillis = fix.recordedAt.toEpochMilliseconds(),
-                )
-                LocationRefreshResult.Updated(fix)
+                val fix = LocationFix(result.location, deviceTimeZoneId(), clock.now(), result.accuracyMeters)
+                val previous = dao.observeSettings().first()?.lastFix()
+                if (previous != null && shouldKeep(previous, fix)) {
+                    LocationRefreshResult.IgnoredImprecise(fix.accuracyMeters ?: 0.0, kept = previous)
+                } else {
+                    dao.recordFix(
+                        latitude = fix.location.latitudeDegrees,
+                        longitude = fix.location.longitudeDegrees,
+                        elevation = fix.location.elevationMeters,
+                        timeZoneId = fix.timeZoneId,
+                        epochMillis = fix.recordedAt.toEpochMilliseconds(),
+                        accuracy = fix.accuracyMeters,
+                    )
+                    LocationRefreshResult.Updated(fix)
+                }
             }
             DeviceLocationResult.PermissionDenied -> LocationRefreshResult.PermissionDenied
             DeviceLocationResult.Unavailable -> LocationRefreshResult.Unavailable
         }
 }
+
+private fun shouldKeep(previous: LocationFix, new: LocationFix): Boolean {
+    val newAccuracy = new.accuracyMeters ?: return false
+    val previousAccuracy = previous.accuracyMeters ?: return false
+    return newAccuracy > POOR_ACCURACY_METERS &&
+        previousAccuracy <= GOOD_ACCURACY_METERS &&
+        new.recordedAt - previous.recordedAt < RECENT
+}
+
+internal const val POOR_ACCURACY_METERS = 10_000.0
+internal const val GOOD_ACCURACY_METERS = 1_000.0
+internal val RECENT = 1.days
 
 private fun ObservingSiteEntity.toDomain() = ObservingSite(
     id = id,
@@ -89,5 +114,6 @@ private fun SiteSettingsEntity.lastFix(): LocationFix? {
         location = GeoLocation(latitude, longitude, fixElevationMeters ?: 0.0),
         timeZoneId = timeZoneId,
         recordedAt = Instant.fromEpochMilliseconds(epochMillis),
+        accuracyMeters = fixAccuracyMeters,
     )
 }

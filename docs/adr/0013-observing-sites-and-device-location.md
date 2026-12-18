@@ -24,7 +24,9 @@ implementation did not keep the chosen site across restarts.
   back to the device location in the same transaction.
 - **Device location from Google Play's fused provider, coarse permission only.** About 1–3 km
   of accuracy changes sky positions by far less than an arcminute, and coarse location is the
-  less intrusive request. The last fix is kept, so the app has a location offline.
+  less intrusive request. The last fix is kept, so the app has a location offline, with the
+  provider's estimated accuracy. A much rougher position (worse than 10 km) does not replace a
+  precise one (within 1 km) from the last day; after that, any new fix wins.
   `DeviceLocationDataSource` is an interface; iOS has a placeholder that reports no location
   until the iOS app is built (Stage 3).
 - **Input is validated in the domain model** (`NewSite`): name, coordinate ranges and a known

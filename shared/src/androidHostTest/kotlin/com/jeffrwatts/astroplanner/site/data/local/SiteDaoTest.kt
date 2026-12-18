@@ -28,10 +28,11 @@ class SiteDaoTest {
     fun settingsRowIsCreatedOnFirstWrite() = runTest {
         assertNull(dao.observeSettings().first())
 
-        dao.recordFix(47.6, -122.3, 50.0, "America/Los_Angeles", 1_000L)
+        dao.recordFix(47.6, -122.3, 50.0, "America/Los_Angeles", 1_000L, accuracy = 800.0)
 
         val settings = dao.observeSettings().first()!!
         assertEquals(47.6, settings.fixLatitudeDegrees)
+        assertEquals(800.0, settings.fixAccuracyMeters)
         assertNull(settings.selectedSiteId)
     }
 
@@ -39,7 +40,7 @@ class SiteDaoTest {
     fun selectionAndFixAreIndependent() = runTest {
         val id = dao.insertSite(site("Mauna Kea"))
         dao.selectSite(id)
-        dao.recordFix(47.6, -122.3, 50.0, "America/Los_Angeles", 1_000L)
+        dao.recordFix(47.6, -122.3, 50.0, "America/Los_Angeles", 1_000L, accuracy = 800.0)
 
         val settings = dao.observeSettings().first()!!
         assertEquals(id, settings.selectedSiteId)

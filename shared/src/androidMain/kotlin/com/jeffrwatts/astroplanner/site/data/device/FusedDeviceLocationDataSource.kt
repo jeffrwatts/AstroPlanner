@@ -31,7 +31,8 @@ internal class FusedDeviceLocationDataSource(private val context: Context) : Dev
         }
         location ?: return DeviceLocationResult.Unavailable
         val elevation = if (location.hasAltitude()) location.altitude else 0.0
-        return DeviceLocationResult.Fix(GeoLocation(location.latitude, location.longitude, elevation))
+        val accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else null
+        return DeviceLocationResult.Fix(GeoLocation(location.latitude, location.longitude, elevation), accuracy)
     }
 
     private fun hasLocationPermission(): Boolean =

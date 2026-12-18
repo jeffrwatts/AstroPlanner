@@ -16,11 +16,15 @@ data class ObservingSite(
     val timeZoneId: String,
 )
 
-/** A position reported by the device, with the device's time zone when it was recorded. */
+/**
+ * A position reported by the device, with the device's time zone when it was recorded.
+ * [accuracyMeters] is the provider's estimated error radius, or null if it gave none.
+ */
 data class LocationFix(
     val location: GeoLocation,
     val timeZoneId: String,
     val recordedAt: Instant,
+    val accuracyMeters: Double?,
 )
 
 /** The site that observing calculations use: a saved site, or wherever the device is. */
@@ -44,6 +48,11 @@ sealed interface ActiveSite {
 /** Outcome of asking the device for its current position. */
 sealed interface LocationRefreshResult {
     data class Updated(val fix: LocationFix) : LocationRefreshResult
+    /**
+     * The new position was much less precise than a recent fix, so the recent fix was kept.
+     * [accuracyMeters] is the new position's estimated error.
+     */
+    data class IgnoredImprecise(val accuracyMeters: Double, val kept: LocationFix) : LocationRefreshResult
     /** The app may not read the location; the UI should ask for the permission. */
     data object PermissionDenied : LocationRefreshResult
     /** Location services are off or returned nothing; the last fix, if any, is kept. */

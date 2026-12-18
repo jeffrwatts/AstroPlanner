@@ -27,4 +27,5 @@ internal data class SiteSettingsEntity(
     val fixElevationMeters: Double? = null,
     val fixTimeZoneId: String? = null,
     val fixEpochMillis: Long? = null,
+    val fixAccuracyMeters: Double? = null,
 )

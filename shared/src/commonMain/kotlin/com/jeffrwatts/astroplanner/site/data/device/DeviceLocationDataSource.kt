@@ -8,7 +8,8 @@ internal interface DeviceLocationDataSource {
 }
 
 internal sealed interface DeviceLocationResult {
-    data class Fix(val location: GeoLocation) : DeviceLocationResult
+    /** [accuracyMeters]: estimated error radius, null if the platform gives none. */
+    data class Fix(val location: GeoLocation, val accuracyMeters: Double?) : DeviceLocationResult
     data object PermissionDenied : DeviceLocationResult
     data object Unavailable : DeviceLocationResult
 }

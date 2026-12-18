@@ -26,9 +26,17 @@ internal interface SiteDao {
 
     @Query(
         "UPDATE site_settings SET fixLatitudeDegrees = :latitude, fixLongitudeDegrees = :longitude, " +
-            "fixElevationMeters = :elevation, fixTimeZoneId = :timeZoneId, fixEpochMillis = :epochMillis WHERE id = 0",
+            "fixElevationMeters = :elevation, fixTimeZoneId = :timeZoneId, fixEpochMillis = :epochMillis, " +
+            "fixAccuracyMeters = :accuracy WHERE id = 0",
     )
-    suspend fun setFixRow(latitude: Double, longitude: Double, elevation: Double, timeZoneId: String, epochMillis: Long)
+    suspend fun setFixRow(
+        latitude: Double,
+        longitude: Double,
+        elevation: Double,
+        timeZoneId: String,
+        epochMillis: Long,
+        accuracy: Double?,
+    )
 
     @Query("DELETE FROM observing_sites WHERE id = :siteId")
     suspend fun deleteSiteRow(siteId: Long)
@@ -44,9 +52,16 @@ internal interface SiteDao {
     }
 
     @Transaction
-    suspend fun recordFix(latitude: Double, longitude: Double, elevation: Double, timeZoneId: String, epochMillis: Long) {
+    suspend fun recordFix(
+        latitude: Double,
+        longitude: Double,
+        elevation: Double,
+        timeZoneId: String,
+        epochMillis: Long,
+        accuracy: Double?,
+    ) {
         ensureSettingsRow()
-        setFixRow(latitude, longitude, elevation, timeZoneId, epochMillis)
+        setFixRow(latitude, longitude, elevation, timeZoneId, epochMillis, accuracy)
     }
 
     /** Deletes a site; if it was selected, the selection falls back to the device location. */
