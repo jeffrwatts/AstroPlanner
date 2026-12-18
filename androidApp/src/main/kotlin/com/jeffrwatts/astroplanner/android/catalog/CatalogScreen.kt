@@ -110,11 +110,17 @@ private fun ObjectRow(item: DeepSkyObject) {
     ) {
         Text(text = item.name, style = MaterialTheme.typography.titleMedium)
         Text(
-            text = listOfNotNull(item.subType, item.constellation).joinToString(" · "),
+            text = listOfNotNull(item.subType, constellationLabel(item)).joinToString(" · "),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** "Orion (Ori)", or just the name when there is no abbreviation. */
+private fun constellationLabel(item: DeepSkyObject): String? {
+    val name = item.constellation ?: return null
+    return item.constellationAbbreviation?.let { "$name ($it)" } ?: name
 }
 
 @Composable
@@ -151,8 +157,8 @@ private fun CatalogScreenPreview() {
         CatalogScreen(
             uiState = CatalogUiState(
                 objects = listOf(
-                    DeepSkyObject("m42", "Orion Nebula", 5.59, -5.39, ObjectType.NEBULA, "Emission Nebula", "Orion"),
-                    DeepSkyObject("m31", "Andromeda Galaxy", 0.71, 41.27, ObjectType.GALAXY, "Spiral Galaxy", "Andromeda"),
+                    DeepSkyObject("m42", "Orion Nebula", 5.59, -5.39, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori"),
+                    DeepSkyObject("m31", "Andromeda Galaxy", 0.71, 41.27, ObjectType.GALAXY, "Spiral Galaxy", "Andromeda", "And"),
                 ),
             ),
             onRefresh = {},
