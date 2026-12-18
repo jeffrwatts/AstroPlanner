@@ -19,8 +19,11 @@ catalog screen, whose type filter chips were not used.
   changes. This is the first use of the optional domain layer: the logic needs two
   repositories and is not specific to one screen's presentation.
 - **Contents:** deep-sky objects, the Moon and the planets in one list. The Sun is left out.
-- **Defaults:** sorted by altitude, highest first; objects below the horizon are hidden,
-  with a switch to show them.
+- **Defaults:** sorted by altitude, highest first; objects below the horizon are hidden.
+- **Rows:** name, then the catalog id and constellation ("ngc7331 · Pegasus (Peg)"), as the
+  earlier app showed the id; the type is left out.
+- **Search** (name or catalog id, case-insensitive) narrows the list and includes objects
+  below the horizon, since it is used to find a particular target.
 - **Times:** absolute in shared code; the UI shows them in the site's time zone, with the
   zone's abbreviation in the header (for example HST while planning for Mauna Kea from
   Seattle).
@@ -35,8 +38,12 @@ catalog screen, whose type filter chips were not used.
     down all night.
 - **Time,** modeled on the earlier app's Sky Planner:
   - **Live** (recomputed each minute) or a **planning** time.
-  - A **dusk-to-dawn slider** for any time in the night, shown at night or while planning.
-    Only the latest calculation is kept while it is dragged.
+  - A **dusk-to-dawn slider** for any time in the night. Only the latest calculation is
+    kept while it is dragged.
+  - **Compact, fixed header:** the site name is the top bar title; the header shows the
+    date row, the time and the Moon, and stays in place while the list scrolls. The slider
+    opens from a chevron on the time (and when Tonight or a date is chosen); search opens
+    from the top bar.
   - **◀ date ▶** steps a day; tapping the date picks one. A time that lands in daylight
     moves to that evening's dusk, so the list always shows a night. The date shown is the
     night's evening, so it does not change at midnight.

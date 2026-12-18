@@ -62,7 +62,7 @@ class ComputeSkyTonightUseCaseTest {
         assertEquals(setOf("moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "m42", "polaris"), sky.objects.map { it.id }.toSet())
         assertEquals(sky.objects.sortedByDescending { it.position.altitudeDegrees }, sky.objects)
         assertEquals(SkyObjectKind.MOON, sky.objects.single { it.id == "moon" }.kind)
-        assertEquals("Emission Nebula · Orion (Ori)", sky.objects.single { it.id == "m42" }.description)
+        assertEquals("m42 · Orion (Ori)", sky.objects.single { it.id == "m42" }.description)
     }
 
     @Test

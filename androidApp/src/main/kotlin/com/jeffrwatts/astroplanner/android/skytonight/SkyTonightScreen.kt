@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -29,10 +32,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,11 +45,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +95,7 @@ fun SkyTonightRoute(onOpenSettings: () -> Unit, viewModel: SkyTonightViewModel =
             onOpenSettings = onOpenSettings,
             onRefresh = viewModel::refresh,
             onRefreshErrorShown = viewModel::refreshErrorShown,
-            onShowBelowHorizon = viewModel::setShowBelowHorizon,
+            onSearchQueryChange = viewModel::setSearchQuery,
             onShiftNights = viewModel::shiftNights,
             onScrubNight = viewModel::scrubNight,
             onShowTonight = viewModel::showTonight,
@@ -100,7 +110,7 @@ data class SkyTonightActions(
     val onOpenSettings: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onRefreshErrorShown: () -> Unit = {},
-    val onShowBelowHorizon: (Boolean) -> Unit = {},
+    val onSearchQueryChange: (String) -> Unit = {},
     val onShiftNights: (Int) -> Unit = {},
     val onScrubNight: (Float) -> Unit = {},
     val onShowTonight: () -> Unit = {},
@@ -114,8 +124,10 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     val snackbarHostState = remember { SnackbarHostState() }
     val objects = uiState.objects
     val hasCatalog = !uiState.sky?.objects.isNullOrEmpty()
-    // Short-lived UI-element state: whether the date picker is open.
+    // Short-lived UI-element state: open panels and dialogs. Saved across rotation.
     var pickingDate by remember { mutableStateOf(false) }
+    var sliderOpen by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
 
     val errorText = uiState.refreshError?.let { refreshErrorText(it) }
@@ -129,8 +141,23 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.sky_tonight_title)) },
+                title = {
+                    Text(
+                        uiState.siteName ?: stringResource(R.string.sky_current_location),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 actions = {
+                    IconButton(onClick = {
+                        if (searchOpen) actions.onSearchQueryChange("")
+                        searchOpen = !searchOpen
+                    }) {
+                        Icon(
+                            if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                            contentDescription = stringResource(if (searchOpen) R.string.sky_search_close else R.string.sky_search),
+                        )
+                    }
                     IconButton(onClick = actions.onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
                     }
@@ -139,26 +166,44 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = uiState.isRefreshing && hasCatalog,
-            onRefresh = actions.onRefresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
             when {
                 uiState.needsLocation -> Message(stringResource(R.string.sky_needs_location), stringResource(R.string.sky_open_settings), actions.onOpenSettings)
                 objects == null || zone == null -> CenteredProgress()
-                else -> LazyColumn(Modifier.fillMaxSize()) {
-                    item { Header(uiState, zone, actions, onPickDate = { pickingDate = true }) }
-                    items(objects, key = { it.id }) { item ->
-                        ObjectRow(item, zone)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                    if (objects.isEmpty()) {
-                        item {
-                            when {
-                                hasCatalog -> EmptyText(stringResource(R.string.sky_none_up))
-                                uiState.isRefreshing -> CenteredProgress()
-                                else -> Message(errorText ?: stringResource(R.string.sky_empty), stringResource(R.string.action_retry), actions.onRefresh)
+                else -> {
+                    // Fixed above the list: only the list scrolls.
+                    Header(
+                        uiState = uiState,
+                        zone = zone,
+                        actions = actions,
+                        sliderOpen = sliderOpen,
+                        onToggleSlider = { sliderOpen = !sliderOpen },
+                        onShowTonight = { actions.onShowTonight(); sliderOpen = true },
+                        onPickDate = { pickingDate = true },
+                    )
+                    if (searchOpen) SearchField(uiState.searchQuery, actions.onSearchQueryChange)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    PullToRefreshBox(
+                        isRefreshing = uiState.isRefreshing && hasCatalog,
+                        onRefresh = actions.onRefresh,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        LazyColumn(Modifier.fillMaxSize()) {
+                            // No item keys: the order changes with the time, and the list should stay at
+                            // the same position (the top, usually) rather than follow an object down.
+                            items(objects) { item ->
+                                ObjectRow(item, zone)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                            if (objects.isEmpty()) {
+                                item {
+                                    when {
+                                        uiState.searchQuery.isNotBlank() -> EmptyText(stringResource(R.string.sky_no_match))
+                                        hasCatalog -> EmptyText(stringResource(R.string.sky_none_up))
+                                        uiState.isRefreshing -> CenteredProgress()
+                                        else -> Message(errorText ?: stringResource(R.string.sky_empty), stringResource(R.string.action_retry), actions.onRefresh)
+                                    }
+                                }
                             }
                         }
                     }
@@ -170,25 +215,32 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     if (pickingDate && zone != null && uiState.time != null) {
         NightDatePicker(
             initial = eveningDate(uiState, zone),
-            onConfirm = { date -> actions.onSelectNight(date); pickingDate = false },
+            onConfirm = { date -> actions.onSelectNight(date); sliderOpen = true; pickingDate = false },
             onDismiss = { pickingDate = false },
         )
     }
 }
 
 /**
- * Site, night navigation and time. Modeled on the earlier app: step nights or pick a date,
- * a chip for Tonight / Live / Now, the Moon for the night, and a dusk-to-dawn slider that
- * appears at night or while planning.
+ * Night navigation and time, kept compact: ◀ date ▶ with a Tonight / Live / Now chip, the time
+ * shown with a chevron that opens the dusk-to-dawn slider, and the Moon for the night.
+ * Modeled on the earlier app's Sky Planner.
  */
 @Composable
-private fun Header(uiState: SkyTonightUiState, zone: ZoneId, actions: SkyTonightActions, onPickDate: () -> Unit) {
+private fun Header(
+    uiState: SkyTonightUiState,
+    zone: ZoneId,
+    actions: SkyTonightActions,
+    sliderOpen: Boolean,
+    onToggleSlider: () -> Unit,
+    onShowTonight: () -> Unit,
+    onPickDate: () -> Unit,
+) {
     val sky = uiState.sky ?: return
     val time = uiState.time ?: return
     val night = sky.night
     val progress = uiState.nightProgress
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(uiState.siteName ?: stringResource(R.string.sky_current_location), style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { actions.onShiftNights(-1) }) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.sky_previous_night))
@@ -209,12 +261,29 @@ private fun Header(uiState: SkyTonightUiState, zone: ZoneId, actions: SkyTonight
             when {
                 !uiState.isLive -> ModeChip(stringResource(R.string.sky_now), selected = false, onClick = actions.onReturnToNow)
                 progress != null -> ModeChip(stringResource(R.string.sky_live), selected = true, onClick = {})
-                night != null -> ModeChip(stringResource(R.string.sky_tonight), selected = false, onClick = actions.onShowTonight)
+                night != null -> ModeChip(stringResource(R.string.sky_tonight), selected = false, onClick = onShowTonight)
             }
         }
-        Text(time.at(zone).format(DAY_TIME), style = MaterialTheme.typography.titleLarge)
-        if (night != null && (progress != null || !uiState.isLive)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(enabled = night != null, onClickLabel = stringResource(if (sliderOpen) R.string.sky_hide_slider else R.string.sky_show_slider), onClick = onToggleSlider)
+                .padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(time.at(zone).format(DAY_TIME), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (night != null) {
+                Icon(
+                    if (sliderOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                )
+            }
+        }
+        if (night == null) {
+            Text(stringResource(R.string.sky_no_dark), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+        } else if (sliderOpen) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
                 Text(night.darkStart.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
                 Slider(
                     value = progress ?: 0f,
@@ -224,26 +293,27 @@ private fun Header(uiState: SkyTonightUiState, zone: ZoneId, actions: SkyTonight
                 )
                 Text(night.darkEnd.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
             }
-        } else {
-            Text(
-                if (night == null) stringResource(R.string.sky_no_dark)
-                else stringResource(R.string.sky_dark, night.darkStart.at(zone).format(CLOCK), night.darkEnd.at(zone).format(CLOCK)),
-                style = MaterialTheme.typography.bodyLarge,
-            )
         }
-        Text(moonText(sky.moon, zone), style = MaterialTheme.typography.bodyLarge)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .toggleable(value = uiState.showBelowHorizon, onValueChange = actions.onShowBelowHorizon, role = Role.Switch),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.sky_show_below), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(checked = uiState.showBelowHorizon, onCheckedChange = null)
-        }
+        Text(moonText(sky.moon, zone), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(stringResource(R.string.sky_search_hint)) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // The list filters as you type; the search key just puts the keyboard away.
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focusRequester),
+    )
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
 
 @Composable

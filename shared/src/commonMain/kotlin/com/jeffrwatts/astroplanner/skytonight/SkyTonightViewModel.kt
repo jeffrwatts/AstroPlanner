@@ -51,9 +51,12 @@ data class SkyTonightUiState(
     val nightProgress: Float? = null,
     /** Null until the first calculation finishes. */
     val sky: SkyTonight? = null,
-    /** Objects shown: above the horizon only, unless [showBelowHorizon]. */
+    /**
+     * Objects shown: those above the horizon, or, while [searchQuery] is set, every object whose
+     * name or catalog id contains it, wherever it is.
+     */
     val objects: List<SkyObject>? = null,
-    val showBelowHorizon: Boolean = false,
+    val searchQuery: String = "",
     val isRefreshing: Boolean = false,
     /** The last catalog refresh failure, until the UI reports it has been shown. */
     val refreshError: RefreshError? = null,
@@ -77,7 +80,7 @@ class SkyTonightViewModel(
 ) : ViewModel() {
 
     private val planningTime = MutableStateFlow<Instant?>(null)
-    private val showBelowHorizon = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow("")
     private val isRefreshing = MutableStateFlow(false)
     private val refreshError = MutableStateFlow<RefreshError?>(null)
 
@@ -88,7 +91,7 @@ class SkyTonightViewModel(
         SkyResult(site, at, location?.let { computeSkyTonight(objects, it, at) })
     }.flowOn(computeDispatcher).conflate()
 
-    val uiState: StateFlow<SkyTonightUiState> = combine(sky, planningTime, showBelowHorizon, isRefreshing, refreshError) { result, planned, showAll, refreshing, error ->
+    val uiState: StateFlow<SkyTonightUiState> = combine(sky, planningTime, searchQuery, isRefreshing, refreshError) { result, planned, query, refreshing, error ->
         SkyTonightUiState(
             siteName = (result.site as? ActiveSite.Saved)?.site?.name,
             timeZoneId = result.site.timeZoneId,
@@ -100,8 +103,8 @@ class SkyTonightViewModel(
                 else ((result.at - night.darkStart) / (night.darkEnd - night.darkStart)).toFloat()
             },
             sky = result.sky,
-            objects = result.sky?.objects?.filter { showAll || it.position.altitudeDegrees > 0 },
-            showBelowHorizon = showAll,
+            objects = result.sky?.objects?.let { objects -> filterObjects(objects, query) },
+            searchQuery = query,
             isRefreshing = refreshing,
             refreshError = error,
         )
@@ -134,8 +137,8 @@ class SkyTonightViewModel(
         refreshError.value = null
     }
 
-    fun setShowBelowHorizon(show: Boolean) {
-        showBelowHorizon.value = show
+    fun setSearchQuery(query: String) {
+        searchQuery.value = query
     }
 
     /** Moves within the night shown: [fraction] 0 is dusk, 1 is dawn. */
@@ -173,6 +176,12 @@ class SkyTonightViewModel(
 
     fun returnToNow() {
         planningTime.value = null
+    }
+
+    private fun filterObjects(objects: List<SkyObject>, query: String): List<SkyObject> {
+        val q = query.trim()
+        if (q.isEmpty()) return objects.filter { it.position.altitudeDegrees > 0 }
+        return objects.filter { it.name.contains(q, ignoreCase = true) || it.id.contains(q, ignoreCase = true) }
     }
 
     private fun shownTime(): Instant = planningTime.value ?: clock.now()

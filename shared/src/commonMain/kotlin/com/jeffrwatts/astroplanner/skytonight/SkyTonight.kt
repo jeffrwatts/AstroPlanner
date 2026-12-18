@@ -38,7 +38,7 @@ enum class SkyObjectKind { DEEP_SKY, PLANET, MOON }
 data class SkyObject(
     val id: String,
     val name: String,
-    /** "Emission Nebula · Orion (Ori)" for deep-sky objects; null for Solar System bodies. */
+    /** Catalog id and constellation, "ngc7331 · Pegasus (Peg)", for deep-sky objects; null for Solar System bodies. */
     val description: String?,
     val kind: SkyObjectKind,
     val position: SkyPosition,
@@ -74,7 +74,7 @@ class ComputeSkyTonightUseCase {
             skyObject(
                 id = dso.id,
                 name = dso.name,
-                description = listOfNotNull(dso.subType.takeIf { it.isNotBlank() }, constellationLabel(dso)).joinToString(" · "),
+                description = listOfNotNull(dso.id, constellationLabel(dso)).joinToString(" · "),
                 kind = SkyObjectKind.DEEP_SKY,
                 target = SkyTarget.Fixed(dso.rightAscensionHours, dso.declinationDegrees),
                 location = location,

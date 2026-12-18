@@ -89,8 +89,23 @@ class SkyTonightViewModelTest {
         assertTrue(state.objects.any { it.id == "m42" })
         assertFalse(state.objects.any { it.id == "south" })
 
-        vm.setShowBelowHorizon(true)
-        assertTrue(vm.uiState.value.objects!!.any { it.id == "south" })
+    }
+
+    @Test
+    fun searchMatchesNameOrIdIgnoringCaseAndIncludesObjectsBelowHorizon() = runTest {
+        selectMaunaKea()
+        catalog.objects.value = listOf(orion, farSouth)
+        val vm = newViewModel()
+
+        vm.setSearchQuery("ORION")
+        assertEquals(listOf("m42"), vm.uiState.value.objects!!.map { it.id })
+        vm.setSearchQuery("sou")
+        assertEquals(listOf("south"), vm.uiState.value.objects!!.map { it.id }, "found though below the horizon")
+        vm.setSearchQuery("jup")
+        assertEquals(listOf("jupiter"), vm.uiState.value.objects!!.map { it.id })
+
+        vm.setSearchQuery(" ")
+        assertFalse(vm.uiState.value.objects!!.any { it.id == "south" })
     }
 
     @Test

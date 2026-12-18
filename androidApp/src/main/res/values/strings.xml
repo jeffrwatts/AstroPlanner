@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">AstroPlanner</string>
     <string name="action_retry">Retry</string>
-    <string name="sky_tonight_title">Sky Tonight</string>
     <string name="sky_empty">No objects yet. Pull down or tap Retry to download the catalog.</string>
     <string name="sky_none_up">Nothing is above the horizon right now.</string>
     <string name="sky_needs_location">No position yet. Allow location access in Settings, or choose a saved site.</string>
@@ -19,9 +18,14 @@
     <string name="sky_moon_up_all_night">up all night</string>
     <string name="sky_moon_down_all_night">down all night</string>
     <string name="sky_live">Live</string>
+    <string name="sky_search">Search</string>
+    <string name="sky_search_close">Close search</string>
+    <string name="sky_search_hint">Name or catalog id</string>
+    <string name="sky_no_match">No objects match.</string>
+    <string name="sky_show_slider">Show the time slider</string>
+    <string name="sky_hide_slider">Hide the time slider</string>
     <string name="sky_tonight">Tonight</string>
     <string name="sky_pick_date">Pick a date</string>
-    <string name="sky_show_below">Show objects below the horizon</string>
     <string name="sky_altitude">Alt %1$s°</string>
     <string name="sky_azimuth">Az %1$s° %2$s</string>
     <string name="sky_transit">Transit %1$s</string>
