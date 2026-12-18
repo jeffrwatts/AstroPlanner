@@ -15,6 +15,7 @@ principles, review policy and the stage plan.
 | `androidApp/` | Android application: Jetpack Compose UI |
 | `docs/architecture.md` | Layers and the classes in each |
 | `docs/release.md` | How builds reach Google Play, and the one-time credential setup |
+| `docs/agentic-workflow.md` | How agents and people turn ideas, bugs and crashes into releases |
 | `docs/adr/` | Architecture Decision Records |
 | `.github/` | CI workflows and the pull request template |
 
