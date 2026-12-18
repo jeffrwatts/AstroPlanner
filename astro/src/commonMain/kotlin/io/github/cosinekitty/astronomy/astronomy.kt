@@ -24,10 +24,18 @@
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 */
-@file:JvmName("Astronomy")
+// Vendored into AstroPlanner and modified to build for Kotlin Multiplatform (Android and iOS).
+// Upstream: https://github.com/cosinekitty/astronomy at 826e26ff3a6dc03ee46658b1138fef582d96c5d9.
+// Every change is listed in UPSTREAM.md next to this file; report problems with these changes to
+// AstroPlanner, not to the upstream project.
+@file:kotlin.jvm.JvmName("Astronomy")
 
 package io.github.cosinekitty.astronomy
 
+import kotlin.jvm.JvmOverloads
+import kotlin.jvm.JvmStatic
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlin.math.absoluteValue
 import kotlin.math.abs
 import kotlin.math.acos
@@ -544,14 +552,16 @@ class DateTime(
         val millis: Double = 1000.0 * (second - wholeSeconds)
         val wholeMillis: Int = millis.toInt()
 
+        fun pad(value: Int, width: Int) = value.toString().padStart(width, '0')
+
         val ytext = when {
-            year < 0 -> "-%06d".format(-year)
-            year <= 9999 -> "%04d".format(year)
-            else -> "+%06d".format(year)
+            year < 0 -> "-" + pad(-year, 6)
+            year <= 9999 -> pad(year, 4)
+            else -> "+" + pad(year, 6)
         }
 
-        return "%s-%02d-%02dT%02d:%02d:%02d.%03dZ"
-            .format(ytext, month, day, hour, minute, wholeSeconds, wholeMillis)
+        return "$ytext-${pad(month, 2)}-${pad(day, 2)}T${pad(hour, 2)}:${pad(minute, 2)}:" +
+            "${pad(wholeSeconds, 2)}.${pad(wholeMillis, 3)}Z"
     }
 }
 
@@ -3634,7 +3644,7 @@ private fun getPlutoSegment(tt: Double): List<BodyGravCalc>? {
         return null     // Don't bother calculating a segment. Let the caller crawl backward/forward to this time
 
     val segIndex = clampIndex((tt - plutoStateTable[0].tt) / PLUTO_TIME_STEP, PLUTO_NUM_STATES-1)
-    return synchronized(plutoCache) {
+    return synchronized(plutoCacheLock) {
         plutoCache.getOrPut(segIndex) {
             val seg = mutableListOf<BodyGravCalc>()
 
@@ -10048,6 +10058,7 @@ private val plutoStateTable: Array<BodyState> = arrayOf(
 ,   BodyState(  730000.0, TerseVector(  4.243252837090, -30.118201690825, -10.707441231349), TerseVector( 3.1725847067411e-03,  1.6098461202270e-04, -9.0672150593868e-04))
 )
 private val plutoCache = hashMapOf<Int, List<BodyGravCalc>>()
+private val plutoCacheLock = SynchronizedObject()
 
 //---------------------------------------------------------------------------------------
 // Models for Jupiter's four largest moons.

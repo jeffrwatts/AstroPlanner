@@ -18,5 +18,6 @@ dependencyResolutionManagement {
     }
 }
 
+include(":astro")
 include(":shared")
 include(":androidApp")
