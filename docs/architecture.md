@@ -72,7 +72,8 @@ The `:astro` module holds the astronomy math, with no dependencies on the rest o
 (ADR 0012). It is built on a vendored copy of Astronomy Engine by Don Cross (MIT): see
 `astro/src/commonMain/kotlin/io/github/cosinekitty/astronomy/UPSTREAM.md` for its source, version
 and the changes made for Kotlin Multiplatform. AstroPlanner's own API on top of it lives in
-`com.jeffrwatts.astroplanner.astro`. Its tests compare results with JPL Horizons.
+`com.jeffrwatts.astroplanner.astro`. Its tests compare results with JPL Horizons. The concepts and
+formulas behind it are explained in [astronomy.md](astronomy.md).
 
 | API | Answers |
 |-----|---------|
