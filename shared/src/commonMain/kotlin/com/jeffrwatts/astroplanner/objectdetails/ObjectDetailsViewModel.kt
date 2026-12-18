@@ -1,0 +1,103 @@
+package com.jeffrwatts.astroplanner.objectdetails
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.jeffrwatts.astroplanner.astro.SkyTarget
+import com.jeffrwatts.astroplanner.astro.SolarSystemBody
+import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
+import com.jeffrwatts.astroplanner.site.data.SiteRepository
+import com.jeffrwatts.astroplanner.site.model.ActiveSite
+import com.jeffrwatts.astroplanner.skytonight.SolarSystemObjects
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlin.time.Instant
+
+/** Everything the object details screen renders. */
+data class ObjectDetailsUiState(
+    val name: String = "",
+    /** A photo of the object, if there is one. */
+    val imageUrl: String? = null,
+    /** Catalog id for deep-sky objects ("ngc6888"); null for the Moon and planets. */
+    val catalogId: String? = null,
+    /** "Emission Nebula · Cygnus (Cyg)" for deep-sky objects, "Planet" or "Moon" otherwise. */
+    val description: String? = null,
+    /**
+     * Coordinates to show. For deep-sky objects the catalog's J2000 position; for the Moon and
+     * planets the apparent position of date at [time], since they move.
+     */
+    val coordinates: Coordinates? = null,
+    val siteName: String? = null,
+    val timeZoneId: String? = null,
+    val time: Instant? = null,
+    /** Null until computed, or when there is no location. */
+    val night: ObjectNight? = null,
+    val needsLocation: Boolean = false,
+    /** The object is no longer in the catalog (removed by a refresh). */
+    val notFound: Boolean = false,
+)
+
+data class Coordinates(val rightAscensionHours: Double, val declinationDegrees: Double, val isJ2000: Boolean)
+
+/**
+ * State holder for one object's details, for the night containing [time] (the time Sky Tonight
+ * was showing). Recomputes if the site or the catalog changes.
+ */
+class ObjectDetailsViewModel(
+    private val objectId: String,
+    private val time: Instant,
+    deepSkyObjects: DeepSkyObjectRepository,
+    images: ObjectImageRepository,
+    sites: SiteRepository,
+    private val computeObjectNight: ComputeObjectNightUseCase,
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
+
+    val uiState: StateFlow<ObjectDetailsUiState> = combine(
+        sites.observeActiveSite(),
+        deepSkyObjects.observeDeepSkyObjects(),
+        images.observeImageUrl(objectId),
+    ) { site, objects, imageUrl ->
+        val body = SolarSystemObjects.byId(objectId)
+        val dso = if (body == null) objects.firstOrNull { it.id == objectId } else null
+        val target = when {
+            body != null -> SkyTarget.SolarSystem(body.first)
+            dso != null -> SkyTarget.Fixed(dso.rightAscensionHours, dso.declinationDegrees)
+            else -> return@combine ObjectDetailsUiState(notFound = true)
+        }
+        val location = site.location
+        val night = location?.let { computeObjectNight(target, it, time) }
+        ObjectDetailsUiState(
+            name = body?.second ?: dso!!.name,
+            imageUrl = imageUrl,
+            catalogId = dso?.id,
+            description = when {
+                dso != null -> listOfNotNull(dso.subType.takeIf { it.isNotBlank() }, constellationLabel(dso.constellation, dso.constellationAbbreviation))
+                    .joinToString(" · ").ifEmpty { null }
+                body?.first == SolarSystemBody.MOON -> null
+                else -> "Planet"
+            },
+            coordinates = when {
+                dso != null -> Coordinates(dso.rightAscensionHours, dso.declinationDegrees, isJ2000 = true)
+                night != null -> Coordinates(night.apparentEquatorial.rightAscensionHours, night.apparentEquatorial.declinationDegrees, isJ2000 = false)
+                else -> null
+            },
+            siteName = (site as? ActiveSite.Saved)?.site?.name,
+            timeZoneId = site.timeZoneId,
+            time = time,
+            night = night,
+            needsLocation = location == null,
+        )
+    }.flowOn(computeDispatcher)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())
+
+    private fun constellationLabel(name: String?, abbreviation: String?): String? {
+        name ?: return null
+        return abbreviation?.let { "$name ($it)" } ?: name
+    }
+}

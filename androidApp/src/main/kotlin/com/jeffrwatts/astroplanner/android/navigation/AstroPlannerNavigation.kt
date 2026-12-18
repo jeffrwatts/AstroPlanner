@@ -7,9 +7,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.jeffrwatts.astroplanner.android.objectdetails.ObjectDetailsRoute
 import com.jeffrwatts.astroplanner.android.settings.SettingsRoute
 import com.jeffrwatts.astroplanner.android.skytonight.SkyTonightRoute
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 
 /** The app's destinations. Each key is one screen; arguments, when needed, are its fields. */
 @Serializable
@@ -17,6 +19,10 @@ data object SkyTonightKey : NavKey
 
 @Serializable
 data object SettingsKey : NavKey
+
+/** One object's details for the night containing [timeEpochMillis] (the time Sky Tonight showed). */
+@Serializable
+data class ObjectDetailsKey(val objectId: String, val timeEpochMillis: Long) : NavKey
 
 /**
  * The app's navigation (ADR 0014). The back stack is a list the app owns: navigating adds or
@@ -38,7 +44,17 @@ fun AstroPlannerNavigation() {
         ),
         entryProvider = entryProvider {
             entry<SkyTonightKey> {
-                SkyTonightRoute(onOpenSettings = { backStack.add(SettingsKey) })
+                SkyTonightRoute(
+                    onOpenSettings = { backStack.add(SettingsKey) },
+                    onOpenObject = { id, time -> backStack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
+                )
+            }
+            entry<ObjectDetailsKey> { key ->
+                ObjectDetailsRoute(
+                    objectId = key.objectId,
+                    time = Instant.fromEpochMilliseconds(key.timeEpochMillis),
+                    onBack = { backStack.removeLastOrNull() },
+                )
             }
             entry<SettingsKey> {
                 SettingsRoute(onBack = { backStack.removeLastOrNull() })

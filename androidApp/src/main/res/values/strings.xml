@@ -40,6 +40,16 @@
     <string name="error_invalid_data">The catalog download was unreadable. Try again later.</string>
     <string name="settings_title">Settings</string>
     <string name="action_back">Back</string>
+    <string name="details_not_found">This object is no longer in the catalog.</string>
+    <string name="details_coordinates">RA %1$s · Dec %2$s</string>
+    <string name="details_j2000">Catalog position (J2000)</string>
+    <string name="details_of_date">Apparent position at the time shown</string>
+    <string name="details_night_of">Night of %1$s</string>
+    <string name="details_transit">Transit %1$s (alt %2$d°)</string>
+    <string name="details_position_at">%1$s: Alt %2$d° · Az %3$d° %4$s</string>
+    <string name="details_moon">Moon</string>
+    <string name="details_photo">Photo of %1$s</string>
+    <string name="details_chart_description">Altitude of %1$s and the Moon through the night</string>
     <string name="settings_site_header">Observing site</string>
     <string name="settings_site_hint">Rise, set and twilight times are shown in the selected site\'s time zone.</string>
     <string name="site_current_location">Current location</string>

@@ -29,6 +29,10 @@ private val NightColors = darkColorScheme(
 object SkyColors {
     val Rising = Color(0xFF5FD47A)
     val Setting = Color(0xFFFFA040)
+
+    /** Altitude chart: the object in warm orange, the Moon in cool blue. */
+    val ObjectTrack = Color(0xFFFFA040)
+    val MoonTrack = Color(0xFF90B8E0)
 }
 
 /** Material's scale, one step larger throughout, for readability. */

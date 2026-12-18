@@ -11,6 +11,8 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectDao
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import com.jeffrwatts.astroplanner.site.data.local.ObservingSiteEntity
+import com.jeffrwatts.astroplanner.image.data.local.ObjectImageDao
+import com.jeffrwatts.astroplanner.image.data.local.ObjectImageEntity
 import com.jeffrwatts.astroplanner.site.data.local.SiteDao
 import com.jeffrwatts.astroplanner.site.data.local.SiteSettingsEntity
 import com.jeffrwatts.astroplanner.site.data.local.insertPreloadedSites
@@ -24,16 +26,21 @@ internal const val DATABASE_NAME = "astroplanner.db"
  * 1. Deep-sky objects.
  * 2. Observing sites and site settings (new tables; automatic migration), with the preloaded
  *    sites inserted.
+ * 3. Object photos (new table; automatic migration).
  */
 @Database(
-    entities = [DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = Migration1To2::class)],
+    entities = [DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class],
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
+        AutoMigration(from = 2, to = 3),
+    ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
 internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun deepSkyObjectDao(): DeepSkyObjectDao
     abstract fun siteDao(): SiteDao
+    abstract fun objectImageDao(): ObjectImageDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadSites]. */

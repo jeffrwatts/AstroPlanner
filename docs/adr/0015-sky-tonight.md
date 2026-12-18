@@ -58,4 +58,5 @@ catalog screen, whose type filter chips were not used.
 - The catalog screen, `CatalogViewModel` and the type filter are removed.
 - 96 objects plus 8 bodies compute in well under a second; a much larger catalog would need
   caching of rise/set times, which change slowly.
+- Tapping a row opens the object's details (ADR 0016), for the night shown.
 - Jupiter's moons and the Great Red Spot will attach to the Jupiter row later.

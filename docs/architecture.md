@@ -24,7 +24,9 @@ user events are plain functions on the ViewModel (ADR 0008).
 |-------|------|
 | `SkyTonightViewModel` (`:shared`) | Combines the active site, the catalog and the time (live each minute, or a planning time set by the night slider, day steps, a date or Tonight) into `SkyTonightUiState`, running `ComputeSkyTonightUseCase` off the main thread and keeping only the latest result; refreshes the catalog and the device position when created |
 | `SkyTonightUiState` (`:shared`) | Site name and time zone, the time shown, whether it is live and where it falls in the night, the computed sky, the search text and the objects shown (above the horizon, or every match while searching), refresh status and error |
-| `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Site in the top bar with search; fixed compact header (◀ date ▶ with a date picker; Tonight/Live/Now chip; time in the site's zone with a chevron opening the dusk-to-dawn slider; Moon for the night); object list with catalog ids and green/orange rising/setting markers, pull-to-refresh; messages when there is no position or no data |
+| `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Site in the top bar with search; fixed compact header (◀ date ▶ with a date picker; Tonight/Live/Now chip; time in the site's zone with a chevron opening the dusk-to-dawn slider; Moon for the night); object list with catalog ids and green/orange rising/setting markers, pull-to-refresh; tapping a row opens its details; messages when there is no position or no data |
+| `ObjectDetailsViewModel` (`:shared`) | Created per object with its id and the time Sky Tonight showed; combines the active site, the catalog and the photo URL into `ObjectDetailsUiState`, running `ComputeObjectNightUseCase` off the main thread |
+| `ObjectDetailsRoute` / `ObjectDetailsScreen` (`:androidApp`) | Photo, catalog id and type, RA/Dec (J2000 for deep-sky objects, of date for the Moon and planets), the night's dark period, Moon, rise/transit/set, position at the time shown, and `NightAltitudeChart`: object (orange) and Moon (blue) altitude from dusk to dawn |
 | `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form as `SettingsUiState`; locates the device when the screen opens with the device location selected |
 | `SettingsRoute` / `SettingsScreen` (`:androidApp`) | Site list with selection, delete confirmation, add-site dialog; Android's location permission prompt, after which it asks the ViewModel to locate again |
 | `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and a larger type scale for readability at night |
@@ -36,14 +38,16 @@ Used where logic combines several repositories and is worth testing on its own (
 | Class | Role |
 |-------|------|
 | `ComputeSkyTonightUseCase` | Deep-sky objects + location + instant → `SkyTonight`: the night, the Moon, and each object's position, nearest transit and next rise or set. Pure; calls the `:astro` Sky API |
+| `ComputeObjectNightUseCase` | One target + location + instant → `ObjectNight`: the night, the Moon, position, transit with altitude, rise and set, and object and Moon altitudes every 10 minutes for the chart (ADR 0016) |
+| `Nights`, `SolarSystemObjects` | Shared rules: which night a time belongs to, the Moon for a night, and the Moon and planets listed with their ids |
 
 ### Navigation
 
 Navigation 3 (ADR 0014). `AstroPlannerNavigation` owns the back stack, a list of
-`@Serializable` keys (`SkyTonightKey`, `SettingsKey`) saved across process death, and maps each
+`@Serializable` keys (`SkyTonightKey`, `SettingsKey`, `ObjectDetailsKey(objectId, time)`) saved across process death, and maps each
 key to its screen. Each entry gets its own `ViewModelStore`, so a screen's ViewModel is
 cleared when the screen is popped. Screens receive navigation as callbacks (`onOpenSettings`,
-`onBack`).
+`onOpenObject`, `onBack`).
 
 ## Dependency injection
 
@@ -83,6 +87,17 @@ stars and spectroscopy targets side by side without the data layer knowing about
 The deep-sky object feed is published from the `AstroPlannerData` repository via GitHub Pages; its
 format is specified there in `specs/dso_json_spec.md`.
 
+Object photos are the second kind of data (ADR 0016), shaped the same way:
+
+| Class | Role |
+|-------|------|
+| `ObjectImageRepository` | Public interface: `observeImageUrl(objectId): Flow<String?>`, `refresh(): RefreshResult` |
+| `OfflineFirstObjectImageRepository` | Reads from the database; refresh fetches the manifest, picks one photo per object and stores its URL |
+| `ImageManifestNetworkDataSource` / `KtorImageManifestNetworkDataSource` | Fetches the photo manifest `images.json` from the image host; returns `NetworkImage` DTOs |
+| `ObjectImageDao` / `ObjectImageEntity` | Room access to object → photo URL (`object_images`) |
+
+The photos themselves are loaded and cached by Coil in the Android UI.
+
 ## Observing sites
 
 Every calculation uses the **active site**: a saved site or the device location (ADR 0013).
@@ -121,4 +136,4 @@ caller.
 
 ## Decisions
 
-See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012, observing sites in ADR 0013, navigation in ADR 0014, Sky Tonight in ADR 0015.
+See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012, observing sites in ADR 0013, navigation in ADR 0014, Sky Tonight in ADR 0015, object details and photos in ADR 0016.

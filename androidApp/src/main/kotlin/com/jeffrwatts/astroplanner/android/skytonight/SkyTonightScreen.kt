@@ -66,6 +66,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.theme.SkyColors
+import com.jeffrwatts.astroplanner.android.ui.CLOCK
+import com.jeffrwatts.astroplanner.android.ui.DATE
+import com.jeffrwatts.astroplanner.android.ui.DAY_TIME
+import com.jeffrwatts.astroplanner.android.ui.at
+import com.jeffrwatts.astroplanner.android.ui.compassPoint
+import com.jeffrwatts.astroplanner.android.ui.moonText
 import com.jeffrwatts.astroplanner.astro.MoonPhase
 import com.jeffrwatts.astroplanner.astro.Night
 import com.jeffrwatts.astroplanner.astro.SkyPosition
@@ -79,20 +85,23 @@ import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
 import org.koin.androidx.compose.koinViewModel
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.ZonedDateTime
 import kotlinx.datetime.LocalDate
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
 /** Connects the screen to its ViewModel. Everything below this is stateless and previewable. */
 @Composable
-fun SkyTonightRoute(onOpenSettings: () -> Unit, viewModel: SkyTonightViewModel = koinViewModel()) {
+fun SkyTonightRoute(
+    onOpenSettings: () -> Unit,
+    onOpenObject: (objectId: String, time: Instant) -> Unit,
+    viewModel: SkyTonightViewModel = koinViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SkyTonightScreen(
         uiState = uiState,
         actions = SkyTonightActions(
             onOpenSettings = onOpenSettings,
+            onOpenObject = { id -> uiState.time?.let { onOpenObject(id, it) } },
             onRefresh = viewModel::refresh,
             onRefreshErrorShown = viewModel::refreshErrorShown,
             onSearchQueryChange = viewModel::setSearchQuery,
@@ -108,6 +117,7 @@ fun SkyTonightRoute(onOpenSettings: () -> Unit, viewModel: SkyTonightViewModel =
 /** The events the screen sends up. */
 data class SkyTonightActions(
     val onOpenSettings: () -> Unit = {},
+    val onOpenObject: (objectId: String) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onRefreshErrorShown: () -> Unit = {},
     val onSearchQueryChange: (String) -> Unit = {},
@@ -192,7 +202,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                             // No item keys: the order changes with the time, and the list should stay at
                             // the same position (the top, usually) rather than follow an object down.
                             items(objects) { item ->
-                                ObjectRow(item, zone)
+                                ObjectRow(item, zone, onClick = { actions.onOpenObject(item.id) })
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                             if (objects.isEmpty()) {
@@ -326,27 +336,12 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** "Moon 67% waxing · ↑ 21:16 · ↓ 04:02", or up/down all night. */
 @Composable
-private fun moonText(moon: MoonSummary, zone: ZoneId): String {
-    val phase = stringResource(
-        R.string.sky_moon,
-        (moon.phase.illuminatedFraction * 100).roundToInt(),
-        stringResource(if (moon.phase.isWaxing) R.string.sky_moon_waxing else R.string.sky_moon_waning),
-    )
-    val events = listOfNotNull(
-        moon.riseDuringNight?.let { "↑ ${it.at(zone).format(CLOCK)}" },
-        moon.setDuringNight?.let { "↓ ${it.at(zone).format(CLOCK)}" },
-    ).ifEmpty { listOf(stringResource(if (moon.upAtDusk) R.string.sky_moon_up_all_night else R.string.sky_moon_down_all_night)) }
-    return (listOf(phase) + events).joinToString(" · ")
-}
-
-@Composable
-private fun ObjectRow(item: SkyObject, zone: ZoneId) {
+private fun ObjectRow(item: SkyObject, zone: ZoneId, onClick: () -> Unit) {
     val up = item.position.altitudeDegrees > 0
     val direction = stringResource(if (item.position.isRising) R.string.sky_rising else R.string.sky_setting)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -451,19 +446,6 @@ private fun refreshErrorText(error: RefreshError): String = when (error) {
     RefreshError.NETWORK -> stringResource(R.string.error_network)
     RefreshError.INVALID_DATA -> stringResource(R.string.error_invalid_data)
 }
-
-private fun Instant.at(zone: ZoneId): ZonedDateTime =
-    java.time.Instant.ofEpochMilli(toEpochMilliseconds()).atZone(zone)
-
-private val DATE = DateTimeFormatter.ofPattern("EEE, MMM d")
-
-/** "Sat 02:30 HST": the zone's abbreviation, so a planning site's time is obvious. */
-private val DAY_TIME = DateTimeFormatter.ofPattern("EEE HH:mm zzz")
-private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
-
-private val COMPASS = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
-
-private fun compassPoint(azimuthDegrees: Double): String = COMPASS[((azimuthDegrees / 22.5).roundToInt()) % 16]
 
 @Preview
 @Composable

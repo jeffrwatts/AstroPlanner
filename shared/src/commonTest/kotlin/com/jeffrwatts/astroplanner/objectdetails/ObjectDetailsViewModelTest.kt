@@ -1,0 +1,100 @@
+package com.jeffrwatts.astroplanner.objectdetails
+
+import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.data.RefreshResult
+import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
+import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
+import com.jeffrwatts.astroplanner.site.model.NewSite
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ObjectDetailsViewModelTest {
+
+    private val sites = FakeSiteRepository()
+    private val images = FakeObjectImageRepository(mapOf("m42" to "https://example.test/m42.jpg"))
+    private val catalog = object : DeepSkyObjectRepository {
+        val objects = MutableStateFlow(listOf(DeepSkyObject("m42", "Orion Nebula", 5.5881, -5.3911, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori")))
+        override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> = objects
+        override suspend fun refresh(): RefreshResult = RefreshResult.Success(1)
+    }
+    private val at = Instant.parse("2025-01-02T08:00:00Z")
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.newViewModel(id: String) =
+        ObjectDetailsViewModel(id, at, catalog, images, sites, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        }
+
+    private suspend fun selectMaunaKea() =
+        sites.selectSavedSite(sites.addSite(NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")))
+
+    @Test
+    fun deepSkyObjectShowsCatalogJ2000AndTheNight() = runTest {
+        selectMaunaKea()
+        val state = newViewModel("m42").uiState.value
+
+        assertEquals("Orion Nebula", state.name)
+        assertEquals("m42", state.catalogId)
+        assertEquals("https://example.test/m42.jpg", state.imageUrl)
+        assertEquals("Emission Nebula · Orion (Ori)", state.description)
+        assertEquals(Coordinates(5.5881, -5.3911, isJ2000 = true), state.coordinates)
+        assertEquals("Pacific/Honolulu", state.timeZoneId)
+        assertEquals(at, state.time)
+        assertNotNull(state.night)
+    }
+
+    @Test
+    fun planetShowsApparentCoordinatesOfDate() = runTest {
+        selectMaunaKea()
+        val state = newViewModel("jupiter").uiState.value
+
+        assertEquals("Jupiter", state.name)
+        assertNull(state.catalogId)
+        assertNull(state.imageUrl)
+        assertEquals("Planet", state.description)
+        assertFalse(state.coordinates!!.isJ2000)
+        assertEquals(state.night!!.apparentEquatorial.rightAscensionHours, state.coordinates!!.rightAscensionHours)
+    }
+
+    @Test
+    fun withoutLocationTheNightIsNotComputed() = runTest {
+        val state = newViewModel("m42").uiState.value
+        assertTrue(state.needsLocation)
+        assertNull(state.night)
+        assertEquals("Orion Nebula", state.name)
+    }
+
+    @Test
+    fun objectRemovedFromCatalogIsNotFound() = runTest {
+        selectMaunaKea()
+        val vm = newViewModel("m42")
+        catalog.objects.value = emptyList()
+        assertTrue(vm.uiState.value.notFound)
+    }
+}

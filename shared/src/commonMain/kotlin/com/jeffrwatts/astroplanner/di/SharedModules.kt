@@ -8,6 +8,12 @@ import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.OfflineFirstDeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.network.DeepSkyObjectNetworkDataSource
 import com.jeffrwatts.astroplanner.deepsky.data.network.KtorDeepSkyObjectNetworkDataSource
+import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
+import com.jeffrwatts.astroplanner.image.data.OfflineFirstObjectImageRepository
+import com.jeffrwatts.astroplanner.image.data.network.ImageManifestNetworkDataSource
+import com.jeffrwatts.astroplanner.image.data.network.KtorImageManifestNetworkDataSource
+import com.jeffrwatts.astroplanner.objectdetails.ComputeObjectNightUseCase
+import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
 import com.jeffrwatts.astroplanner.skytonight.ComputeSkyTonightUseCase
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
@@ -16,6 +22,7 @@ import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import kotlin.time.Instant
 
 /**
  * Platform-specific bindings: an `HttpClientEngine`, a
@@ -34,6 +41,12 @@ internal val deepSkyModule = module {
     single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get()) }
 }
 
+internal val imageModule = module {
+    single<ImageManifestNetworkDataSource> { KtorImageManifestNetworkDataSource(client = get()) }
+    single { get<AstroPlannerDatabase>().objectImageDao() }
+    single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get()) }
+}
+
 internal val siteModule = module {
     single { get<AstroPlannerDatabase>().siteDao() }
     single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get()) }
@@ -41,12 +54,17 @@ internal val siteModule = module {
 
 internal val skyTonightModule = module {
     factory { ComputeSkyTonightUseCase() }
+    factory { ComputeObjectNightUseCase() }
 }
 
 internal val viewModelModule = module {
-    viewModel { SkyTonightViewModel(deepSkyObjects = get(), sites = get(), computeSkyTonight = get()) }
+    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), computeSkyTonight = get()) }
     viewModel { SettingsViewModel(sites = get()) }
+    // Created per object: the screen passes the object id and the time it was opened for.
+    viewModel { (objectId: String, time: Instant) ->
+        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), computeObjectNight = get())
+    }
 }
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
-fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, siteModule, skyTonightModule, viewModelModule)
+fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, imageModule, siteModule, skyTonightModule, viewModelModule)

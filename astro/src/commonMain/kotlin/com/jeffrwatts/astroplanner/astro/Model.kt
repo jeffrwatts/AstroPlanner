@@ -27,6 +27,9 @@ enum class SolarSystemBody { SUN, MOON, MERCURY, VENUS, MARS, JUPITER, SATURN, U
  * north through east. [isRising] is true while the target is east of the meridian, that is,
  * climbing towards its highest point.
  */
+/** Right ascension and declination on the equator of date, as seen from the observer. */
+data class EquatorialPosition(val rightAscensionHours: Double, val declinationDegrees: Double)
+
 data class SkyPosition(
     val altitudeDegrees: Double,
     val azimuthDegrees: Double,

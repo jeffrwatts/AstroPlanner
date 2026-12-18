@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
 import kotlinx.coroutines.CompletableDeferred
@@ -39,6 +40,7 @@ class SkyTonightViewModelTest {
 
     private val catalog = FakeDeepSkyObjectRepository()
     private val sites = FakeSiteRepository()
+    private val images = FakeObjectImageRepository()
     private val ticks = MutableSharedFlow<Unit>()
     // 22:00 HST on Jan 1, during the Mauna Kea night.
     private var now = Instant.parse("2025-01-02T08:00:00Z")
@@ -55,6 +57,7 @@ class SkyTonightViewModelTest {
 
     private fun TestScope.newViewModel() = SkyTonightViewModel(
         deepSkyObjects = catalog,
+        images = images,
         sites = sites,
         computeSkyTonight = ComputeSkyTonightUseCase(),
         clock = clock,
