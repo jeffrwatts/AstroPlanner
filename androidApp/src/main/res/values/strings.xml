@@ -3,6 +3,12 @@
     <string name="app_name">AstroPlanner</string>
     <string name="catalog_title">Catalog</string>
     <string name="catalog_empty">No objects yet. Pull down or tap Retry to download the catalog.</string>
+    <string name="filter_all">All</string>
+    <string name="type_galaxy">Galaxy</string>
+    <string name="type_nebula">Nebula</string>
+    <string name="type_cluster">Cluster</string>
+    <string name="type_star">Star</string>
+    <string name="type_other">Other</string>
     <string name="action_retry">Retry</string>
     <string name="error_network">Couldn\'t reach the catalog server. Check your connection.</string>
     <string name="error_invalid_data">The catalog download was unreadable. Try again later.</string>

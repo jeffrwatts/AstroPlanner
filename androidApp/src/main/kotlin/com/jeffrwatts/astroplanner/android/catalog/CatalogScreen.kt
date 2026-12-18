@@ -2,7 +2,10 @@ package com.jeffrwatts.astroplanner.android.catalog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -48,6 +52,7 @@ fun CatalogRoute(viewModel: CatalogViewModel = koinViewModel()) {
         uiState = uiState,
         onRefresh = viewModel::refresh,
         onRefreshErrorShown = viewModel::refreshErrorShown,
+        onTypeSelected = viewModel::onTypeSelected,
     )
 }
 
@@ -57,6 +62,7 @@ fun CatalogScreen(
     uiState: CatalogUiState,
     onRefresh: () -> Unit,
     onRefreshErrorShown: () -> Unit,
+    onTypeSelected: (ObjectType?) -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val objects = uiState.objects
@@ -74,20 +80,78 @@ fun CatalogScreen(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.catalog_title)) }) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = uiState.isRefreshing && !objects.isNullOrEmpty(),
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            when {
-                !objects.isNullOrEmpty() -> ObjectList(objects)
-                uiState.isRefreshing || objects == null -> CenteredProgress()
-                errorText != null -> EmptyMessage(text = errorText, onRetry = onRefresh)
-                else -> EmptyMessage(text = stringResource(R.string.catalog_empty), onRetry = onRefresh)
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            TypeFilterRow(
+                availableTypes = uiState.availableTypes,
+                selectedType = uiState.selectedType,
+                onTypeSelected = onTypeSelected,
+            )
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing && !objects.isNullOrEmpty(),
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    !objects.isNullOrEmpty() -> ObjectList(objects)
+                    uiState.isRefreshing || objects == null -> CenteredProgress()
+                    errorText != null -> EmptyMessage(text = errorText, onRetry = onRefresh)
+                    else -> EmptyMessage(text = stringResource(R.string.catalog_empty), onRetry = onRefresh)
+                }
             }
         }
     }
 }
+
+/** "All" plus one chip per available type. Hidden when there is nothing to filter. */
+@Composable
+private fun TypeFilterRow(
+    availableTypes: List<ObjectType>,
+    selectedType: ObjectType?,
+    onTypeSelected: (ObjectType?) -> Unit,
+) {
+    if (availableTypes.size < 2) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TypeChip(
+            label = stringResource(R.string.filter_all),
+            selected = selectedType == null,
+            onClick = { onTypeSelected(null) },
+        )
+        availableTypes.forEach { type ->
+            TypeChip(
+                label = typeLabel(type),
+                selected = type == selectedType,
+                onClick = { onTypeSelected(type) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.titleMedium) },
+        modifier = Modifier.heightIn(min = 48.dp),
+    )
+}
+
+@Composable
+private fun typeLabel(type: ObjectType): String = stringResource(
+    when (type) {
+        ObjectType.GALAXY -> R.string.type_galaxy
+        ObjectType.NEBULA -> R.string.type_nebula
+        ObjectType.CLUSTER -> R.string.type_cluster
+        ObjectType.STAR -> R.string.type_star
+        ObjectType.OTHER -> R.string.type_other
+    },
+)
 
 @Composable
 private fun ObjectList(objects: List<DeepSkyObject>) {
@@ -160,9 +224,12 @@ private fun CatalogScreenPreview() {
                     DeepSkyObject("m42", "Orion Nebula", 5.59, -5.39, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori"),
                     DeepSkyObject("m31", "Andromeda Galaxy", 0.71, 41.27, ObjectType.GALAXY, "Spiral Galaxy", "Andromeda", "And"),
                 ),
+                selectedType = ObjectType.NEBULA,
+                availableTypes = listOf(ObjectType.GALAXY, ObjectType.NEBULA),
             ),
             onRefresh = {},
             onRefreshErrorShown = {},
+            onTypeSelected = {},
         )
     }
 }

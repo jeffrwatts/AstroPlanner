@@ -86,12 +86,88 @@ class CatalogViewModelTest {
         assertEquals(1, repository.refreshCalls)
     }
 
-    private fun sampleObject(id: String) = DeepSkyObject(
+    private val mixed = listOf(
+        sampleObject("n1", ObjectType.NEBULA),
+        sampleObject("g1", ObjectType.GALAXY),
+        sampleObject("g2", ObjectType.GALAXY),
+    )
+
+    @Test
+    fun noFilterShowsAllAndListsPresentTypesInEnumOrder() = runTest {
+        val viewModel = CatalogViewModel(repository)
+        collectState(viewModel)
+        repository.objects.value = mixed
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("n1", "g1", "g2"), state.objects?.map { it.id })
+        assertNull(state.selectedType)
+        assertEquals(listOf(ObjectType.GALAXY, ObjectType.NEBULA), state.availableTypes)
+    }
+
+    @Test
+    fun selectingTypeFiltersList() = runTest {
+        val viewModel = CatalogViewModel(repository)
+        collectState(viewModel)
+        repository.objects.value = mixed
+
+        viewModel.onTypeSelected(ObjectType.GALAXY)
+
+        assertEquals(ObjectType.GALAXY, viewModel.uiState.value.selectedType)
+        assertEquals(listOf("g1", "g2"), viewModel.uiState.value.objects?.map { it.id })
+        assertEquals(2, viewModel.uiState.value.availableTypes.size)
+    }
+
+    @Test
+    fun selectingSameTypeOrNullClearsFilter() = runTest {
+        val viewModel = CatalogViewModel(repository)
+        collectState(viewModel)
+        repository.objects.value = mixed
+
+        viewModel.onTypeSelected(ObjectType.GALAXY)
+        viewModel.onTypeSelected(ObjectType.GALAXY)
+        assertNull(viewModel.uiState.value.selectedType)
+        assertEquals(3, viewModel.uiState.value.objects?.size)
+
+        viewModel.onTypeSelected(ObjectType.NEBULA)
+        viewModel.onTypeSelected(null)
+        assertNull(viewModel.uiState.value.selectedType)
+        assertEquals(3, viewModel.uiState.value.objects?.size)
+    }
+
+    @Test
+    fun selectionSurvivesRefreshAndDatabaseEmissions() = runTest {
+        val viewModel = CatalogViewModel(repository)
+        collectState(viewModel)
+        repository.objects.value = mixed
+        viewModel.onTypeSelected(ObjectType.GALAXY)
+
+        repository.completeRefresh(RefreshResult.Success(itemCount = 3))
+        viewModel.refresh()
+        repository.objects.value = mixed + sampleObject("g3", ObjectType.GALAXY)
+
+        assertEquals(ObjectType.GALAXY, viewModel.uiState.value.selectedType)
+        assertEquals(listOf("g1", "g2", "g3"), viewModel.uiState.value.objects?.map { it.id })
+    }
+
+    @Test
+    fun selectedTypeThatVanishesFallsBackToFullList() = runTest {
+        val viewModel = CatalogViewModel(repository)
+        collectState(viewModel)
+        repository.objects.value = mixed
+        viewModel.onTypeSelected(ObjectType.NEBULA)
+
+        repository.objects.value = mixed.filter { it.type == ObjectType.GALAXY }
+
+        assertNull(viewModel.uiState.value.selectedType)
+        assertEquals(listOf("g1", "g2"), viewModel.uiState.value.objects?.map { it.id })
+    }
+
+    private fun sampleObject(id: String, type: ObjectType = ObjectType.NEBULA) = DeepSkyObject(
         id = id,
         name = id.uppercase(),
         rightAscensionHours = 5.5,
         declinationDegrees = -5.4,
-        type = ObjectType.NEBULA,
+        type = type,
         subType = "Emission Nebula",
         constellation = "Orion",
     )
