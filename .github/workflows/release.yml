@@ -43,8 +43,11 @@ jobs:
       - name: Prepare signing and version
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           test -n "$UPLOAD_KEYSTORE_BASE64" || { echo "::error::UPLOAD_KEYSTORE_BASE64 is not set in the play-internal environment"; exit 1; }
+          # Without the mapping upload, release crash reports in Sentry are unreadable.
+          test -n "$SENTRY_AUTH_TOKEN" || { echo "::error::SENTRY_AUTH_TOKEN is not set in the play-internal environment"; exit 1; }
           echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
           # Monotonic version code, above every build of the previous implementation.
           echo "ASTROPLANNER_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
@@ -53,8 +56,11 @@ jobs:
         env:
           ASTROPLANNER_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
           ASTROPLANNER_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
-          ASTROPLANNER_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          # The alias is not sensitive; as a variable it is not masked in logs. The secret is a fallback.
+          ASTROPLANNER_KEY_ALIAS: ${{ vars.UPLOAD_KEY_ALIAS || secrets.UPLOAD_KEY_ALIAS }}
           ASTROPLANNER_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          # Lets the Sentry Gradle plugin upload the R8 mapping file during the build.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           ./gradlew :androidApp:bundleRelease
           # Refuse to upload an unsigned bundle.
@@ -69,7 +75,7 @@ jobs:
           packageName: com.islandskiesastro.astroplanner
           releaseFiles: androidApp/build/outputs/bundle/release/androidApp-release.aab
           mappingFile: androidApp/build/outputs/mapping/release/mapping.txt
-          track: internal
+          tracks: internal
           status: completed
 
       - name: Keep bundle and mapping file

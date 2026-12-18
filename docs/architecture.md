@@ -34,6 +34,13 @@ Koin builds the graph from modules in `:shared/di` (ADR 0007). Production classe
 constructor injection and never reference Koin. `platformModule` supplies the HTTP engine and the
 database builder per platform. `AstroPlannerApplication` starts Koin on Android.
 
+## Crash reporting
+
+`core/crashreporting/initCrashReporting` starts Sentry from shared code. It's called first in
+`AstroPlannerApplication.onCreate`, with the build's release name. Debug builds pass a blank DSN,
+which turns reporting off. Release builds upload their R8 mapping file to Sentry from CI
+(ADR 0010).
+
 ## Data layer
 
 The data layer is organized by kind of data, not by screen (ADR 0006). Each kind of observing
@@ -61,4 +68,4 @@ format is specified there in `specs/dso_json_spec.md`.
 
 ## Decisions
 
-See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008.
+See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010.
