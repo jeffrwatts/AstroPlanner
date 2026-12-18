@@ -18,8 +18,8 @@ This repository is a from-scratch rebuild; the previous implementation lives in
 4. **Backend.** A distributed backend for AstroPlanner, built out in later stages.
 5. **Readable UI.** Large type, high contrast and generous touch targets for older eyes;
    reasonably accessible, not necessarily fully compliant.
-6. **Astro calculations as a library.** Core astronomy math extracted into a standalone
-   KMP module (derived from `jeffrwatts/StarGazer`).
+6. **Astro calculations as a library.** Core astronomy math in a standalone KMP module
+   (`:astro`), built on a vendored copy of Astronomy Engine (ADR 0012).
 7. **Documentation.** Architecture, data model and agentic workflows documented in the
    repo so the project explains itself.
 
@@ -74,7 +74,7 @@ employment, portfolios, or study material as motivation.
   only. Signed build to Play internal track, Sentry wired in, a deliberate realistic
   bug triggered in the field, and an agent that picks up the crash, writes a failing
   test, fixes it, and prepares a new internal build.
-- **Stage 2:** astro-calculation library extracted from StarGazer.
+- **Stage 2:** astro-calculation library (`:astro`).
 - **Stage 3+:** features, readable-UI design system, iOS/TestFlight, backend.
 
 ## Working style
