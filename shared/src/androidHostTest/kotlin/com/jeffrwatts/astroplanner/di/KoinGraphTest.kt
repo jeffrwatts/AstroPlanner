@@ -2,6 +2,7 @@ package com.jeffrwatts.astroplanner.di
 
 import androidx.test.core.app.ApplicationProvider
 import com.jeffrwatts.astroplanner.catalog.CatalogViewModel
+import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,5 +32,15 @@ class KoinGraphTest : KoinTest {
         }
 
         assertNotNull(get<CatalogViewModel>())
+    }
+
+    @Test
+    fun siteRepositoryResolves() {
+        startKoin {
+            androidContext(ApplicationProvider.getApplicationContext())
+            modules(sharedModules())
+        }
+
+        assertNotNull(get<SiteRepository>())
     }
 }

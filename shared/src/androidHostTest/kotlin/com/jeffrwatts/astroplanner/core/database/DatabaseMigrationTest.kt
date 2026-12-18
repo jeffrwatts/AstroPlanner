@@ -1,0 +1,70 @@
+package com.jeffrwatts.astroplanner.core.database
+
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/**
+ * Upgrades real databases: each test builds a file at an old version from the exported schema in
+ * `shared/schemas` (exactly what Room created on installed apps), stores data, then opens it with
+ * the current [AstroPlannerDatabase]. Room migrates and validates the schema on open.
+ */
+@RunWith(RobolectricTestRunner::class)
+class DatabaseMigrationTest {
+
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val file = File(context.cacheDir, "migration-test.db").also { it.delete() }
+    private var database: AstroPlannerDatabase? = null
+
+    @After
+    fun cleanUp() {
+        database?.close()
+        file.delete()
+    }
+
+    @Test
+    fun version1To2KeepsDeepSkyObjectsAndAddsSites() = runTest {
+        createDatabaseAtVersion(1) { db ->
+            db.execSQL(
+                "INSERT INTO deep_sky_objects VALUES ('m31', 'Andromeda Galaxy', 0.712, 41.27, 'galaxy', 'Spiral', 'Andromeda')",
+            )
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(listOf("m31"), migrated.deepSkyObjectDao().observeAll().first().map { it.objectId })
+        assertEquals(emptyList(), migrated.siteDao().observeSites().first())
+        assertNull(migrated.siteDao().observeSettings().first())
+    }
+
+    private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
+        val schema = Json.parseToJsonElement(
+            File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),
+        ).jsonObject.getValue("database").jsonObject
+        val db = SQLiteDatabase.openOrCreateDatabase(file, null)
+        db.use {
+            for (entity in schema.getValue("entities").jsonArray) {
+                val table = entity.jsonObject.getValue("tableName").jsonPrimitive.content
+                val sql = entity.jsonObject.getValue("createSql").jsonPrimitive.content
+                it.execSQL(sql.replace("\${TABLE_NAME}", table))
+            }
+            for (query in schema.getValue("setupQueries").jsonArray) it.execSQL(query.jsonPrimitive.content)
+            it.version = version
+            seed(it)
+        }
+    }
+}
