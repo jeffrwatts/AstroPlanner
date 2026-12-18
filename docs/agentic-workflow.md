@@ -109,7 +109,7 @@ request cannot rewrite the instructions of the agent reviewing it.
 |---|---|---|---|---|
 | **Planner** | Issue labeled `feature` or `research` | Restates the request, asks questions in comments, writes a plan and classifies it as iteration or architecture. In research mode, reports ranked hypotheses with evidence and options. | Comment, add labels | Write code |
 | **Builder** | The owner adds `agent:build` to an issue; the owner comments `@agent …` on a PR; Crash triage hands off a crash; the Reviewer requests changes on an agent PR | Branches, writes a failing test first for fixes, implements, runs `./gradlew check`, opens a PR that closes the issue, answers review rounds | Push `agent/*` branches, open PRs, enable auto-merge | Push to `main`, approve, see signing or Play secrets |
-| **Reviewer** | A pull request opened or updated (any author) | Reviews the diff against `CLAUDE.md`, the ADRs and the PR template: correctness, tests, layering, best-practice mapping, and whether a new architectural element appears. Posts comments; the workflow turns its verdict into the `agent-review` status. | Read code, comment | Push, edit code, set the status itself |
+| **Reviewer** | CI finishes on a pull request (any author) | Reviews the diff against `CLAUDE.md`, the ADRs and the PR template: correctness, tests, layering, best-practice mapping, and whether a new architectural element appears. Posts comments; the workflow turns its verdict into the `agent-review` status. | Read code, comment | Push, edit code, set the status itself |
 | **Crash triage** | Issue labeled `crash` | Reads the Sentry event (read-only token), identifies the release and the change that likely caused it, writes the reproduction notes, hands off to the Builder | Read Sentry, comment | Change Sentry, push |
 | **Release** | Merge to `main` (CI green) | Signs the bundle, uploads mapping files, publishes to the internal track. Not an AI agent. | Upload to testing tracks | Promote to production (a human action) |
 
@@ -171,8 +171,10 @@ with a spending limit if volume grows.
   write access can trigger agents.
 - Everything an agent does is visible as issue and pull request comments: the audit trail is the
   conversation.
-- The Reviewer runs on `pull_request_target`: its workflow and prompt always come from `main`,
-  and the pull request's code is read as git objects, never checked out or run.
+- The Reviewer starts when CI finishes (`workflow_run`): its workflow and prompt always come
+  from `main`, and the pull request's code is read as git objects, never checked out or run.
+  (`pull_request_target` would do the same, but GitHub blocks it on public repositories by
+  default.)
 - The Builder cannot edit `.github/`, `.claude/` or `CLAUDE.md` (tool deny rules), so agent
   pull requests cannot change workflows, agent prompts or project rules.
 - **Known gap:** a pull request's own workflow can still set a commit status, including
@@ -208,7 +210,7 @@ One-time steps, done by the owner:
    requests start CI.
 2. **`agent` environment** (Settings → Environments → New environment), with deployment
    branches limited to `main`. Every agent job runs in `main`'s context (issue events, dispatch,
-   and `pull_request_target` for the Reviewer), so a pull request's own workflows never get these
+   and `workflow_run` after CI for the Reviewer), so a pull request's own workflows never get these
    secrets:
    - secret `CLAUDE_CODE_OAUTH_TOKEN`: the output of `claude setup-token`, run in your own
      terminal;
