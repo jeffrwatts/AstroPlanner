@@ -74,6 +74,18 @@ The `:astro` module holds the astronomy math, with no dependencies on the rest o
 and the changes made for Kotlin Multiplatform. AstroPlanner's own API on top of it lives in
 `com.jeffrwatts.astroplanner.astro`. Its tests compare results with JPL Horizons.
 
+| API | Answers |
+|-----|---------|
+| `Sky.position(target, at, location)` | Altitude (with refraction), azimuth, and whether the target is still rising |
+| `Sky.nextTransit` / `nextRise` / `nextSet` | When a target crosses the meridian, rises or sets; rise/set are null for targets that never rise or never set |
+| `Sky.nextNight(location, after)` | Astronomical darkness (Sun below -18°); null when there is none |
+| `Sky.moonPhase(at)` | Illuminated fraction and waxing/waning |
+| `SkyTarget.Fixed` / `SkyTarget.SolarSystem` | Catalog targets (J2000, precessed to the date internally) and computed Solar System bodies |
+
+The API works in absolute time (`kotlin.time.Instant`) and has no notion of time zones. Choosing
+which night is "tonight" for a site, and showing times in the site's zone, belongs to the
+caller.
+
 ## Decisions
 
 See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012.
