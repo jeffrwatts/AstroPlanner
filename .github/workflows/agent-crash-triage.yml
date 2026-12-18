@@ -57,8 +57,9 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Sentry's app creates and labels the issue. Repository variable if its name differs.
-          allowed_bots: ${{ vars.CRASH_REPORTER_BOT || 'sentry-io[bot]' }}
+          # Sentry's GitHub integration creates and labels the issue as sentry[bot]. Repository
+          # variable CRASH_REPORTER_BOT overrides it if the name changes.
+          allowed_bots: ${{ vars.CRASH_REPORTER_BOT || 'sentry[bot]' }}
           prompt: |
             Read and follow .claude/prompts/crash-triage.md.
             Repository: ${{ github.repository }}
