@@ -4,8 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets crash reporting hold reports while offline and send them when connected. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- The observing site's position. Coarse (about 1-3 km) is plenty for sky positions. -->
+    <!-- The observing site's position. Both are declared so the user can choose Precise or
+         Approximate; precise lets the app use satellites at remote sites without cell service. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:name=".AstroPlannerApplication"

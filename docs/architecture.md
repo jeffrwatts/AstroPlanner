@@ -75,7 +75,7 @@ Every calculation uses the **active site**: a saved site or the device location 
 | `SiteRepository` | Public interface: saved sites, the active site, selection, add/delete, `refreshDeviceLocation()` |
 | `DefaultSiteRepository` | Sites and selection from the database; device position from `DeviceLocationDataSource`, stored as the last fix with the device's time zone |
 | `SiteDao`, `ObservingSiteEntity`, `SiteSettingsEntity` | Room: saved sites, and one settings row (selection plus last fix) |
-| `DeviceLocationDataSource` | Platform location: `FusedDeviceLocationDataSource` (Android, coarse), a placeholder on iOS |
+| `DeviceLocationDataSource` | Platform location: `FusedDeviceLocationDataSource` (Android: one fix, precise when granted, else approximate), a placeholder on iOS |
 | `ObservingSite`, `ActiveSite`, `LocationFix`, `NewSite` | Domain models. A site always carries an IANA time zone; `NewSite` validates input |
 
 Times for a site are shown in the site's time zone, not the phone's.

@@ -22,9 +22,17 @@ implementation did not keep the chosen site across restarts.
   of truth and everything is observable as a `Flow`; a separate preferences store (DataStore)
   would add a second persistence mechanism for three values. Deleting the active site falls
   back to the device location in the same transaction.
-- **Device location from Google Play's fused provider, coarse permission only.** About 1–3 km
-  of accuracy changes sky positions by far less than an arcminute, and coarse location is the
-  less intrusive request. The last fix is kept, so the app has a location offline, with the
+- **Device location from Google Play's fused provider, one fresh fix per request.** The app
+  asks for precise location; Android lets the user grant Approximate instead.
+  - **Precise granted:** a single high-accuracy request. The provider answers from Wi-Fi or
+    cell towers in town and from satellites at remote sites without signal (up to 90 s for a
+    cold start). Satellite positioning needs no connection, which matters at dark sites.
+  - **Approximate only:** a balanced, network-based request (about 1–3 km, which changes sky
+    positions by well under an arcminute). With no network it may find nothing, and the last
+    fix or a saved site is used.
+  - Continuous updates are not used: an observer at a telescope does not move, and the screen
+    shows the stored fix while a fresh one arrives.
+  The last fix is kept, so the app has a location offline, with the
   provider's estimated accuracy. A much rougher position (worse than 10 km) does not replace a
   precise one (within 1 km) from the last day; after that, any new fix wins.
   `DeviceLocationDataSource` is an interface; iOS has a placeholder that reports no location

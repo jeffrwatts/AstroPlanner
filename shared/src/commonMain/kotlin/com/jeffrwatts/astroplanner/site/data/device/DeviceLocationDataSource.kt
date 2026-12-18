@@ -2,7 +2,7 @@ package com.jeffrwatts.astroplanner.site.data.device
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 
-/** Reads the device's current position (the platform's location services). */
+/** Reads one fresh device position from the platform's location services. */
 internal interface DeviceLocationDataSource {
     suspend fun currentLocation(): DeviceLocationResult
 }
