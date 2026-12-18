@@ -1,9 +1,9 @@
 package com.jeffrwatts.astroplanner.di
 
 import androidx.test.core.app.ApplicationProvider
-import com.jeffrwatts.astroplanner.catalog.CatalogViewModel
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
+import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,13 +26,13 @@ class KoinGraphTest : KoinTest {
     fun tearDown() = stopKoin()
 
     @Test
-    fun catalogViewModelResolves() {
+    fun skyTonightViewModelResolves() {
         startKoin {
             androidContext(ApplicationProvider.getApplicationContext())
             modules(sharedModules())
         }
 
-        assertNotNull(get<CatalogViewModel>())
+        assertNotNull(get<SkyTonightViewModel>())
     }
 
     @Test

@@ -7,13 +7,13 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.jeffrwatts.astroplanner.android.catalog.CatalogRoute
 import com.jeffrwatts.astroplanner.android.settings.SettingsRoute
+import com.jeffrwatts.astroplanner.android.skytonight.SkyTonightRoute
 import kotlinx.serialization.Serializable
 
 /** The app's destinations. Each key is one screen; arguments, when needed, are its fields. */
 @Serializable
-data object CatalogKey : NavKey
+data object SkyTonightKey : NavKey
 
 @Serializable
 data object SettingsKey : NavKey
@@ -28,7 +28,7 @@ data object SettingsKey : NavKey
  */
 @Composable
 fun AstroPlannerNavigation() {
-    val backStack = rememberNavBackStack(CatalogKey)
+    val backStack = rememberNavBackStack(SkyTonightKey)
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
@@ -37,8 +37,8 @@ fun AstroPlannerNavigation() {
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<CatalogKey> {
-                CatalogRoute(onOpenSettings = { backStack.add(SettingsKey) })
+            entry<SkyTonightKey> {
+                SkyTonightRoute(onOpenSettings = { backStack.add(SettingsKey) })
             }
             entry<SettingsKey> {
                 SettingsRoute(onBack = { backStack.removeLastOrNull() })

@@ -8,7 +8,7 @@ documented here as it is built.
 To prove the loop end to end, Stage 1 ships a **deliberate, realistic bug** and triggers it in
 the field.
 
-- **Feature:** catalog rows show the IAU constellation abbreviation, e.g. "Orion (Ori)".
+- **Feature:** object rows show the IAU constellation abbreviation, e.g. "Orion (Ori)" (the catalog screen then; Sky Tonight now).
   `IauConstellations.abbreviation(name)` looks the name up in a table of the 88 constellations
   plus Serpens Caput and Cauda.
 - **The bug:** the lookup uses `Map.getValue`, which throws for any name not in the table, and
