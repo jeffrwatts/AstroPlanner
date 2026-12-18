@@ -158,7 +158,7 @@ For larger architectural reviews, a terminal session can walk through the change
 | `agent` | `CLAUDE_CODE_OAUTH_TOKEN`, `SENTRY_READ_TOKEN` (read-only) | Planner, Builder, Reviewer, Crash triage |
 | `play-internal` | Upload key, Play service account, Sentry auth token for mapping upload | Release only, `main` only |
 
-No agent can reach both. The Sentry token is used by a workflow step that saves the latest
+No agent can reach both. Crash issues are accepted only from `sentry[bot]`. The Sentry token is used by a workflow step that saves the latest
 event to a file; the triage agent reads the file and never holds the token. The Claude credential starts as a subscription token
 (`claude setup-token`), so agent runs share the account's usage limits. It moves to an API key
 with a spending limit if volume grows.
@@ -198,7 +198,7 @@ with a spending limit if volume grows.
 |---|---|---|
 | 1 | This design and ADR 0011 | Done |
 | 2 | Agents: Planner, Builder, Reviewer, Crash triage; issue forms; CODEOWNERS; `agent-review` | Done; first runs tune the prompts |
-| 3 | Crash intake: Sentry GitHub integration and alert rule ([crash-loop.md](crash-loop.md)) | Before the first field crash |
+| 3 | Crash intake: Sentry GitHub integration and alert rule ([crash-loop.md](crash-loop.md)) | Done; dry run passed, first field crash pending |
 | 4 | Conversation lane: cloud environment setup, `file-bug`, `file-feature` and `research` skills | Planned |
 
 ## Setup
@@ -214,12 +214,36 @@ One-time steps, done by the owner:
    secrets:
    - secret `CLAUDE_CODE_OAUTH_TOKEN`: the output of `claude setup-token`, run in your own
      terminal;
-   - secret `SENTRY_READ_TOKEN`: a Sentry personal token with read access to issues and events
-     (only needed for crash triage).
+   - secret `SENTRY_READ_TOKEN`: a Sentry personal token (Settings → Account → Personal Tokens)
+     with **Event: Read**, **Project: Read** and **Organization: Read** and nothing else. An
+     organization token will not work: those are limited to CI tasks and cannot read events. Only
+     needed for crash triage.
 3. **Labels:** `feature`, `bug`, `research`, `crash`, `chore`, `agent:build`, `needs-human`.
-4. **After the first Reviewer run:** add `agent-review` to the required status checks of the
+4. **Sentry crash intake** (in Sentry):
+   - **GitHub integration** (Settings → Integrations → GitHub), installed on this repository only.
+     Its settings: *Sync GitHub Status to Sentry* on, with *Resolve* set to **Resolve in Next
+     Release**, so merging a fix (which closes the issue) resolves the crash and a recurrence in a
+     later build shows as a regression; *Comments on Suspect Pull Requests* on; Sentry → GitHub
+     status sync, assignment sync and comment sync off, so the agents' issues are not edited
+     from Sentry.
+   - **Code mappings** (Project settings → General → Connected repositories), branch `main`:
+     `com/jeffrwatts/astroplanner/android/` → `androidApp/src/main/kotlin/com/jeffrwatts/astroplanner/android/`,
+     and `com/jeffrwatts/astroplanner/` → `shared/src/commonMain/kotlin/com/jeffrwatts/astroplanner/`.
+     Stack traces use the Kotlin package, not the application id.
+   - **Alert rule** (Monitors → Alerts → Create Alert) for project `astroplanner`: *when* a new
+     issue is created or a resolved issue regresses, *if* the event's `environment` tag equals
+     `release`, *then* create a GitHub issue in this repository with the label `crash`. (A tag
+     filter rather than the environment selector, which lists an environment only after its
+     first event.) Never use *Send Test Notification*: it files a real `crash` issue and starts
+     triage.
+   - The integration acts as `sentry[bot]`; the triage workflow accepts issues only from that
+     login (`allowed_bots`, overridable with the repository variable `CRASH_REPORTER_BOT`).
+   - **Dry run:** send a test event with an environment other than `release`, create a GitHub
+     issue from it by hand with no labels, and check the issue's author and that its body links
+     to `sentry.io/issues/<id>`. Close it afterwards.
+5. **After the first Reviewer run:** add `agent-review` to the required status checks of the
    `main` ruleset.
-5. **Optional:** repository variable `AGENT_AUTO_MERGE` = `true`, and "Allow auto-merge" in the
+6. **Optional:** repository variable `AGENT_AUTO_MERGE` = `true`, and "Allow auto-merge" in the
    repository settings, once the agents' work has earned it.
 
 Issue and comment workflows run from `main`, so changes to the agents take effect once merged.
