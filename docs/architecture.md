@@ -72,7 +72,20 @@ The `:astro` module holds the astronomy math, with no dependencies on the rest o
 (ADR 0012). It is built on a vendored copy of Astronomy Engine by Don Cross (MIT): see
 `astro/src/commonMain/kotlin/io/github/cosinekitty/astronomy/UPSTREAM.md` for its source, version
 and the changes made for Kotlin Multiplatform. AstroPlanner's own API on top of it lives in
-`com.jeffrwatts.astroplanner.astro`. Its tests compare results with JPL Horizons.
+`com.jeffrwatts.astroplanner.astro`. Its tests compare results with JPL Horizons. The concepts and
+formulas behind it are explained in [astronomy.md](astronomy.md).
+
+| API | Answers |
+|-----|---------|
+| `Sky.position(target, at, location)` | Altitude (with refraction), azimuth, and whether the target is still rising |
+| `Sky.nextTransit` / `nextRise` / `nextSet` | When a target crosses the meridian, rises or sets; rise/set are null for targets that never rise or never set |
+| `Sky.nextNight(location, after)` | Astronomical darkness (Sun below -18°); null when there is none |
+| `Sky.moonPhase(at)` | Illuminated fraction and waxing/waning |
+| `SkyTarget.Fixed` / `SkyTarget.SolarSystem` | Catalog targets (J2000, precessed to the date internally) and computed Solar System bodies |
+
+The API works in absolute time (`kotlin.time.Instant`) and has no notion of time zones. Choosing
+which night is "tonight" for a site, and showing times in the site's zone, belongs to the
+caller.
 
 ## Decisions
 

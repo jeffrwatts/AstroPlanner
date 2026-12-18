@@ -10,10 +10,11 @@ The planner needs positions and altitude/azimuth for deep-sky objects, the Sun, 
 planets; rise, transit and set times; the night's darkness window; Moon phase; and Jupiter's
 Galilean moons and Great Red Spot transits, on Android and iOS.
 
-Earlier implementations used Astronomy Engine (Don Cross, MIT): StarGazer called it directly on
-Android. The previous KMP attempt reimplemented low-accuracy formulas in common code, including a
-simplified Galilean moon model, and used the engine only as a test reference on Android, because
-the published library is JVM-only.
+Astronomy Engine (Don Cross, MIT) is a validated ephemeris library covering all of this, but its
+published Kotlin library is JVM-only and cannot be used from common code. The previous
+implementation worked around that by reimplementing low-accuracy formulas in common code,
+including a simplified Galilean moon model, and used the engine only as a test reference on
+Android.
 
 The engine's Kotlin source is a single file that depends only on `kotlin.math`, apart from two
 JVM-only calls. It is mature: the last upstream change was in January 2025. Its documented
