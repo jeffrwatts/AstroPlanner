@@ -22,9 +22,9 @@ user events are plain functions on the ViewModel (ADR 0008).
 
 | Class | Role |
 |-------|------|
-| `SkyTonightViewModel` (`:shared`) | Combines the active site, the catalog and the time (live each minute, or a planning time) into `SkyTonightUiState`, running `ComputeSkyTonightUseCase` off the main thread; refreshes the catalog and the device position when created |
-| `SkyTonightUiState` (`:shared`) | Site name and time zone, the time shown and whether it is live, the computed sky, the objects shown (above the horizon unless switched), refresh status and error |
-| `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Header (site, time in the site's zone, night stepping, time picker, dark window, Moon), object list, pull-to-refresh; messages when there is no position or no data |
+| `SkyTonightViewModel` (`:shared`) | Combines the active site, the catalog and the time (live each minute, or a planning time set by the night slider, day steps, a date or Tonight) into `SkyTonightUiState`, running `ComputeSkyTonightUseCase` off the main thread and keeping only the latest result; refreshes the catalog and the device position when created |
+| `SkyTonightUiState` (`:shared`) | Site name and time zone, the time shown, whether it is live and where it falls in the night, the computed sky, the objects shown (above the horizon unless switched), refresh status and error |
+| `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Header (site; ◀ date ▶ with a date picker; Tonight/Live/Now chip; time in the site's zone; dusk-to-dawn slider; Moon for the night), object list with green/orange rising/setting markers, pull-to-refresh; messages when there is no position or no data |
 | `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form as `SettingsUiState`; locates the device when the screen opens with the device location selected |
 | `SettingsRoute` / `SettingsScreen` (`:androidApp`) | Site list with selection, delete confirmation, add-site dialog; Android's location permission prompt, after which it asks the ViewModel to locate again |
 | `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and a larger type scale for readability at night |

@@ -17,17 +17,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
-import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
-import kotlinx.datetime.DateTimeUnit
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
@@ -44,6 +44,11 @@ data class SkyTonightUiState(
     /** The moment shown: now (updated every minute) or a time chosen for planning. */
     val time: Instant? = null,
     val isLive: Boolean = true,
+    /**
+     * Where [time] falls in the night, from 0 (dusk) to 1 (dawn), or null outside the dark
+     * period. Drives the time slider.
+     */
+    val nightProgress: Float? = null,
     /** Null until the first calculation finishes. */
     val sky: SkyTonight? = null,
     /** Objects shown: above the horizon only, unless [showBelowHorizon]. */
@@ -56,10 +61,11 @@ data class SkyTonightUiState(
 
 /**
  * State holder for Sky Tonight. Recomputes the sky whenever the site, the catalog or the time
- * changes; the calculation runs on [computeDispatcher].
+ * changes; the calculation runs on [computeDispatcher], and only the latest result is kept while
+ * the time is being dragged.
  *
- * Time is either live (now, every minute) or a planning time. Planning moves by whole nights or
- * to a time of night; times before noon belong to the night that started the previous evening.
+ * Time is either live (now, every minute) or a planning time: a point in a night chosen with the
+ * slider, a night stepped to by days or picked by date, or the start of tonight.
  */
 class SkyTonightViewModel(
     private val deepSkyObjects: DeepSkyObjectRepository,
@@ -80,7 +86,7 @@ class SkyTonightViewModel(
     private val sky: Flow<SkyResult> = combine(sites.observeActiveSite(), deepSkyObjects.observeDeepSkyObjects(), time) { site, objects, at ->
         val location = site.location
         SkyResult(site, at, location?.let { computeSkyTonight(objects, it, at) })
-    }.flowOn(computeDispatcher)
+    }.flowOn(computeDispatcher).conflate()
 
     val uiState: StateFlow<SkyTonightUiState> = combine(sky, planningTime, showBelowHorizon, isRefreshing, refreshError) { result, planned, showAll, refreshing, error ->
         SkyTonightUiState(
@@ -89,6 +95,10 @@ class SkyTonightViewModel(
             needsLocation = result.site.location == null,
             time = result.at,
             isLive = planned == null,
+            nightProgress = result.sky?.night?.let { night ->
+                if (result.at < night.darkStart || result.at > night.darkEnd) null
+                else ((result.at - night.darkStart) / (night.darkEnd - night.darkStart)).toFloat()
+            },
             sky = result.sky,
             objects = result.sky?.objects?.filter { showAll || it.position.altitudeDegrees > 0 },
             showBelowHorizon = showAll,
@@ -128,21 +138,37 @@ class SkyTonightViewModel(
         showBelowHorizon.value = show
     }
 
-    /** Moves the shown time by whole nights (negative for earlier). */
-    fun shiftNights(nights: Int) {
-        planningTime.value = shownTime() + nights.days
+    /** Moves within the night shown: [fraction] 0 is dusk, 1 is dawn. */
+    fun scrubNight(fraction: Float) {
+        val night = uiState.value.sky?.night ?: return
+        planningTime.value = night.darkStart + (night.darkEnd - night.darkStart) * fraction.coerceIn(0f, 1f).toDouble()
+    }
+
+    /** Shows the start of the coming night (used during the day). */
+    fun showTonight() {
+        planningTime.value = uiState.value.sky?.night?.darkStart ?: return
     }
 
     /**
-     * Shows [hour]:[minute] in the site's time zone, during the night currently shown. Before
-     * noon means the morning after that night's evening.
+     * Moves the shown time by whole days (negative for earlier). A time that lands in daylight
+     * moves to the start of that evening's night, so the list always shows a night.
      */
-    fun setTimeOfNight(hour: Int, minute: Int) {
+    fun shiftNights(nights: Int) {
+        val target = shownTime() + nights.days
+        viewModelScope.launch { planningTime.value = snapToNight(target) }
+    }
+
+    /** Shows the start of the night that begins on the evening of [date], in the site's zone. */
+    fun selectNight(date: LocalDate) {
         val zone = uiState.value.timeZoneId?.let { TimeZone.of(it) } ?: return
-        val shown = shownTime().toLocalDateTime(zone)
-        val evening = if (shown.hour < NOON) shown.date.plus(-1, DateTimeUnit.DAY) else shown.date
-        val date = if (hour < NOON) evening.plus(1, DateTimeUnit.DAY) else evening
-        planningTime.value = date.atTime(LocalTime(hour, minute)).toInstant(zone)
+        val noon = date.atTime(LocalTime(NOON, 0)).toInstant(zone)
+        viewModelScope.launch { planningTime.value = snapToNight(noon) }
+    }
+
+    private suspend fun snapToNight(target: Instant): Instant {
+        val location = sites.observeActiveSite().first().location ?: return target
+        val night = withContext(computeDispatcher) { computeSkyTonight.nightAround(location, target) } ?: return target
+        return if (target < night.darkStart) night.darkStart else target
     }
 
     fun returnToNow() {

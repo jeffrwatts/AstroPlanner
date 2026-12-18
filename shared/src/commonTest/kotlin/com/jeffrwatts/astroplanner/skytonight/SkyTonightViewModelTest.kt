@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -30,6 +31,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,6 +104,10 @@ class SkyTonightViewModelTest {
         assertEquals(now, vm.uiState.value.time)
     }
 
+    private fun assertNear(expected: Instant, actual: Instant) {
+        assertTrue((expected - actual).absoluteValue <= 2.seconds, "expected $expected, got $actual")
+    }
+
     @Test
     fun shiftingNightsPlansAheadAndNowReturns() = runTest {
         selectMaunaKea()
@@ -121,27 +127,76 @@ class SkyTonightViewModelTest {
         assertTrue(vm.uiState.value.isLive)
     }
 
+    // Horizons: the Mauna Kea night of Jan 1-2, 2025 runs 05:13:02 to 15:38:52 UT.
+    private val darkStart = Instant.parse("2025-01-02T05:13:02Z")
+    private val darkEnd = Instant.parse("2025-01-02T15:38:52Z")
+
     @Test
-    fun timeOfNightUsesTheSiteZoneAndMorningMeansAfterMidnight() = runTest {
+    fun liveAtNightShowsWhereNowFallsInTheNight() = runTest {
         selectMaunaKea()
         val vm = newViewModel()
 
-        // Shown: Jan 1, 22:00 HST. 02:30 is the morning of Jan 2; 20:00 is the evening of Jan 1.
-        vm.setTimeOfNight(2, 30)
-        assertEquals(Instant.parse("2025-01-02T12:30:00Z"), vm.uiState.value.time)
-        vm.setTimeOfNight(20, 0)
-        assertEquals(Instant.parse("2025-01-02T06:00:00Z"), vm.uiState.value.time)
+        val expected = ((now - darkStart) / (darkEnd - darkStart)).toFloat()
+        assertEquals(expected, vm.uiState.value.nightProgress!!, 0.001f)
     }
 
     @Test
-    fun timeOfNightFromMorningStaysInThatNight() = runTest {
+    fun scrubbingMovesWithinTheNightAndUpdatesTheList() = runTest {
         selectMaunaKea()
-        now = Instant.parse("2025-01-02T13:00:00Z") // 03:00 HST Jan 2, still the night of Jan 1
+        catalog.objects.value = listOf(orion)
+        val vm = newViewModel()
+        val m42Before = vm.uiState.value.sky!!.objects.single { it.id == "m42" }.position
+
+        vm.scrubNight(0.9f)
+
+        val state = vm.uiState.value
+        assertFalse(state.isLive)
+        assertEquals(0.9f, state.nightProgress!!, 0.001f)
+        assertNear(darkStart + (darkEnd - darkStart) * 0.9, state.time!!)
+        assertTrue(state.sky!!.objects.single { it.id == "m42" }.position != m42Before)
+
+        vm.scrubNight(1f)
+        assertEquals(1f, vm.uiState.value.nightProgress!!, 0.001f, "dawn stays in the same night")
+    }
+
+    @Test
+    fun duringTheDayTonightJumpsToDusk() = runTest {
+        selectMaunaKea()
+        now = Instant.parse("2025-01-01T22:00:00Z") // noon HST
+        val vm = newViewModel()
+        assertNull(vm.uiState.value.nightProgress)
+
+        vm.showTonight()
+
+        assertNear(darkStart, vm.uiState.value.time!!)
+        assertEquals(0f, vm.uiState.value.nightProgress!!, 0.001f)
+    }
+
+    @Test
+    fun steppingADayKeepsTheTimeAtNightAndSnapsFromDaylight() = runTest {
+        selectMaunaKea()
         val vm = newViewModel()
 
-        vm.setTimeOfNight(21, 0)
+        vm.shiftNights(1)
+        assertEquals(now + 1.days, vm.uiState.value.time, "22:00 HST is still night a day later")
 
-        assertEquals(Instant.parse("2025-01-02T07:00:00Z"), vm.uiState.value.time)
+        now = Instant.parse("2025-01-01T22:00:00Z") // noon HST
+        vm.returnToNow()
+        vm.shiftNights(1)
+        val time = vm.uiState.value.time!!
+        assertTrue(time > now + 1.days, "noon the next day snaps forward to that evening's dusk")
+        assertEquals(0f, vm.uiState.value.nightProgress!!, 0.001f)
+    }
+
+    @Test
+    fun pickingADateShowsThatEveningsDuskInTheSiteZone() = runTest {
+        selectMaunaKea()
+        now = Instant.parse("2025-03-10T08:00:00Z")
+        val vm = newViewModel()
+
+        vm.selectNight(LocalDate(2025, 1, 1))
+
+        assertNear(darkStart, vm.uiState.value.time!!)
     }
 
     @Test

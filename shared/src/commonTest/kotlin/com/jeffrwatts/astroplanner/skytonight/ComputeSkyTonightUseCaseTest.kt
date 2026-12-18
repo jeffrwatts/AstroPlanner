@@ -45,6 +45,16 @@ class ComputeSkyTonightUseCaseTest {
     }
 
     @Test
+    fun moonIsForTheNightSoItDoesNotChangeWithinIt() {
+        val early = compute(emptyList(), maunaKea, Instant.parse("2025-01-02T06:00:00Z")).moon
+        val late = compute(emptyList(), maunaKea, Instant.parse("2025-01-02T14:00:00Z")).moon
+        assertEquals(early, late)
+        listOfNotNull(early.riseDuringNight, early.setDuringNight).forEach {
+            assertTrue(it in darkStart..darkEnd.plus(2.seconds), "$it is during the night")
+        }
+    }
+
+    @Test
     fun listHasMoonAndPlanetsButNotTheSunSortedByAltitude() {
         val sky = compute(listOf(orion, polaris), maunaKea, Instant.parse("2025-01-02T08:00:00Z"))
 

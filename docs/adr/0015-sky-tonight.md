@@ -30,10 +30,19 @@ catalog screen, whose type filter chips were not used.
     that is setting shows the transit it just made.
   - **Horizon crossing:** the next set for an object that is up, the next rise for one that
     is down; none within a day reads as "Always up" or "Doesn't rise today".
-  - **Moon:** illumination and phase at the time shown, and its next rise and set.
-- **Time:** live (recomputed each minute) or a planning time. Planning moves by whole
-  nights, or to a time of night in the site's zone, where a time before noon belongs to the
-  night that started the previous evening.
+  - **Moon:** for the night, not the instant, so it stays put while the time moves: the
+    phase at dusk, a rise and a set only if they fall in the dark period, otherwise up or
+    down all night.
+- **Time,** modeled on the earlier app's Sky Planner:
+  - **Live** (recomputed each minute) or a **planning** time.
+  - A **dusk-to-dawn slider** for any time in the night, shown at night or while planning.
+    Only the latest calculation is kept while it is dragged.
+  - **◀ date ▶** steps a day; tapping the date picks one. A time that lands in daylight
+    moves to that evening's dusk, so the list always shows a night. The date shown is the
+    night's evening, so it does not change at midnight.
+  - A chip reads **Tonight** by day (jump to dusk), **Live** at night, and **Now** while
+    planning (back to live).
+- **Rising and setting** are marked ▲ in green and ▼ in orange.
 - Opening the screen refreshes the catalog (offline-first, as before) and, when the device
   location is selected, asks for a fresh position.
 
