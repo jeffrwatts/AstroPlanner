@@ -69,6 +69,9 @@ jobs:
         if: steps.start.outputs.skip != 'true'
         with:
           fetch-depth: 0
+          # The agent's git must use the Claude App token the action configures. A persisted
+          # workflow token would take precedence over it.
+          persist-credentials: false
 
       - name: Fetch the pull request's commits (not checked out)
         if: steps.start.outputs.skip != 'true'
