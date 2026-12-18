@@ -45,15 +45,20 @@ class CatalogViewModel(
     private val refreshError = MutableStateFlow<RefreshError?>(null)
     private val selectedType = MutableStateFlow<ObjectType?>(null)
 
+    // Recomputed whenever any input emits: the database list (after a refresh writes to it),
+    // the refresh flag, the error, or the selected chip. The screen only ever sees the result.
     val uiState: StateFlow<CatalogUiState> = combine(
         deepSkyObjects.observeDeepSkyObjects(),
         isRefreshing,
         refreshError,
         selectedType,
     ) { objects, refreshing, error, selected ->
+        // The chips: every type at least one object has, in ObjectType declaration order. Taken
+        // from the unfiltered list, so selecting a chip does not hide the others.
         val available = ObjectType.entries.filter { type -> objects.any { it.type == type } }
-        // A selection whose type left the data is treated as cleared, so the list is never
-        // empty with no way back.
+        // The filter actually applied. A selection whose type has left the data (a refresh
+        // removed its last object) counts as "all", so the list is never empty with no chip to
+        // tap. The stored selection is kept: if that type comes back, the filter applies again.
         val effective = selected?.takeIf { it in available }
         CatalogUiState(
             objects = if (effective == null) objects else objects.filter { it.type == effective },
