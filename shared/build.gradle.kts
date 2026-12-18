@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    // Adds the Sentry KMP SDK to commonMain and links Sentry Cocoa for the iOS targets.
+    alias(libs.plugins.sentry.kmp)
 }
 
 kotlin {

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.sentry.android.gradle)
 }
 
 // Release signing and the version code come from the environment. CI sets them from secrets in
@@ -19,6 +20,8 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = env("ASTROPLANNER_VERSION_CODE")?.toInt() ?: 1
         versionName = "2.0.0"
+        // Not a secret: the DSN only says where to send reports and ships inside the app.
+        buildConfigField("String", "SENTRY_DSN", "\"https://f63f155923eb3039ad4888a3817ef8f6@o4512619805605888.ingest.us.sentry.io/4512619822907392\"")
     }
 
     signingConfigs {
@@ -37,6 +40,8 @@ android {
         debug {
             // Lets a debug build sit beside the Play build on the same device.
             applicationIdSuffix = ".debug"
+            // Development crashes stay local.
+            buildConfigField("String", "SENTRY_DSN", "\"\"")
         }
         release {
             isMinifyEnabled = true
@@ -48,7 +53,24 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+}
+
+// The Sentry Android Gradle Plugin is used only to upload R8 mapping files, so release stack
+// traces are readable. The SDK itself comes from the Sentry KMP SDK in :shared (docs/adr/0010).
+sentry {
+    org.set("island-skies-astro")
+    projectName.set("astroplanner")
+    authToken.set(env("SENTRY_AUTH_TOKEN"))
+    includeProguardMapping.set(true)
+    // Upload only where a token exists (CI releases); elsewhere the mapping UUID is still embedded.
+    autoUploadProguardMapping.set(env("SENTRY_AUTH_TOKEN") != null)
+    ignoredBuildTypes.set(setOf("debug"))
+    autoInstallation { enabled.set(false) }
+    tracingInstrumentation { enabled.set(false) }
+    includeSourceContext.set(false)
+    telemetry.set(false)
 }
 
 kotlin {

@@ -15,7 +15,9 @@ testing, production) is a human action in Play Console. The decisions behind thi
    - **Version code:** `100 + run number` of the release workflow, so it always increases and
      stays above the previous implementation's builds.
    - **Version name:** set in `androidApp/build.gradle.kts`.
-4. The bundle and its R8 mapping file are uploaded to the internal track. The mapping file
+4. During the build, the Sentry Gradle plugin uploads the R8 mapping file to Sentry
+   ([ADR 0010](adr/0010-crash-reporting-with-sentry.md)).
+5. The bundle and its R8 mapping file are uploaded to the internal track. The mapping file
    deobfuscates Play's crash reports. The bundle and mapping are also kept as a workflow
    artifact for 30 days.
 
@@ -45,9 +47,14 @@ Repository **Settings → Environments → New environment** → `play-internal`
 |--------|-------|
 | `UPLOAD_KEYSTORE_BASE64` | The upload keystore, base64-encoded: `base64 -i upload.jks \| pbcopy` |
 | `UPLOAD_KEYSTORE_PASSWORD` | Keystore password |
-| `UPLOAD_KEY_ALIAS` | Key alias |
+| `UPLOAD_KEY_ALIAS` | Key alias. Preferably an environment **variable** instead (below). |
 | `UPLOAD_KEY_PASSWORD` | Key password |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Full contents of the service account's JSON key |
+| `SENTRY_AUTH_TOKEN` | A Sentry organization auth token (Sentry → Settings → Developer Settings → Organization Tokens). Organization tokens are limited to CI tasks such as uploading mapping files and creating releases. |
+
+- **Environment variables:** `UPLOAD_KEY_ALIAS` = the key alias. The alias is not sensitive, and
+  as a variable it is not masked in logs (as a secret, every occurrence of its value is masked).
+  The workflow reads the variable first and falls back to the secret.
 
 The upload keystore is the one already registered for this Play listing. With Play App Signing,
 it is the upload key; Google holds the app signing key.

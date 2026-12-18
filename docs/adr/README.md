@@ -18,3 +18,4 @@ next free number, and link it from the PR that implements it.
 | [0007](0007-dependency-injection-with-koin.md) | Dependency injection with Koin | Proposed |
 | [0008](0008-shared-viewmodels-and-ui-state.md) | Shared ViewModels and UI state | Proposed |
 | [0009](0009-release-pipeline-to-play-internal.md) | Release pipeline to the Play internal track | Proposed |
+| [0010](0010-crash-reporting-with-sentry.md) | Crash reporting with Sentry | Proposed |
