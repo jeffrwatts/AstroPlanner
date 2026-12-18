@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,8 +16,15 @@ import kotlinx.coroutines.launch
 
 /** Everything the catalog screen renders. */
 data class CatalogUiState(
-    /** Cached objects, or null until the database has answered for the first time. */
+    /**
+     * Cached objects matching [selectedType], or null until the database has answered for the
+     * first time.
+     */
     val objects: List<DeepSkyObject>? = null,
+    /** The active type filter; null means all types. */
+    val selectedType: ObjectType? = null,
+    /** Types present in the unfiltered data, in [ObjectType] declaration order. */
+    val availableTypes: List<ObjectType> = emptyList(),
     val isRefreshing: Boolean = false,
     /** The last refresh failure, until the UI reports it has been shown. */
     val refreshError: RefreshError? = null,
@@ -24,7 +32,7 @@ data class CatalogUiState(
 
 /**
  * State holder for the catalog screen. State flows down as one immutable [CatalogUiState];
- * user events come up as function calls ([refresh], [refreshErrorShown]).
+ * user events come up as function calls ([refresh], [refreshErrorShown], [onTypeSelected]).
  *
  * The list always comes from the database (offline-first). A refresh starts when the screen is
  * first created, and on demand.
@@ -35,13 +43,25 @@ class CatalogViewModel(
 
     private val isRefreshing = MutableStateFlow(false)
     private val refreshError = MutableStateFlow<RefreshError?>(null)
+    private val selectedType = MutableStateFlow<ObjectType?>(null)
 
     val uiState: StateFlow<CatalogUiState> = combine(
         deepSkyObjects.observeDeepSkyObjects(),
         isRefreshing,
         refreshError,
-    ) { objects, refreshing, error ->
-        CatalogUiState(objects = objects, isRefreshing = refreshing, refreshError = error)
+        selectedType,
+    ) { objects, refreshing, error, selected ->
+        val available = ObjectType.entries.filter { type -> objects.any { it.type == type } }
+        // A selection whose type left the data is treated as cleared, so the list is never
+        // empty with no way back.
+        val effective = selected?.takeIf { it in available }
+        CatalogUiState(
+            objects = if (effective == null) objects else objects.filter { it.type == effective },
+            selectedType = effective,
+            availableTypes = available,
+            isRefreshing = refreshing,
+            refreshError = error,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -68,5 +88,10 @@ class CatalogViewModel(
 
     fun refreshErrorShown() {
         refreshError.value = null
+    }
+
+    /** Selects [type] as the filter; selecting the current type, or null, shows all types. */
+    fun onTypeSelected(type: ObjectType?) {
+        selectedType.value = if (type == selectedType.value) null else type
     }
 }

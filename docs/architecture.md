@@ -22,10 +22,10 @@ user events are plain functions on the ViewModel (ADR 0008).
 
 | Class | Role |
 |-------|------|
-| `CatalogViewModel` (`:shared`) | Combines the deep-sky object stream with refresh status into `CatalogUiState`; refreshes on creation and on demand |
-| `CatalogUiState` (`:shared`) | Objects (null until the database answers), whether a refresh is running, the last refresh error |
+| `CatalogViewModel` (`:shared`) | Combines the deep-sky object stream with refresh status and the type filter into `CatalogUiState`; refreshes on creation and on demand |
+| `CatalogUiState` (`:shared`) | Objects (filtered by type; null until the database answers), selected type, available types, whether a refresh is running, the last refresh error |
 | `CatalogRoute` (`:androidApp`) | Gets the ViewModel from Koin and collects its state lifecycle-aware |
-| `CatalogScreen` (`:androidApp`) | Stateless Compose UI: list, pull-to-refresh, snackbar for errors over cached data, full-screen message when there is no data |
+| `CatalogScreen` (`:androidApp`) | Stateless Compose UI: type filter chips, list, pull-to-refresh, snackbar for errors over cached data, full-screen message when there is no data |
 | `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and a larger type scale for readability at night |
 
 ## Dependency injection
