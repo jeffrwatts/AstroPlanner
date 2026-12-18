@@ -171,6 +171,16 @@ with a spending limit if volume grows.
   write access can trigger agents.
 - Everything an agent does is visible as issue and pull request comments: the audit trail is the
   conversation.
+- The Reviewer runs on `pull_request_target`: its workflow and prompt always come from `main`,
+  and the pull request's code is read as git objects, never checked out or run.
+- The Builder cannot edit `.github/`, `.claude/` or `CLAUDE.md` (tool deny rules), so agent
+  pull requests cannot change workflows, agent prompts or project rules.
+- **Known gap:** a pull request's own workflow can still set a commit status, including
+  `agent-review`, with its workflow token. Only the owner and the Claude App can push branches,
+  and the Builder cannot touch workflows, so this needs a person to add such a workflow. The
+  owner reviews every workflow change.
+- Dependabot and Renovate pull requests skip the agent review (`agent-review` is set green);
+  CI is their gate.
 
 ## Your touchpoints
 
@@ -196,8 +206,10 @@ One-time steps, done by the owner:
 1. **Claude GitHub App:** install it on this repository (github.com/apps/claude). The agents act
    through it: their comments, branches and pull requests come from `claude[bot]`, and its pull
    requests start CI.
-2. **`agent` environment** (Settings → Environments → New environment, no branch restriction,
-   because the Reviewer runs on pull request branches):
+2. **`agent` environment** (Settings → Environments → New environment), with deployment
+   branches limited to `main`. Every agent job runs in `main`'s context (issue events, dispatch,
+   and `pull_request_target` for the Reviewer), so a pull request's own workflows never get these
+   secrets:
    - secret `CLAUDE_CODE_OAUTH_TOKEN`: the output of `claude setup-token`, run in your own
      terminal;
    - secret `SENTRY_READ_TOKEN`: a Sentry personal token with read access to issues and events

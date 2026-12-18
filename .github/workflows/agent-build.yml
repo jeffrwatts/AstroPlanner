@@ -22,10 +22,6 @@ on:
         type: choice
         options: [implement, fix, revise]
 
-concurrency:
-  group: agent-build-${{ github.event.issue.number || inputs.number }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -37,6 +33,10 @@ jobs:
       (github.event_name == 'issue_comment' && github.event.issue.pull_request != null &&
         startsWith(github.event.comment.body, '@agent') &&
         github.event.comment.user.login == github.repository_owner)
+    # Job-level, so events that the if: skips never join (and displace) the group.
+    concurrency:
+      group: agent-build-${{ github.event.issue.number || inputs.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: agent
@@ -88,4 +88,5 @@ jobs:
             Number: ${{ steps.task.outputs.number }}
           claude_args: |
             --max-turns 100
-            --allowedTools "Bash(./gradlew:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh pr checkout:*),Bash(gh pr comment:*)"
+            --allowedTools "Bash(./gradlew:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git merge:*),Bash(git pull:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh pr checkout:*),Bash(gh pr comment:*)"
+            --disallowedTools "Edit(.github/**),Write(.github/**),Edit(.claude/**),Write(.claude/**),Edit(CLAUDE.md),Write(CLAUDE.md)"

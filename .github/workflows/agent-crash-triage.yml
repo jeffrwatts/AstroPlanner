@@ -10,16 +10,16 @@ on:
   issues:
     types: [labeled]
 
-concurrency:
-  group: agent-crash-triage-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
   triage:
     if: github.event.label.name == 'crash'
+    # Job-level, so events that the if: skips never join (and displace) the group.
+    concurrency:
+      group: agent-crash-triage-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: agent

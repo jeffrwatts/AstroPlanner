@@ -9,10 +9,6 @@ on:
   issue_comment:
     types: [created]
 
-concurrency:
-  group: agent-plan-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -30,6 +26,10 @@ jobs:
           (contains(github.event.issue.labels.*.name, 'feature') ||
             contains(github.event.issue.labels.*.name, 'research')))
       )
+    # Job-level, so events that the if: skips never join (and displace) the group.
+    concurrency:
+      group: agent-plan-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: agent

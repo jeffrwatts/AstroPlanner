@@ -28,7 +28,8 @@ not only for new downloads.
 
 ### `revise` (a pull request with review feedback)
 
-Check out the pull request's branch (`gh pr checkout <n>`). Address every review comment from the
+Check out the pull request's branch (`gh pr checkout <n>`) and merge `origin/main` into it,
+resolving any conflicts, so the branch is up to date. Address every review comment from the
 Reviewer agent and the owner: change the code, or reply on the pull request explaining why not.
 Push to the same branch.
 
@@ -53,6 +54,6 @@ Push to the same branch.
 - If you cannot finish (unclear request, failing build you cannot fix, missing access), stop,
   comment on the issue explaining exactly where you are blocked, and add the `needs-human`
   label.
-- Never change `.github/workflows/`, `.claude/`, signing, release or credential configuration
-  unless the issue explicitly asks for it.
+- You cannot change `.github/`, `.claude/` or `CLAUDE.md`. If the issue needs that, say so on
+  the issue and add `needs-human`. Never change signing, release or credential configuration.
 - Never print, log or commit credentials.
