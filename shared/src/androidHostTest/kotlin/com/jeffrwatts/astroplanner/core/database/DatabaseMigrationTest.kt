@@ -36,7 +36,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun version1To2KeepsDeepSkyObjectsAndAddsSites() = runTest {
+    fun version1To2KeepsDeepSkyObjectsAndAddsPreloadedSites() = runTest {
         createDatabaseAtVersion(1) { db ->
             db.execSQL(
                 "INSERT INTO deep_sky_objects VALUES ('m31', 'Andromeda Galaxy', 0.712, 41.27, 'galaxy', 'Spiral', 'Andromeda')",
@@ -47,7 +47,7 @@ class DatabaseMigrationTest {
         database = migrated
 
         assertEquals(listOf("m31"), migrated.deepSkyObjectDao().observeAll().first().map { it.objectId })
-        assertEquals(emptyList(), migrated.siteDao().observeSites().first())
+        assertEquals(listOf("Mauna Kea Visitor Center"), migrated.siteDao().observeSites().first().map { it.name })
         assertNull(migrated.siteDao().observeSettings().first())
     }
 

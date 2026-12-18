@@ -46,6 +46,8 @@ internal class DefaultSiteRepository(
             if (selected != null) ActiveSite.Saved(selected.toDomain()) else ActiveSite.DeviceLocation(settings?.lastFix())
         }
 
+    override fun observeLastDeviceFix(): Flow<LocationFix?> = dao.observeSettings().map { it?.lastFix() }
+
     override suspend fun selectSavedSite(siteId: Long) = dao.selectSite(siteId)
 
     override suspend fun selectDeviceLocation() = dao.selectSite(null)

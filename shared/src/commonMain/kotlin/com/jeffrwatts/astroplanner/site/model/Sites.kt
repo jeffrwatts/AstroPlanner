@@ -69,11 +69,12 @@ data class NewSite(
         require(name.isNotBlank()) { "Site name is blank" }
         require(location.latitudeDegrees in -90.0..90.0) { "Latitude out of range: ${location.latitudeDegrees}" }
         require(location.longitudeDegrees in -180.0..180.0) { "Longitude out of range: ${location.longitudeDegrees}" }
-        require(isValidTimeZone(timeZoneId)) { "Unknown time zone: $timeZoneId" }
+        require(isValidTimeZoneId(timeZoneId)) { "Unknown time zone: $timeZoneId" }
     }
 }
 
-private fun isValidTimeZone(id: String): Boolean = try {
+/** True if [id] is an IANA time zone id this platform knows, such as `Pacific/Honolulu`. */
+fun isValidTimeZoneId(id: String): Boolean = try {
     TimeZone.of(id)
     true
 } catch (e: IllegalTimeZoneException) {

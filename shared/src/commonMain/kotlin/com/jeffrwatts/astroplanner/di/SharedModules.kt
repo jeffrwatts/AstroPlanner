@@ -9,6 +9,7 @@ import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.OfflineFirstDeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.network.DeepSkyObjectNetworkDataSource
 import com.jeffrwatts.astroplanner.deepsky.data.network.KtorDeepSkyObjectNetworkDataSource
+import com.jeffrwatts.astroplanner.settings.SettingsViewModel
 import com.jeffrwatts.astroplanner.site.data.DefaultSiteRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import org.koin.core.module.Module
@@ -39,6 +40,7 @@ internal val siteModule = module {
 
 internal val viewModelModule = module {
     viewModel { CatalogViewModel(deepSkyObjects = get()) }
+    viewModel { SettingsViewModel(sites = get()) }
 }
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */

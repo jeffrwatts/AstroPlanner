@@ -1,0 +1,48 @@
+package com.jeffrwatts.astroplanner.android.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import com.jeffrwatts.astroplanner.android.catalog.CatalogRoute
+import com.jeffrwatts.astroplanner.android.settings.SettingsRoute
+import kotlinx.serialization.Serializable
+
+/** The app's destinations. Each key is one screen; arguments, when needed, are its fields. */
+@Serializable
+data object CatalogKey : NavKey
+
+@Serializable
+data object SettingsKey : NavKey
+
+/**
+ * The app's navigation (ADR 0014). The back stack is a list the app owns: navigating adds or
+ * removes keys, and [NavDisplay] shows the last one. It is saved across configuration changes
+ * and process death.
+ *
+ * Decorators give each entry its own saved UI state and its own `ViewModelStore`, so a screen's
+ * ViewModel lives while the screen is on the stack and is cleared when it is popped.
+ */
+@Composable
+fun AstroPlannerNavigation() {
+    val backStack = rememberNavBackStack(CatalogKey)
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        entryProvider = entryProvider {
+            entry<CatalogKey> {
+                CatalogRoute(onOpenSettings = { backStack.add(SettingsKey) })
+            }
+            entry<SettingsKey> {
+                SettingsRoute(onBack = { backStack.removeLastOrNull() })
+            }
+        },
+    )
+}

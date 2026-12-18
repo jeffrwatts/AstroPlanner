@@ -37,6 +37,9 @@ implementation did not keep the chosen site across restarts.
   precise one (within 1 km) from the last day; after that, any new fix wins.
   `DeviceLocationDataSource` is an interface; iOS has a placeholder that reports no location
   until the iOS app is built (Stage 3).
+- **Preloaded sites:** a new install, or an upgrade to schema 2, starts with the Mauna Kea
+  Visitor Center (Onizuka Center, 2,804 m, `Pacific/Honolulu`). It is an ordinary row that
+  can be deleted; the device location stays selected by default.
 - **Input is validated in the domain model** (`NewSite`): name, coordinate ranges and a known
   time zone id, before anything reaches the database.
 - **Schema upgrades are tested against real old databases** built from the exported schemas
