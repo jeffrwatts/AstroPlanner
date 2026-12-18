@@ -12,6 +12,8 @@ data class DeepSkyObject(
     val subType: String,
     /** IAU constellation name, or null when the catalog could not resolve one. */
     val constellation: String?,
+    /** IAU three-letter abbreviation of [constellation], e.g. "Ori". */
+    val constellationAbbreviation: String? = null,
 )
 
 enum class ObjectType { GALAXY, NEBULA, CLUSTER, STAR, OTHER }
