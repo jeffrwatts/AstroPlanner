@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -46,13 +50,14 @@ import org.koin.androidx.compose.koinViewModel
 
 /** Connects the screen to its ViewModel. Everything below this is stateless and previewable. */
 @Composable
-fun CatalogRoute(viewModel: CatalogViewModel = koinViewModel()) {
+fun CatalogRoute(onOpenSettings: () -> Unit, viewModel: CatalogViewModel = koinViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     CatalogScreen(
         uiState = uiState,
         onRefresh = viewModel::refresh,
         onRefreshErrorShown = viewModel::refreshErrorShown,
         onTypeSelected = viewModel::onTypeSelected,
+        onOpenSettings = onOpenSettings,
     )
 }
 
@@ -63,6 +68,7 @@ fun CatalogScreen(
     onRefresh: () -> Unit,
     onRefreshErrorShown: () -> Unit,
     onTypeSelected: (ObjectType?) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val objects = uiState.objects
@@ -77,7 +83,16 @@ fun CatalogScreen(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.catalog_title)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.catalog_title)) },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -230,6 +245,7 @@ private fun CatalogScreenPreview() {
             onRefresh = {},
             onRefreshErrorShown = {},
             onTypeSelected = {},
+            onOpenSettings = {},
         )
     }
 }

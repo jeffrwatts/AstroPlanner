@@ -26,7 +26,17 @@ user events are plain functions on the ViewModel (ADR 0008).
 | `CatalogUiState` (`:shared`) | Objects (filtered by type; null until the database answers), selected type, available types, whether a refresh is running, the last refresh error |
 | `CatalogRoute` (`:androidApp`) | Gets the ViewModel from Koin and collects its state lifecycle-aware |
 | `CatalogScreen` (`:androidApp`) | Stateless Compose UI: type filter chips, list, pull-to-refresh, snackbar for errors over cached data, full-screen message when there is no data |
+| `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form as `SettingsUiState`; locates the device when the screen opens with the device location selected |
+| `SettingsRoute` / `SettingsScreen` (`:androidApp`) | Site list with selection, delete confirmation, add-site dialog; Android's location permission prompt, after which it asks the ViewModel to locate again |
 | `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and a larger type scale for readability at night |
+
+### Navigation
+
+Navigation 3 (ADR 0014). `AstroPlannerNavigation` owns the back stack, a list of
+`@Serializable` keys (`CatalogKey`, `SettingsKey`) saved across process death, and maps each
+key to its screen. Each entry gets its own `ViewModelStore`, so a screen's ViewModel is
+cleared when the screen is popped. Screens receive navigation as callbacks (`onOpenSettings`,
+`onBack`).
 
 ## Dependency injection
 
@@ -77,6 +87,7 @@ Every calculation uses the **active site**: a saved site or the device location 
 | `SiteDao`, `ObservingSiteEntity`, `SiteSettingsEntity` | Room: saved sites, and one settings row (selection plus last fix) |
 | `DeviceLocationDataSource` | Platform location: `FusedDeviceLocationDataSource` (Android: one fix, precise when granted, else approximate), a placeholder on iOS |
 | `ObservingSite`, `ActiveSite`, `LocationFix`, `NewSite` | Domain models. A site always carries an IANA time zone; `NewSite` validates input |
+| `PreloadedSites`, `PreloadSites`, `Migration1To2` | Sites every install starts with (Mauna Kea Visitor Center), inserted when the database is created or upgraded to version 2 |
 
 Times for a site are shown in the site's time zone, not the phone's.
 
@@ -103,4 +114,4 @@ caller.
 
 ## Decisions
 
-See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012, observing sites in ADR 0013.
+See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012, observing sites in ADR 0013, navigation in ADR 0014.

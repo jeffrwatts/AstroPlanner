@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.site.data
 
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
+import com.jeffrwatts.astroplanner.site.model.LocationFix
 import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
 import com.jeffrwatts.astroplanner.site.model.NewSite
 import com.jeffrwatts.astroplanner.site.model.ObservingSite
@@ -13,6 +14,9 @@ interface SiteRepository {
 
     /** The site calculations use. Defaults to the device location until a saved site is chosen. */
     fun observeActiveSite(): Flow<ActiveSite>
+
+    /** The most recent device fix, whichever site is active; null before the first fix. */
+    fun observeLastDeviceFix(): Flow<LocationFix?>
 
     suspend fun selectSavedSite(siteId: Long)
 

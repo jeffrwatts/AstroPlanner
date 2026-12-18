@@ -50,6 +50,7 @@ class DefaultSiteRepositoryTest {
         val expected = LocationFix(seattle, "America/Los_Angeles", now, accuracyMeters = 500.0)
         assertEquals(LocationRefreshResult.Updated(expected), result)
         assertEquals(ActiveSite.DeviceLocation(expected), repository.observeActiveSite().first())
+        assertEquals(expected, repository.observeLastDeviceFix().first())
     }
 
     @Test
@@ -110,6 +111,7 @@ class DefaultSiteRepositoryTest {
         val active = repository.observeActiveSite().first()
         assertEquals("Mauna Kea", (active as ActiveSite.Saved).site.name)
         assertEquals("Pacific/Honolulu", active.timeZoneId)
+        assertEquals(seattle, repository.observeLastDeviceFix().first()?.location)
     }
 
     @Test

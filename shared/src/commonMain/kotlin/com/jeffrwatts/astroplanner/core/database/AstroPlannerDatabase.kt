@@ -5,12 +5,15 @@ import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectDao
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import com.jeffrwatts.astroplanner.site.data.local.ObservingSiteEntity
 import com.jeffrwatts.astroplanner.site.data.local.SiteDao
 import com.jeffrwatts.astroplanner.site.data.local.SiteSettingsEntity
+import com.jeffrwatts.astroplanner.site.data.local.insertPreloadedSites
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
@@ -19,17 +22,28 @@ internal const val DATABASE_NAME = "astroplanner.db"
 /**
  * Version history (schemas in `shared/schemas`):
  * 1. Deep-sky objects.
- * 2. Observing sites and site settings (new tables; automatic migration).
+ * 2. Observing sites and site settings (new tables; automatic migration), with the preloaded
+ *    sites inserted.
  */
 @Database(
     entities = [DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class],
     version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = Migration1To2::class)],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
 internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun deepSkyObjectDao(): DeepSkyObjectDao
     abstract fun siteDao(): SiteDao
+}
+
+/** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadSites]. */
+internal class Migration1To2 : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) = insertPreloadedSites(connection)
+}
+
+/** Inserts the preloaded sites when the database file is first created. */
+internal object PreloadSites : RoomDatabase.Callback() {
+    override fun onCreate(connection: SQLiteConnection) = insertPreloadedSites(connection)
 }
 
 // Room's compiler generates the actual implementations for each platform.
@@ -40,9 +54,11 @@ internal expect object AstroPlannerDatabaseConstructor : RoomDatabaseConstructor
 
 /**
  * Finishes a platform-specific builder with the settings shared by every platform: the bundled
- * SQLite driver (same SQLite version everywhere) and queries off the main thread.
+ * SQLite driver (same SQLite version everywhere), queries off the main thread, and the
+ * preloaded sites on a new install.
  */
 internal fun RoomDatabase.Builder<AstroPlannerDatabase>.buildAstroPlannerDatabase(): AstroPlannerDatabase =
     setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
+        .addCallback(PreloadSites)
         .build()

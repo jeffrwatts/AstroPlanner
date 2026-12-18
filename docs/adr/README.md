@@ -22,3 +22,4 @@ next free number, and link it from the PR that implements it.
 | [0011](0011-agent-roles-and-workflow.md) | Agent roles and workflow | Proposed |
 | [0012](0012-astronomy-calculations-with-vendored-astronomy-engine.md) | Astronomy calculations with a vendored Astronomy Engine | Proposed |
 | [0013](0013-observing-sites-and-device-location.md) | Observing sites and device location | Proposed |
+| [0014](0014-navigation-with-navigation-3.md) | Navigation with Navigation 3 | Proposed |
