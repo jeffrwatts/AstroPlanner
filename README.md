@@ -11,6 +11,7 @@ principles, review policy and the stage plan.
 
 | Path | Contents |
 |------|----------|
+| `astro/` | Astronomy calculations (Kotlin Multiplatform), built on a vendored copy of [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT); see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 | `shared/` | Kotlin Multiplatform module: ViewModels, domain and data layers (Android + iOS targets) |
 | `androidApp/` | Android application: Jetpack Compose UI |
 | `docs/architecture.md` | Layers and the classes in each |

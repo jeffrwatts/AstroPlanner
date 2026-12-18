@@ -66,6 +66,14 @@ stars and spectroscopy targets side by side without the data layer knowing about
 The deep-sky object feed is published from the `AstroPlannerData` repository via GitHub Pages; its
 format is specified there in `specs/dso_json_spec.md`.
 
+## Astronomy calculations
+
+The `:astro` module holds the astronomy math, with no dependencies on the rest of the app
+(ADR 0012). It is built on a vendored copy of Astronomy Engine by Don Cross (MIT): see
+`astro/src/commonMain/kotlin/io/github/cosinekitty/astronomy/UPSTREAM.md` for its source, version
+and the changes made for Kotlin Multiplatform. AstroPlanner's own API on top of it lives in
+`com.jeffrwatts.astroplanner.astro`. Its tests compare results with JPL Horizons.
+
 ## Decisions
 
-See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010.
+See [`adr/`](adr/README.md): networking in ADR 0004, local data and offline-first in ADR 0005, data-layer organization in ADR 0006, DI in ADR 0007, ViewModels and UI state in ADR 0008, the release pipeline in ADR 0009, crash reporting in ADR 0010, astronomy calculations in ADR 0012.

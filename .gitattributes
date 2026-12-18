@@ -1,0 +1,3 @@
+# Vendored third-party source: excluded from language statistics and collapsed in pull request
+# diffs. Changes to it are listed in its UPSTREAM.md.
+astro/src/commonMain/kotlin/io/github/cosinekitty/astronomy/astronomy.kt linguist-vendored linguist-generated
