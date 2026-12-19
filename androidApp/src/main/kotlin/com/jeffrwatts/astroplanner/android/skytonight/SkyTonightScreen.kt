@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -338,60 +339,87 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun ObjectRow(item: SkyObject, zone: ZoneId, onClick: () -> Unit) {
-    val up = item.position.altitudeDegrees > 0
-    val direction = stringResource(if (item.position.isRising) R.string.sky_rising else R.string.sky_setting)
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(item.name, style = MaterialTheme.typography.titleMedium)
-            val description = when (item.kind) {
-                SkyObjectKind.DEEP_SKY -> item.description
-                SkyObjectKind.PLANET -> stringResource(R.string.kind_planet)
-                SkyObjectKind.MOON -> null // the name says it; phase is in the header
+    // At large font settings the Alt/Az column would squeeze the name into a narrow strip,
+    // so it moves under the text instead.
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    val rowModifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+    if (stacked) {
+        Column(rowModifier) {
+            ObjectText(item, zone)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AltitudeText(item)
+                Text("  ·  ", style = MaterialTheme.typography.bodyMedium)
+                AzimuthText(item)
             }
-            description?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            val crossing = item.nextHorizonCrossing?.at(zone)?.format(CLOCK)
-            Text(
-                listOf(
-                    stringResource(R.string.sky_transit, item.transit.at(zone).format(CLOCK)),
-                    when {
-                        crossing != null && up -> stringResource(R.string.sky_sets, crossing)
-                        crossing != null -> stringResource(R.string.sky_rises, crossing)
-                        up -> stringResource(R.string.sky_always_up)
-                        else -> stringResource(R.string.sky_never_rises)
-                    },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
-        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.semantics(mergeDescendants = true) {
-                    contentDescription = "${item.position.altitudeDegrees.roundToInt()}°, $direction"
-                },
-            ) {
-                Text(
-                    stringResource(R.string.sky_altitude, item.position.altitudeDegrees.roundToInt().toString()),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    if (item.position.isRising) " ▲" else " ▼",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (item.position.isRising) SkyColors.Rising else SkyColors.Setting,
-                )
+    } else {
+        Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { ObjectText(item, zone) }
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
+                AltitudeText(item)
+                AzimuthText(item)
             }
-            Text(
-                stringResource(R.string.sky_azimuth, item.position.azimuthDegrees.roundToInt().toString(), compassPoint(item.position.azimuthDegrees)),
-                style = MaterialTheme.typography.bodyLarge,
-            )
         }
     }
+}
+
+/** Name, catalog id or kind, and transit with the next rise or set. */
+@Composable
+private fun ObjectText(item: SkyObject, zone: ZoneId) {
+    val up = item.position.altitudeDegrees > 0
+    Text(item.name, style = MaterialTheme.typography.titleMedium)
+    val description = when (item.kind) {
+        SkyObjectKind.DEEP_SKY -> item.description
+        SkyObjectKind.PLANET -> stringResource(R.string.kind_planet)
+        SkyObjectKind.MOON -> null // the name says it; phase is in the header
+    }
+    description?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    val crossing = item.nextHorizonCrossing?.at(zone)?.format(CLOCK)
+    Text(
+        listOf(
+            stringResource(R.string.sky_transit, item.transit.at(zone).format(CLOCK)),
+            when {
+                crossing != null && up -> stringResource(R.string.sky_sets, crossing)
+                crossing != null -> stringResource(R.string.sky_rises, crossing)
+                up -> stringResource(R.string.sky_always_up)
+                else -> stringResource(R.string.sky_never_rises)
+            },
+        ).joinToString(" · "),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** "Alt 34° ▲", the marker green when rising and orange when setting. */
+@Composable
+private fun AltitudeText(item: SkyObject) {
+    val direction = stringResource(if (item.position.isRising) R.string.sky_rising else R.string.sky_setting)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "${item.position.altitudeDegrees.roundToInt()}°, $direction"
+        },
+    ) {
+        Text(
+            stringResource(R.string.sky_altitude, item.position.altitudeDegrees.roundToInt().toString()),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            if (item.position.isRising) " ▲" else " ▼",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (item.position.isRising) SkyColors.Rising else SkyColors.Setting,
+        )
+    }
+}
+
+@Composable
+private fun AzimuthText(item: SkyObject) {
+    Text(
+        stringResource(R.string.sky_azimuth, item.position.azimuthDegrees.roundToInt().toString(), compassPoint(item.position.azimuthDegrees)),
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

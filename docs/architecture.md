@@ -29,7 +29,7 @@ user events are plain functions on the ViewModel (ADR 0008).
 | `ObjectDetailsRoute` / `ObjectDetailsScreen` (`:androidApp`) | Photo, catalog id and type, RA/Dec (J2000 for deep-sky objects, of date for the Moon and planets), the night's dark period, Moon, rise/transit/set, position at the time shown, and `NightAltitudeChart`: object (orange) and Moon (blue) altitude from dusk to dawn |
 | `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form as `SettingsUiState`; locates the device when the screen opens with the device location selected |
 | `SettingsRoute` / `SettingsScreen` (`:androidApp`) | Site list with selection, delete confirmation, add-site dialog; Android's location permission prompt, after which it asks the ViewModel to locate again |
-| `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors; body text and labels at 16 sp (Material uses 14) with titles at Material sizes, balancing readability against rows per screen |
+| `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and Material's standard type scale. Readability comes from following the phone's font-size setting (all text in sp); layouts are checked at 100%, 130% and 200%, with the Sky Tonight row stacking Alt/Az under the text and the chart sizing its margins and hour spacing to its labels at large settings |
 
 ### Domain layer
 

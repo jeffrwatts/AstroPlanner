@@ -51,8 +51,10 @@ fun NightAltitudeChart(
     val density = LocalDensity.current
     val labelStyle = TextStyle(fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
     val hourTicks = remember(night, zone) { hourTicks(night, zone) }
-    val leftPad = with(density) { 40.dp.toPx() }
-    val bottomPad = with(density) { 26.dp.toPx() }
+    // Margins fit the labels, which grow with the phone's font-size setting.
+    val gap = with(density) { 6.dp.toPx() }
+    val leftPad = ALTITUDE_GRID.maxOf { textMeasurer.measure("${it.toInt()}°", labelStyle).size.width } + gap
+    val bottomPad = textMeasurer.measure("00:00", labelStyle).size.height + gap
     val thin = with(density) { 1.dp.toPx() }
     val objectWidth = with(density) { 3.dp.toPx() }
     val moonWidth = with(density) { 2.dp.toPx() }
@@ -76,7 +78,11 @@ fun NightAltitudeChart(
             val label = textMeasurer.measure("${alt.toInt()}°", labelStyle)
             drawText(label, topLeft = Offset(0f, (yy - label.size.height / 2f).coerceIn(0f, size.height - label.size.height)))
         }
-        hourTicks.forEach { (time, text) ->
+        // Every hour if the labels fit, else every 2, 3, 4 or 6 hours.
+        val hourWidth = width / ((night.chartEnd - night.chartStart).inWholeMinutes / 60f)
+        val labelWidth = textMeasurer.measure("00:00", labelStyle).size.width + gap * 2
+        val step = listOf(1, 2, 3, 4, 6).firstOrNull { it * hourWidth >= labelWidth } ?: 6
+        hourTicks.filter { it.hour % step == 0 }.forEach { (time, _, text) ->
             val xx = x(time)
             drawLine(Color.White.copy(alpha = 0.12f), Offset(xx, top), Offset(xx, bottom), strokeWidth = thin)
             val label = textMeasurer.measure(text, labelStyle)
@@ -106,18 +112,18 @@ private fun DrawScope.track(points: List<Offset>, color: Color, width: Float) {
     drawPath(path, color, style = Stroke(width = width))
 }
 
-/** Whole hours inside the chart: every other hour, or every hour on a short night. */
-private fun hourTicks(night: ObjectNight, zone: ZoneId): List<Pair<Instant, String>> {
-    val hours = (night.chartEnd - night.chartStart).inWholeHours
-    val step = if (hours <= 6) 1 else 2
+private data class HourTick(val time: Instant, val hour: Int, val label: String)
+
+/** Whole hours inside the chart, leaving out those too close to the ends for a label. */
+private fun hourTicks(night: ObjectNight, zone: ZoneId): List<HourTick> {
     var t = night.chartStart.at(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1)
     val end = night.chartEnd.at(zone)
     return buildList {
         while (!t.isAfter(end)) {
             val instant = Instant.fromEpochMilliseconds(t.toInstant().toEpochMilli())
-            // Skip hours too close to the ends, where the label would crowd the edge.
-            val clearOfEnds = instant - night.chartStart >= 30.minutes && night.chartEnd - instant >= 30.minutes
-            if (t.hour % step == 0 && clearOfEnds) add(instant to instant.at(zone).format(CLOCK))
+            if (instant - night.chartStart >= 30.minutes && night.chartEnd - instant >= 30.minutes) {
+                add(HourTick(instant, t.hour, instant.at(zone).format(CLOCK)))
+            }
             t = t.plusHours(1)
         }
     }

@@ -5,9 +5,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 
 /**
  * Dark, high-contrast palette: the app is used outdoors at night. Text is near-white on black
@@ -36,18 +34,12 @@ object SkyColors {
 }
 
 /**
- * Material's scale with the small styles raised (body and labels 16 sp instead of 14) and the
- * titles kept at Material's sizes: readable at arm's length without costing too many rows.
+ * Material's standard type scale. Readability comes from following the phone's font-size
+ * setting (all sizes are in sp), not from enlarged built-in sizes; layouts are checked at 130%
+ * and 200%. Titles are semibold for contrast at night.
  */
 private val ReadableTypography = Typography().run {
-    copy(
-        headlineSmall = headlineSmall.copy(fontSize = 24.sp, lineHeight = 32.sp),
-        titleLarge = titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
-        titleMedium = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-        bodyLarge = bodyLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
-        bodyMedium = bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
-        labelLarge = labelLarge.copy(fontSize = 16.sp, lineHeight = 20.sp),
-    )
+    copy(titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold))
 }
 
 @Composable
