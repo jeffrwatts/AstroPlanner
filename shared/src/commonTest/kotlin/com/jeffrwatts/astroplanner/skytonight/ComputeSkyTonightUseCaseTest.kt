@@ -5,6 +5,7 @@ import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+import com.jeffrwatts.astroplanner.objectdetails.ComputeObjectNightUseCase
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,7 +85,19 @@ class ComputeSkyTonightUseCaseTest {
     }
 
     @Test
-    fun transitIsTheNearestOneEvenIfPast() {
+    fun inTheDaytimeTheTransitIsTonightsNotThisMorningsAndMatchesDetails() {
+        // 10:00 HST on Jan 2: this morning's M42 transit has passed; the night ahead runs Jan 2-3.
+        val at = Instant.parse("2025-01-02T20:00:00Z")
+        val sky = compute(listOf(orion), maunaKea, at)
+        val m42 = sky.objects.single { it.id == "m42" }
+        assertTrue(m42.transit > at)
+        assertTrue(m42.transit in sky.night!!.darkStart..sky.night.darkEnd)
+        val details = ComputeObjectNightUseCase()(SkyTarget.Fixed(orion.rightAscensionHours, orion.declinationDegrees), maunaKea, at)
+        assertEquals(details.transit, m42.transit)
+    }
+
+    @Test
+    fun duringTheNightTheTransitMayAlreadyBePast() {
         val at = Instant.parse("2025-01-02T12:00:00Z")
         val m42 = compute(listOf(orion), maunaKea, at).objects.single { it.id == "m42" }
         assertTrue(abs((m42.transit - at).inWholeMinutes) <= 12 * 60)

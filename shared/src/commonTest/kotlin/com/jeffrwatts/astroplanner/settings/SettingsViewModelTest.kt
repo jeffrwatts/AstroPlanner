@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.settings
 
+import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
@@ -31,6 +32,7 @@ class SettingsViewModelTest {
 
     private val repository = FakeSiteRepository()
     private val equipment = FakeEquipmentRepository()
+    private val preferences = FakeObservingPreferencesRepository()
     private val maunaKea = NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")
     private val seattleFix = LocationFix(GeoLocation(47.61, -122.33, 50.0), "America/Los_Angeles", Instant.parse("2026-12-18T20:00:00Z"), 30.0)
 
@@ -40,7 +42,7 @@ class SettingsViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.newViewModel() = SettingsViewModel(repository, equipment, deviceTimeZoneId = { "America/Los_Angeles" }).also { vm ->
+    private fun TestScope.newViewModel() = SettingsViewModel(repository, equipment, preferences, deviceTimeZoneId = { "America/Los_Angeles" }).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     }
 
@@ -203,4 +205,17 @@ class SettingsViewModelTest {
         assertEquals(1.0, saved.reducerFactor)
         assertEquals(saved.id, vm.uiState.value.activeSetupId)
     }
+
+    @Test
+    fun minimumAltitudeStepsWithinItsRange() = runTest {
+        val vm = newViewModel()
+        assertEquals(30.0, vm.uiState.value.minimumAltitudeDegrees)
+
+        vm.changeMinimumAltitude(5.0)
+        assertEquals(35.0, vm.uiState.value.minimumAltitudeDegrees)
+
+        repeat(20) { vm.changeMinimumAltitude(-5.0) }
+        assertEquals(0.0, vm.uiState.value.minimumAltitudeDegrees)
+    }
+
 }

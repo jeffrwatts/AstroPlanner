@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
+import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
@@ -32,6 +33,7 @@ import kotlin.time.Instant
 class ObjectDetailsViewModelTest {
 
     private val sites = FakeSiteRepository()
+    private val preferences = FakeObservingPreferencesRepository()
     private val images = FakeObjectImageRepository(mapOf("m42" to "https://example.test/m42.jpg"))
     private val catalog = object : DeepSkyObjectRepository {
         val objects = MutableStateFlow(listOf(DeepSkyObject("m42", "Orion Nebula", 5.5881, -5.3911, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori")))
@@ -47,7 +49,7 @@ class ObjectDetailsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, images, sites, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, images, sites, preferences, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
@@ -80,6 +82,19 @@ class ObjectDetailsViewModelTest {
         assertEquals("Planet", state.description)
         assertFalse(state.coordinates!!.isJ2000)
         assertEquals(state.night!!.apparentEquatorial.rightAscensionHours, state.coordinates!!.rightAscensionHours)
+    }
+
+    @Test
+    fun theNightMarksTheChosenMinimumAltitude() = runTest {
+        selectMaunaKea()
+        val vm = newViewModel("m42")
+        assertEquals(30.0, vm.uiState.value.night?.minimumAltitudeDegrees)
+
+        preferences.setMinimumAltitude(40.0)
+
+        val night = vm.uiState.value.night
+        assertEquals(40.0, night?.minimumAltitudeDegrees)
+        assertTrue(night!!.minimumAltitudeCrossings.isNotEmpty())
     }
 
     @Test

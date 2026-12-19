@@ -5,6 +5,8 @@ import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
 import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
+import com.jeffrwatts.astroplanner.preferences.data.DefaultObservingPreferencesRepository
+import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
 import com.jeffrwatts.astroplanner.alignment.data.DefaultPointingRepository
 import com.jeffrwatts.astroplanner.alignment.data.PointingRepository
@@ -65,6 +67,11 @@ internal val equipmentModule = module {
     single<EquipmentRepository> { DefaultEquipmentRepository(dao = get()) }
 }
 
+internal val preferencesModule = module {
+    single { get<AstroPlannerDatabase>().observingPreferencesDao() }
+    single<ObservingPreferencesRepository> { DefaultObservingPreferencesRepository(get()) }
+}
+
 internal val alignmentModule = module {
     single<PointingRepository> { DefaultPointingRepository(orientation = get(), declination = get()) }
 }
@@ -80,16 +87,19 @@ internal val skyTonightModule = module {
 
 internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), computeSkyTonight = get()) }
-    viewModel { SettingsViewModel(sites = get(), equipment = get()) }
-    // Created per object: the screen passes the object id and the time it was opened for.
+    viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
+    // Created per object: the screen passes the object id and the time it was opened for.
     viewModel { (objectId: String) ->
         FieldOfViewViewModel(objectId, deepSkyObjects = get(), equipment = get(), skyImages = get())
     }
     viewModel { (objectId: String, time: Instant) ->
-        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), computeObjectNight = get())
+        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), preferences = get(), computeObjectNight = get())
     }
 }
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
-fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, imageModule, siteModule, equipmentModule, alignmentModule, skyImageModule, skyTonightModule, viewModelModule)
+fun sharedModules(): List<Module> = listOf(
+    platformModule, coreModule, deepSkyModule, imageModule, siteModule, equipmentModule, preferencesModule, alignmentModule,
+    skyImageModule, skyTonightModule, viewModelModule,
+)

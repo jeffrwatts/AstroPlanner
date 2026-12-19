@@ -28,7 +28,7 @@ fun ObjectThumbnail(item: SkyObject, thumbnailUrl: String?, moonPhase: MoonPhase
         MoonPhaseIcon(moonPhase, modifier)
         return
     }
-    val fallback = painterResource(defaultPicture(item))
+    val fallback = painterResource(defaultPicture(item.kind, item.deepSkyType))
     if (thumbnailUrl != null) {
         AsyncImage(
             model = thumbnailUrl,
@@ -43,10 +43,11 @@ fun ObjectThumbnail(item: SkyObject, thumbnailUrl: String?, moonPhase: MoonPhase
     }
 }
 
+/** The drawn picture for an object without a photo, by kind and, for deep-sky objects, type. */
 @DrawableRes
-private fun defaultPicture(item: SkyObject): Int = when (item.kind) {
+fun defaultPicture(kind: SkyObjectKind, deepSkyType: ObjectType?): Int = when (kind) {
     SkyObjectKind.PLANET, SkyObjectKind.MOON -> R.drawable.ic_default_planet
-    SkyObjectKind.DEEP_SKY -> when (item.deepSkyType) {
+    SkyObjectKind.DEEP_SKY -> when (deepSkyType) {
         ObjectType.GALAXY -> R.drawable.ic_default_galaxy
         ObjectType.NEBULA -> R.drawable.ic_default_nebula
         ObjectType.CLUSTER -> R.drawable.ic_default_cluster

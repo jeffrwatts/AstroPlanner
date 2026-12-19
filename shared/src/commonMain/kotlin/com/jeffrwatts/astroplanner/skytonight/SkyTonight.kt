@@ -9,7 +9,6 @@ import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /** The sky at one place and time: the night around it, the Moon, and every object. */
@@ -43,7 +42,7 @@ data class SkyObject(
     val description: String?,
     val kind: SkyObjectKind,
     val position: SkyPosition,
-    /** The transit nearest [SkyTonight]'s time, within 12 hours before or after it. */
+    /** The transit during [SkyTonight]'s night (nearest its middle); see `Nights.transitFor`. */
     val transit: Instant,
     /**
      * The next horizon crossing: a set while the object is up, a rise while it is down. Null if
@@ -62,6 +61,7 @@ data class SkyObject(
 class ComputeSkyTonightUseCase {
 
     operator fun invoke(deepSkyObjects: List<DeepSkyObject>, location: GeoLocation, at: Instant): SkyTonight {
+        val night = nightAround(location, at)
         val bodies = SolarSystemObjects.all.map { (body, name) ->
             skyObject(
                 id = SolarSystemObjects.idOf(body),
@@ -71,6 +71,7 @@ class ComputeSkyTonightUseCase {
                 target = SkyTarget.SolarSystem(body),
                 location = location,
                 at = at,
+                night = night,
             )
         }
         val deepSky = deepSkyObjects.map { dso ->
@@ -82,9 +83,9 @@ class ComputeSkyTonightUseCase {
                 target = SkyTarget.Fixed(dso.rightAscensionHours, dso.declinationDegrees),
                 location = location,
                 at = at,
+                night = night,
             ).copy(deepSkyType = dso.type)
         }
-        val night = nightAround(location, at)
         return SkyTonight(
             night = night,
             moon = Nights.moonFor(night, location, at),
@@ -103,10 +104,11 @@ class ComputeSkyTonightUseCase {
         target: SkyTarget,
         location: GeoLocation,
         at: Instant,
+        night: Night?,
     ): SkyObject {
         val position = Sky.position(target, at, location)
         val crossing = if (position.altitudeDegrees > 0) Sky.nextSet(target, at, location) else Sky.nextRise(target, at, location)
-        val transit = Sky.nextTransit(target, at - 12.hours, location)
+        val transit = Nights.transitFor(target, night, location, at)
         return SkyObject(id, name, description, kind, position, transit, crossing)
     }
 

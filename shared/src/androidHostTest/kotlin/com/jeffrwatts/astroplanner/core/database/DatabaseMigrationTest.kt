@@ -78,6 +78,19 @@ class DatabaseMigrationTest {
         assertNull(migrated.equipmentDao().observeSelectedSetupId().first())
     }
 
+    @Test
+    fun version4To5KeepsEquipmentAndDefaultsTheMinimumAltitude() = runTest {
+        createDatabaseAtVersion(4) { db ->
+            db.execSQL("INSERT INTO equipment_setups (name, telescope, focalLengthMillimeters, reducerFactor, camera, pixelSizeMicrometers, widthPixels, heightPixels) VALUES ('Mine', 'Scope', 500.0, 1.0, 'Cam', 3.76, 6248, 4176)")
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(listOf("Mine"), migrated.equipmentDao().observeSetups().first().map { it.name })
+        assertNull(migrated.observingPreferencesDao().observe().first())
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),
