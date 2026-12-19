@@ -47,7 +47,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
+import com.jeffrwatts.astroplanner.astro.FieldOfView
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
+import com.jeffrwatts.astroplanner.settings.EquipmentForm
+import com.jeffrwatts.astroplanner.settings.EquipmentFormError
 import com.jeffrwatts.astroplanner.settings.LocationStatus
 import com.jeffrwatts.astroplanner.settings.SettingsUiState
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
@@ -86,6 +90,12 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewMod
             onFillSiteFormFromDevice = viewModel::fillSiteFormFromDevice,
             onSaveSiteForm = viewModel::saveSiteForm,
             onDismissSiteForm = viewModel::dismissSiteForm,
+            onSelectSetup = viewModel::selectSetup,
+            onDeleteSetup = viewModel::deleteSetup,
+            onOpenEquipmentForm = viewModel::openEquipmentForm,
+            onUpdateEquipmentForm = viewModel::updateEquipmentForm,
+            onSaveEquipmentForm = viewModel::saveEquipmentForm,
+            onDismissEquipmentForm = viewModel::dismissEquipmentForm,
         ),
     )
 }
@@ -103,6 +113,12 @@ data class SettingsActions(
     val onFillSiteFormFromDevice: () -> Unit = {},
     val onSaveSiteForm: () -> Unit = {},
     val onDismissSiteForm: () -> Unit = {},
+    val onSelectSetup: (Long) -> Unit = {},
+    val onDeleteSetup: (Long) -> Unit = {},
+    val onOpenEquipmentForm: () -> Unit = {},
+    val onUpdateEquipmentForm: (EquipmentForm) -> Unit = {},
+    val onSaveEquipmentForm: () -> Unit = {},
+    val onDismissEquipmentForm: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,6 +126,7 @@ data class SettingsActions(
 fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions) {
     // Which site's delete confirmation is open. Short-lived UI-element state, so it stays here.
     var confirmDelete by remember { mutableStateOf<ObservingSite?>(null) }
+    var confirmDeleteSetup by remember { mutableStateOf<EquipmentSetup?>(null) }
 
     Scaffold(
         topBar = {
@@ -125,17 +142,7 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions) {
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
             item {
-                Text(
-                    stringResource(R.string.settings_site_header),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                )
-                Text(
-                    stringResource(R.string.settings_site_hint),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                SectionHeader(R.string.settings_site_header, R.string.settings_site_hint)
             }
             item {
                 val active = uiState.activeSite
@@ -163,13 +170,55 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions) {
                 ) {
                     Text(stringResource(R.string.site_add), style = MaterialTheme.typography.titleMedium)
                 }
+                HorizontalDivider()
+            }
+            item {
+                SectionHeader(R.string.settings_equipment_header, R.string.settings_equipment_hint)
+            }
+            items(uiState.equipmentSetups, key = { "setup-${it.id}" }) { setup ->
+                SiteRow(
+                    selected = setup.id == uiState.activeSetupId,
+                    onSelect = { actions.onSelectSetup(setup.id) },
+                    title = setup.name,
+                    detail = "${setupParts(setup)}\n${fieldText(setup.fieldOfView)}",
+                    trailing = {
+                        TextButton(onClick = { confirmDeleteSetup = setup }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.site_delete))
+                        }
+                    },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            item {
+                OutlinedButton(
+                    onClick = actions.onOpenEquipmentForm,
+                    modifier = Modifier.padding(16.dp).heightIn(min = 56.dp),
+                ) {
+                    Text(stringResource(R.string.equipment_add), style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
     }
 
+    uiState.equipmentForm?.let { EquipmentFormDialog(it, actions) }
+    confirmDeleteSetup?.let { setup ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteSetup = null },
+            title = { Text(stringResource(R.string.equipment_delete_title, setup.name)) },
+            confirmButton = {
+                TextButton(onClick = { actions.onDeleteSetup(setup.id); confirmDeleteSetup = null }) {
+                    Text(stringResource(R.string.site_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteSetup = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
     uiState.siteForm?.let { form ->
         SiteFormDialog(
-            form = form,
+            state = form,
             canUseDevicePosition = uiState.lastDeviceFix != null,
             actions = actions,
         )
@@ -267,12 +316,112 @@ private fun SiteRow(
 }
 
 @Composable
+private fun SectionHeader(title: Int, hint: Int) {
+    Text(
+        stringResource(title),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+    )
+    Text(
+        stringResource(hint),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+/** "Celestron C8 · 0.63× · ZWO ASI 294MC Pro"; the reducer only when there is one. */
+@Composable
+private fun setupParts(setup: EquipmentSetup): String = listOfNotNull(
+    setup.telescope.ifBlank { null },
+    setup.reducerFactor.takeIf { it != 1.0 }?.let { stringResource(R.string.equipment_reducer, trimmed(it)) },
+    setup.camera.ifBlank { null },
+).joinToString(" · ")
+
+/** "52′ × 35′ · 0.75″/px" below a degree, "4.5° × 3.0° · 2.59″/px" above. */
+@Composable
+private fun fieldText(fov: FieldOfView): String {
+    val size = if (fov.widthDegrees < 1.0) {
+        "%.0f′ × %.0f′".format(fov.widthDegrees * 60, fov.heightDegrees * 60)
+    } else {
+        "%.1f° × %.1f°".format(fov.widthDegrees, fov.heightDegrees)
+    }
+    return stringResource(R.string.equipment_field, size, "%.2f".format(fov.arcsecondsPerPixel))
+}
+
+/** 0.63 → "0.63", 2.0 → "2". */
+private fun trimmed(value: Double): String = if (value % 1.0 == 0.0) "%.0f".format(value) else value.toString()
+
+@Composable
+private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) {
+    // The text lives here so typing never waits on the ViewModel's state flow (characters typed
+    // quickly were lost); each change is still sent up for the preview and error handling.
+    var text by remember { mutableStateOf(state) }
+    val form = text.copy(error = state.error)
+    val update: (EquipmentForm) -> Unit = { text = it; actions.onUpdateEquipmentForm(it) }
+    AlertDialog(
+        onDismissRequest = actions.onDismissEquipmentForm,
+        title = { Text(stringResource(R.string.equipment_add)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FormField(form.name, R.string.equipment_form_name, form.error == EquipmentFormError.NAME_BLANK) { update(form.copy(name = it)) }
+                FormField(form.telescope, R.string.equipment_form_telescope, false) { update(form.copy(telescope = it)) }
+                FormField(form.focalLength, R.string.equipment_form_focal_length, form.error == EquipmentFormError.FOCAL_LENGTH_INVALID, KeyboardType.Decimal) {
+                    update(form.copy(focalLength = it))
+                }
+                FormField(form.reducerFactor, R.string.equipment_form_reducer, form.error == EquipmentFormError.REDUCER_INVALID, KeyboardType.Decimal) {
+                    update(form.copy(reducerFactor = it))
+                }
+                FormField(form.camera, R.string.equipment_form_camera, false) { update(form.copy(camera = it)) }
+                FormField(form.pixelSize, R.string.equipment_form_pixel_size, form.error == EquipmentFormError.PIXEL_SIZE_INVALID, KeyboardType.Decimal) {
+                    update(form.copy(pixelSize = it))
+                }
+                val resolutionError = form.error == EquipmentFormError.RESOLUTION_INVALID
+                FormField(form.widthPixels, R.string.equipment_form_width, resolutionError, KeyboardType.Number) { update(form.copy(widthPixels = it)) }
+                FormField(form.heightPixels, R.string.equipment_form_height, resolutionError, KeyboardType.Number) { update(form.copy(heightPixels = it)) }
+                state.fieldOfView?.let {
+                    Text(stringResource(R.string.equipment_form_field, fieldText(it)), style = MaterialTheme.typography.bodyLarge)
+                }
+                form.error?.let {
+                    Text(equipmentErrorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = actions.onSaveEquipmentForm) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(onClick = actions.onDismissEquipmentForm) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun equipmentErrorText(error: EquipmentFormError): String = stringResource(
+    when (error) {
+        EquipmentFormError.NAME_BLANK -> R.string.equipment_error_name
+        EquipmentFormError.FOCAL_LENGTH_INVALID -> R.string.equipment_error_focal_length
+        EquipmentFormError.REDUCER_INVALID -> R.string.equipment_error_reducer
+        EquipmentFormError.PIXEL_SIZE_INVALID -> R.string.equipment_error_pixel_size
+        EquipmentFormError.RESOLUTION_INVALID -> R.string.equipment_error_resolution
+    },
+)
+
+@Composable
 private fun StatusText(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable
-private fun SiteFormDialog(form: SiteForm, canUseDevicePosition: Boolean, actions: SettingsActions) {
+private fun SiteFormDialog(state: SiteForm, canUseDevicePosition: Boolean, actions: SettingsActions) {
+    // As in EquipmentFormDialog: the text lives here so fast typing is not lost. "Use current
+    // position" fills the form in the ViewModel; its result is taken once, when it arrives.
+    var text by remember { mutableStateOf(state) }
+    var awaitingFill by remember { mutableStateOf<SiteForm?>(null) }
+    awaitingFill?.let { before ->
+        if (state.latitude != before.latitude || state.longitude != before.longitude) {
+            text = text.copy(latitude = state.latitude, longitude = state.longitude, elevation = state.elevation, timeZoneId = state.timeZoneId)
+            awaitingFill = null
+        }
+    }
+    val form = text.copy(error = state.error)
+    val onUpdate: (SiteForm) -> Unit = { text = it; actions.onUpdateSiteForm(it) }
     AlertDialog(
         onDismissRequest = actions.onDismissSiteForm,
         title = { Text(stringResource(R.string.site_add)) },
@@ -280,25 +429,25 @@ private fun SiteFormDialog(form: SiteForm, canUseDevicePosition: Boolean, action
             // Scrolls so every field stays reachable with the keyboard open.
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormField(form.name, R.string.site_form_name, form.error == SiteFormError.NAME_BLANK) {
-                    actions.onUpdateSiteForm(form.copy(name = it))
+                    onUpdate(form.copy(name = it))
                 }
                 FormField(form.latitude, R.string.site_form_latitude, form.error == SiteFormError.LATITUDE_INVALID, KeyboardType.Decimal) {
-                    actions.onUpdateSiteForm(form.copy(latitude = it))
+                    onUpdate(form.copy(latitude = it))
                 }
                 FormField(form.longitude, R.string.site_form_longitude, form.error == SiteFormError.LONGITUDE_INVALID, KeyboardType.Decimal) {
-                    actions.onUpdateSiteForm(form.copy(longitude = it))
+                    onUpdate(form.copy(longitude = it))
                 }
                 FormField(form.elevation, R.string.site_form_elevation, form.error == SiteFormError.ELEVATION_INVALID, KeyboardType.Decimal) {
-                    actions.onUpdateSiteForm(form.copy(elevation = it))
+                    onUpdate(form.copy(elevation = it))
                 }
                 FormField(form.timeZoneId, R.string.site_form_time_zone, form.error == SiteFormError.TIME_ZONE_UNKNOWN) {
-                    actions.onUpdateSiteForm(form.copy(timeZoneId = it))
+                    onUpdate(form.copy(timeZoneId = it))
                 }
                 form.error?.let {
                     Text(errorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
                 }
                 if (canUseDevicePosition) {
-                    TextButton(onClick = actions.onFillSiteFormFromDevice, modifier = Modifier.heightIn(min = 48.dp)) {
+                    TextButton(onClick = { awaitingFill = state; actions.onFillSiteFormFromDevice() }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.site_form_use_current))
                     }
                 }

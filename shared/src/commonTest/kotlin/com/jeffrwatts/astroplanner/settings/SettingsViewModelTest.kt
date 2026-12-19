@@ -1,6 +1,8 @@
 package com.jeffrwatts.astroplanner.settings
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
 import com.jeffrwatts.astroplanner.site.model.LocationFix
@@ -20,6 +22,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Instant
 
@@ -27,6 +30,7 @@ import kotlin.time.Instant
 class SettingsViewModelTest {
 
     private val repository = FakeSiteRepository()
+    private val equipment = FakeEquipmentRepository()
     private val maunaKea = NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")
     private val seattleFix = LocationFix(GeoLocation(47.61, -122.33, 50.0), "America/Los_Angeles", Instant.parse("2026-12-18T20:00:00Z"), 30.0)
 
@@ -36,7 +40,7 @@ class SettingsViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.newViewModel() = SettingsViewModel(repository, deviceTimeZoneId = { "America/Los_Angeles" }).also { vm ->
+    private fun TestScope.newViewModel() = SettingsViewModel(repository, equipment, deviceTimeZoneId = { "America/Los_Angeles" }).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     }
 
@@ -144,5 +148,59 @@ class SettingsViewModelTest {
         assertEquals("47.61", form.latitude)
         assertEquals("-122.33", form.longitude)
         assertEquals("America/Los_Angeles", form.timeZoneId)
+    }
+
+    @Test
+    fun equipmentSetupsAndTheActiveOneAreShownAndSelectable() = runTest {
+        val c8 = equipment.addSetup(NewEquipmentSetup("C8", "Celestron C8", 2032.0, 0.63, "ASI 294MC Pro", 4.63, 4144, 2822))
+        val redCat = equipment.addSetup(NewEquipmentSetup("RedCat 61", "RedCat 61", 300.0, 1.0, "ASI 2600MC Duo", 3.76, 6248, 4176))
+        val vm = newViewModel()
+
+        assertEquals(listOf("C8", "RedCat 61"), vm.uiState.value.equipmentSetups.map { it.name })
+        assertEquals(c8, vm.uiState.value.activeSetupId)
+
+        vm.selectSetup(redCat)
+        assertEquals(redCat, vm.uiState.value.activeSetupId)
+
+        vm.deleteSetup(redCat)
+        assertEquals(c8, vm.uiState.value.activeSetupId)
+    }
+
+    @Test
+    fun equipmentFormShowsTheFieldWhileTypingAndReportsTheFirstProblem() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+        val form = EquipmentForm(name = "C8 bare", focalLength = "2032", pixelSize = "4.63", widthPixels = "4144", heightPixels = "")
+        vm.updateEquipmentForm(form)
+
+        assertNull(vm.uiState.value.equipmentForm?.fieldOfView, "no field until every number is valid")
+        vm.saveEquipmentForm()
+        assertEquals(EquipmentFormError.RESOLUTION_INVALID, vm.uiState.value.equipmentForm?.error)
+
+        vm.updateEquipmentForm(form.copy(heightPixels = "2822"))
+        assertNull(vm.uiState.value.equipmentForm?.error, "editing clears the error")
+        assertEquals(0.541, assertNotNull(vm.uiState.value.equipmentForm?.fieldOfView).widthDegrees, 0.001)
+
+        vm.updateEquipmentForm(form.copy(heightPixels = "2822", reducerFactor = "0"))
+        vm.saveEquipmentForm()
+        assertEquals(EquipmentFormError.REDUCER_INVALID, vm.uiState.value.equipmentForm?.error)
+    }
+
+    @Test
+    fun savingTheEquipmentFormAddsAndSelectsTheSetup() = runTest {
+        equipment.addSetup(NewEquipmentSetup("C8", "Celestron C8", 2032.0, 0.63, "ASI 294MC Pro", 4.63, 4144, 2822))
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+        vm.updateEquipmentForm(
+            EquipmentForm(name = "Dwarf 3", telescope = "Dwarf 3", focalLength = "150", camera = "IMX678", pixelSize = "2.0", widthPixels = "3840", heightPixels = "2160"),
+        )
+
+        vm.saveEquipmentForm()
+
+        assertNull(vm.uiState.value.equipmentForm)
+        val saved = vm.uiState.value.equipmentSetups.last()
+        assertEquals("Dwarf 3", saved.name)
+        assertEquals(1.0, saved.reducerFactor)
+        assertEquals(saved.id, vm.uiState.value.activeSetupId)
     }
 }

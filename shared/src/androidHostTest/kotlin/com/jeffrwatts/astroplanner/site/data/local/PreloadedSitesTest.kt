@@ -3,7 +3,7 @@ package com.jeffrwatts.astroplanner.site.data.local
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
-import com.jeffrwatts.astroplanner.core.database.PreloadSites
+import com.jeffrwatts.astroplanner.core.database.PreloadDefaults
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 class PreloadedSitesTest {
 
     private val database = Room.inMemoryDatabaseBuilder<AstroPlannerDatabase>(ApplicationProvider.getApplicationContext())
-        .addCallback(PreloadSites)
+        .addCallback(PreloadDefaults)
         .build()
 
     @After
