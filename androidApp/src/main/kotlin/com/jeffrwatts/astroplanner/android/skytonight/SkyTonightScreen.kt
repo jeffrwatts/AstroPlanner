@@ -281,34 +281,40 @@ private fun Header(
                 night != null -> ModeChip(stringResource(R.string.sky_tonight), selected = false, onClick = onShowTonight)
             }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(enabled = night != null, onClickLabel = stringResource(if (sliderOpen) R.string.sky_hide_slider else R.string.sky_show_slider), onClick = onToggleSlider)
-                .padding(start = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(time.at(zone).format(DAY_TIME), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (night != null) {
-                Icon(
-                    if (sliderOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = null,
-                )
-            }
-        }
-        if (night == null) {
-            Text(stringResource(R.string.sky_no_dark), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
-        } else if (sliderOpen) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
+        val timeText = time.at(zone).format(DAY_TIME)
+        if (night != null && sliderOpen) {
+            // Open: the slider takes the time's place, with the chevron where it was; the time
+            // moves underneath, just above the Moon.
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(night.darkStart.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
                 Slider(
                     value = progress ?: 0f,
                     onValueChange = actions.onScrubNight,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                        .semantics { contentDescription = time.at(zone).format(DAY_TIME) },
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = timeText },
                 )
                 Text(night.darkEnd.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
+                IconButton(onClick = onToggleSlider) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.sky_hide_slider))
+                }
+            }
+            Text(timeText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(enabled = night != null, onClickLabel = stringResource(R.string.sky_show_slider), onClick = onToggleSlider)
+                    .padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(timeText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (night != null) {
+                    // Sized and placed like the IconButton that replaces it when open.
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null) }
+                }
+            }
+            if (night == null) {
+                Text(stringResource(R.string.sky_no_dark), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {

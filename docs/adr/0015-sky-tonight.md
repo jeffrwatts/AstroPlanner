@@ -42,8 +42,8 @@ catalog screen, whose type filter chips were not used.
     kept while it is dragged.
   - **Compact, fixed header:** the site name is the top bar title; the header shows the
     date row, the time and the Moon, and stays in place while the list scrolls. The slider
-    opens from a chevron on the time (and when Tonight or a date is chosen); search opens
-    from the top bar.
+    opens from a chevron on the time (and when Tonight or a date is chosen) and takes the
+    time's line, with the time moved beneath it, above the Moon; search opens from the top bar.
   - **◀ date ▶** steps a day; tapping the date picks one. A time that lands in daylight
     moves to that evening's dusk, so the list always shows a night. The date shown is the
     night's evening, so it does not change at midnight.
