@@ -24,7 +24,7 @@ user events are plain functions on the ViewModel (ADR 0008).
 |-------|------|
 | `SkyTonightViewModel` (`:shared`) | Combines the active site, the catalog and the time (live each minute, or a planning time set by the night slider, day steps, a date or Tonight) into `SkyTonightUiState`, running `ComputeSkyTonightUseCase` off the main thread and keeping only the latest result; refreshes the catalog and the device position when created |
 | `SkyTonightUiState` (`:shared`) | Site name and time zone, the time shown, whether it is live and where it falls in the night, the computed sky, the search text and the objects shown (above the horizon, or every match while searching), refresh status and error |
-| `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Site in the top bar with search; fixed compact header (◀ date ▶ with a date picker; Tonight/Live/Now chip; time in the site's zone with a chevron opening the dusk-to-dawn slider; Moon phase icon and the Moon for the night); object list with catalog ids, transit times and green/orange rising/setting markers, pull-to-refresh; tapping a row opens its details; messages when there is no position or no data |
+| `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Site in the top bar with search; fixed compact header (◀ date ▶ with a date picker; Tonight/Live/Now chip; time in the site's zone with a chevron opening the dusk-to-dawn slider; Moon phase icon and the Moon for the night); object list with thumbnails (or a drawn picture by type, the Moon's phase), catalog ids, transit times and green/orange rising/setting markers, pull-to-refresh; tapping a row opens its details; messages when there is no position or no data |
 | `ObjectDetailsViewModel` (`:shared`) | Created per object with its id and the time Sky Tonight showed; combines the active site, the catalog and the photo URL into `ObjectDetailsUiState`, running `ComputeObjectNightUseCase` off the main thread |
 | `ObjectDetailsRoute` / `ObjectDetailsScreen` (`:androidApp`) | Photo, catalog id and type, RA/Dec (J2000 for deep-sky objects, of date for the Moon and planets), the night's dark period, the Moon with a phase icon, the transit with its altitude, and `NightAltitudeChart`: object (orange) and Moon (blue) altitude from dusk to dawn |
 | `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form as `SettingsUiState`; locates the device when the screen opens with the device location selected |
@@ -91,10 +91,10 @@ Object photos are the second kind of data (ADR 0016), shaped the same way:
 
 | Class | Role |
 |-------|------|
-| `ObjectImageRepository` | Public interface: `observeImageUrl(objectId): Flow<String?>`, `refresh(): RefreshResult` |
+| `ObjectImageRepository` | Public interface: `observeImageUrl(objectId): Flow<String?>`, `observeThumbnailUrls(): Flow<Map>`, `refresh(): RefreshResult` |
 | `OfflineFirstObjectImageRepository` | Reads from the database; refresh fetches the manifest, picks one photo per object and stores its URL |
 | `ImageManifestNetworkDataSource` / `KtorImageManifestNetworkDataSource` | Fetches the photo manifest `images.json` from the image host; returns `NetworkImage` DTOs |
-| `ObjectImageDao` / `ObjectImageEntity` | Room access to object → photo URL (`object_images`) |
+| `ObjectImageDao` / `ObjectImageEntity` | Room access to object → photo URL and square thumbnail URL (`object_images`) |
 
 The photos themselves are loaded and cached by Coil in the Android UI.
 

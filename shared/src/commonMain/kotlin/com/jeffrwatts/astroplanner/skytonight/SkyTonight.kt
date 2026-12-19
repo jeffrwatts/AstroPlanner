@@ -8,6 +8,7 @@ import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -49,6 +50,8 @@ data class SkyObject(
      * there is none within a day (circumpolar, or never rises).
      */
     val nextHorizonCrossing: Instant?,
+    /** The deep-sky object's type, for a default picture; null for the Moon and planets. */
+    val deepSkyType: ObjectType? = null,
 )
 
 /**
@@ -79,7 +82,7 @@ class ComputeSkyTonightUseCase {
                 target = SkyTarget.Fixed(dso.rightAscensionHours, dso.declinationDegrees),
                 location = location,
                 at = at,
-            )
+            ).copy(deepSkyType = dso.type)
         }
         val night = nightAround(location, at)
         return SkyTonight(

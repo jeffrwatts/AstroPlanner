@@ -74,11 +74,12 @@ import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.DATE
 import com.jeffrwatts.astroplanner.android.ui.DAY_TIME
 import com.jeffrwatts.astroplanner.android.ui.MoonPhaseIcon
+import com.jeffrwatts.astroplanner.android.ui.ObjectThumbnail
+import com.jeffrwatts.astroplanner.astro.MoonPhase
 import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.android.ui.compassPoint
 import com.jeffrwatts.astroplanner.android.ui.wholeAzimuth
 import com.jeffrwatts.astroplanner.android.ui.moonText
-import com.jeffrwatts.astroplanner.astro.MoonPhase
 import com.jeffrwatts.astroplanner.astro.Night
 import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.core.data.RefreshError
@@ -208,7 +209,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                             // No item keys: the order changes with the time, and the list should stay at
                             // the same position (the top, usually) rather than follow an object down.
                             items(objects) { item ->
-                                ObjectRow(item, zone, onClick = { actions.onOpenObject(item.id) })
+                                ObjectRow(item, zone, uiState.thumbnails[item.id], uiState.sky?.moon?.phase, onClick = { actions.onOpenObject(item.id) })
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                             if (objects.isEmpty()) {
@@ -347,22 +348,29 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ObjectRow(item: SkyObject, zone: ZoneId, onClick: () -> Unit) {
+private fun ObjectRow(item: SkyObject, zone: ZoneId, thumbnailUrl: String?, moonPhase: MoonPhase?, onClick: () -> Unit) {
     // At large font settings the Alt/Az column would squeeze the name into a narrow strip,
     // so it moves under the text instead.
     val stacked = LocalDensity.current.fontScale >= 1.5f
     val rowModifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+    val thumbnail = @Composable { ObjectThumbnail(item, thumbnailUrl, moonPhase, Modifier.size(56.dp)) }
     if (stacked) {
-        Column(rowModifier) {
+        Row(rowModifier, verticalAlignment = Alignment.Top) {
+            thumbnail()
+            Spacer(Modifier.width(12.dp))
+            Column {
             ObjectText(item, zone)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AltitudeText(item)
                 Text("  ·  ", style = MaterialTheme.typography.bodyMedium)
                 AzimuthText(item)
             }
+            }
         }
     } else {
         Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
+            thumbnail()
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { ObjectText(item, zone) }
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
                 AltitudeText(item)

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "9defe6e979ce4232d37d43de357fc256",
+    "identityHash": "86751026e650520bc8dc3473db545af1",
     "entities": [
       {
         "tableName": "deep_sky_objects",
@@ -160,7 +160,7 @@
       },
       {
         "tableName": "object_images",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`objectId` TEXT NOT NULL, `imageUrl` TEXT NOT NULL, PRIMARY KEY(`objectId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`objectId` TEXT NOT NULL, `imageUrl` TEXT NOT NULL, `thumbnailUrl` TEXT NOT NULL, PRIMARY KEY(`objectId`))",
         "fields": [
           {
             "fieldPath": "objectId",
@@ -171,6 +171,12 @@
           {
             "fieldPath": "imageUrl",
             "columnName": "imageUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "thumbnailUrl",
+            "columnName": "thumbnailUrl",
             "affinity": "TEXT",
             "notNull": true
           }
@@ -185,7 +191,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9defe6e979ce4232d37d43de357fc256')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '86751026e650520bc8dc3473db545af1')"
     ]
   }
 }

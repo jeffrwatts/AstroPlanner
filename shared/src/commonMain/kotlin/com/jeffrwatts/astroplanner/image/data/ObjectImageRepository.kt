@@ -7,6 +7,7 @@ import com.jeffrwatts.astroplanner.image.data.local.ObjectImageEntity
 import com.jeffrwatts.astroplanner.image.data.network.IMAGE_BASE_URL
 import com.jeffrwatts.astroplanner.image.data.network.ImageManifestNetworkDataSource
 import com.jeffrwatts.astroplanner.image.data.network.NetworkImage
+import com.jeffrwatts.astroplanner.image.data.network.NetworkThumbnailCrop
 import io.ktor.client.plugins.ResponseException
 import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,9 @@ interface ObjectImageRepository {
     /** Emits the photo URL for [objectId], or null if there is none, and again when it changes. */
     fun observeImageUrl(objectId: String): Flow<String?>
 
+    /** Emits object id → square thumbnail URL for every object with a photo. */
+    fun observeThumbnailUrls(): Flow<Map<String, String>>
+
     /** Downloads the latest photo list and replaces the cached copy. Cached data is kept on failure. */
     suspend fun refresh(): RefreshResult
 }
@@ -29,6 +33,9 @@ internal class OfflineFirstObjectImageRepository(
 ) : ObjectImageRepository {
 
     override fun observeImageUrl(objectId: String): Flow<String?> = dao.observe(objectId).map { it?.imageUrl }
+
+    override fun observeThumbnailUrls(): Flow<Map<String, String>> =
+        dao.observeAll().map { rows -> rows.associate { it.objectId to it.thumbnailUrl } }
 
     override suspend fun refresh(): RefreshResult {
         val images = try {
@@ -42,26 +49,44 @@ internal class OfflineFirstObjectImageRepository(
         } catch (e: SerializationException) {
             return RefreshResult.Failure(RefreshError.INVALID_DATA)
         }
-        val entities = choosePhotos(images).map { (id, cloudinaryId) -> ObjectImageEntity(id, photoUrl(cloudinaryId)) }
+        val entities = choosePhotos(images).map { (id, photo) ->
+            ObjectImageEntity(id, imageUrl = photoUrl(photo.cloudinaryId), thumbnailUrl = thumbnailUrl(photo))
+        }
         dao.replaceAll(entities)
         return RefreshResult.Success(entities.size)
     }
 }
 
+/** The photo chosen for an object, and the square to crop for its thumbnail (null: the centre). */
+internal data class ChosenPhoto(val cloudinaryId: String, val crop: NetworkThumbnailCrop? = null)
+
 /**
- * One photo per object: its first whole-object photo, else its first photo of a region; an
- * object with no photo of its own gets the first photo it appears in.
+ * One photo per object: its first whole-object photo, else its first photo of a region. An
+ * object with no photo of its own takes a thumbnail crop of a photo it appears in (the Pelican
+ * from the North America Nebula frame); a crop naming the photo's own object reframes that
+ * object's thumbnail. The full image is always the whole photo.
  */
-internal fun choosePhotos(images: List<NetworkImage>): Map<String, String> {
-    val chosen = linkedMapOf<String, String>()
+internal fun choosePhotos(images: List<NetworkImage>): Map<String, ChosenPhoto> {
+    val chosen = linkedMapOf<String, ChosenPhoto>()
     images.sortedBy { it.region != null }.forEach { image ->
-        image.objectId?.let { chosen.getOrPut(it) { image.cloudinaryId } }
+        image.objectId?.let { chosen.getOrPut(it) { ChosenPhoto(image.cloudinaryId) } }
     }
     images.forEach { image ->
-        image.thumbnailCrops.forEach { chosen.getOrPut(it.objectId) { image.cloudinaryId } }
+        image.thumbnailCrops.forEach { crop ->
+            val existing = chosen[crop.objectId]
+            if (existing == null || existing.cloudinaryId == image.cloudinaryId) {
+                chosen[crop.objectId] = ChosenPhoto(image.cloudinaryId, crop)
+            }
+        }
     }
     return chosen
 }
 
 /** A 1080-pixel-wide JPEG; the host scales and compresses on request. */
 internal fun photoUrl(cloudinaryId: String) = "$IMAGE_BASE_URL/w_1080,q_auto,f_jpg/$cloudinaryId"
+
+/** A 240-pixel square: the crop if there is one (the host crops before resizing), else the centre. */
+internal fun thumbnailUrl(photo: ChosenPhoto): String {
+    val crop = photo.crop?.let { "c_crop,g_xy_center,x_${it.x},y_${it.y},w_${it.size},ar_1:1/" } ?: "c_fill,ar_1:1,g_center/"
+    return "$IMAGE_BASE_URL/${crop}w_240,q_auto,f_jpg/${photo.cloudinaryId}"
+}

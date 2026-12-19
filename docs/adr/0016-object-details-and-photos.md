@@ -29,8 +29,10 @@ this page (photo, RA/Dec, a night arc chart) and its photo list is published as 
   marked and the area below it shaded, and a dashed line at the time shown.
 - **Photos are a new kind of data** with its own package (ADR 0006): a network data source reads
   the manifest, the repository picks one photo per object (its own whole-object photo, else one of
-  a region, else a photo it appears in) and caches object → URL in Room (`object_images`, schema
-  version 3, automatic migration). The list refreshes alongside the catalog; a failure there is
+  a region, else a crop of a photo it appears in) and caches the photo URL and a square
+  thumbnail URL per object in Room (`object_images`, schema version 3, automatic migration).
+  Thumbnails use the manifest's crop regions where given (the host crops on request), else the
+  photo's centre. The list refreshes alongside the catalog; a failure there is
   not reported, since photos are optional.
 - **Coil 3** loads and caches the photos in the Android UI (memory and disk). It is the common
   Compose image loader, supports Kotlin Multiplatform for a later iOS UI, and fetches with the
@@ -38,7 +40,9 @@ this page (photo, RA/Dec, a night arc chart) and its photo list is published as 
 
 ## Consequences
 
-- Objects without a photo show the page without one.
+- Sky Tonight rows show the thumbnail; objects without a photo show a drawn picture for their
+  type (galaxy, nebula, cluster, star, planet, from the earlier app), and the Moon shows its
+  phase. Objects without a photo show the details page without one.
 - The photos are downloaded on first view (1080 pixels wide) and then come from Coil's disk
   cache, so they appear offline once seen.
 - The object page is where Jupiter's moons and the Great Red Spot, field of view and plans can

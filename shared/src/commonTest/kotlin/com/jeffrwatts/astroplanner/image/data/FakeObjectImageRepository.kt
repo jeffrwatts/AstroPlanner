@@ -13,6 +13,8 @@ internal class FakeObjectImageRepository(urls: Map<String, String> = emptyMap())
 
     override fun observeImageUrl(objectId: String): Flow<String?> = urls.map { it[objectId] }
 
+    override fun observeThumbnailUrls(): Flow<Map<String, String>> = urls.map { all -> all.mapValues { (_, url) -> "$url?thumb" } }
+
     override suspend fun refresh(): RefreshResult {
         refreshCount++
         return RefreshResult.Success(urls.value.size)

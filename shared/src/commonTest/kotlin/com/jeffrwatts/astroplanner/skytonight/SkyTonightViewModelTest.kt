@@ -218,6 +218,17 @@ class SkyTonightViewModelTest {
     }
 
     @Test
+    fun thumbnailsComeFromThePhotoListAndUpdate() = runTest {
+        selectMaunaKea()
+        val vm = newViewModel()
+        assertEquals(emptyMap(), vm.uiState.value.thumbnails)
+
+        images.urls.value = mapOf("m42" to "https://example.test/m42.jpg")
+
+        assertEquals(mapOf("m42" to "https://example.test/m42.jpg?thumb"), vm.uiState.value.thumbnails)
+    }
+
+    @Test
     fun refreshFailureIsReportedUntilShown() = runTest {
         selectMaunaKea()
         val vm = newViewModel()

@@ -15,12 +15,16 @@ internal data class NetworkImage(
     /** Set when the photo is a part of the object (e.g. one region of a large nebula). */
     val region: String? = null,
     val cloudinaryId: String,
-    /** Other objects that appear in this photo and have none of their own. */
+    /** Thumbnail framings within this photo: for other objects in it, or a closer one of its own. */
     val thumbnailCrops: List<NetworkThumbnailCrop> = emptyList(),
 )
 
+/**
+ * A square region of a photo to use as an object's thumbnail: center [x], [y] as fractions of the
+ * photo's width and height, [size] (the square's side) as a fraction of its width.
+ */
 @Serializable
-internal data class NetworkThumbnailCrop(val objectId: String)
+internal data class NetworkThumbnailCrop(val objectId: String, val x: Double, val y: Double, val size: Double)
 
 /** Reads the photo manifest (`images.json`) from the image host. */
 internal interface ImageManifestNetworkDataSource {

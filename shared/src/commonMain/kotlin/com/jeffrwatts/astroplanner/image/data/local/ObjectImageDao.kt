@@ -12,6 +12,9 @@ internal interface ObjectImageDao {
     @Query("SELECT * FROM object_images WHERE objectId = :objectId")
     fun observe(objectId: String): Flow<ObjectImageEntity?>
 
+    @Query("SELECT * FROM object_images")
+    fun observeAll(): Flow<List<ObjectImageEntity>>
+
     @Insert
     suspend fun insertAll(entities: List<ObjectImageEntity>)
 
