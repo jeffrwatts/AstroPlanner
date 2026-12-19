@@ -88,6 +88,25 @@ summer the Sun never gets that low, and there is no astronomical night (`null`).
 **waxing** (its ecliptic longitude is less than 180° ahead of the Sun's, between new and full).
 Moonrise and moonset come from the same rise/set search as the planets.
 
+## Field of view
+
+A camera's field of view follows from the focal length and the sensor size:
+
+- **Effective focal length:** the telescope's focal length × the reducer or Barlow factor (0.63×
+  shortens it, 2× doubles it).
+- **Sensor size:** pixel size × pixel count, for width and height separately.
+- **Field:** `2·atan(sensor / (2 · focal length))` for each side. A C8 (2032 mm) with an ASI 294MC
+  Pro (4.63 µm, 4144 × 2822) sees 0.54° × 0.37°, about the full Moon's width.
+- **Plate scale:** `pixel size (µm) / focal length (mm) × 206.265` arcseconds per pixel.
+
+To draw the frame on a sky image, positions are converted to offsets on the **tangent plane**: the
+flat plane touching the sky at the image centre, reached by the gnomonic (TAN) projection. Survey
+images such as SkyView's DSS cut-outs use the same projection, so an offset there is a fixed
+number of pixels per degree across the whole image, and the frame can be moved and rotated on
+the device without asking for a new image. The simpler `ΔRA = Δx / cos(dec)` agrees for small
+offsets near the equator, but drifts for larger fields and near the poles, where the tangent
+plane stays exact. A camera rotation is a position angle, measured from north through east.
+
 ## Time and time zones
 
 `Sky` works only in absolute time (`kotlin.time.Instant`). It has no notion of time zones or
