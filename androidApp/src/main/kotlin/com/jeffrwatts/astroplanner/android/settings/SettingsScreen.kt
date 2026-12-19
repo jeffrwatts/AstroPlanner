@@ -338,14 +338,13 @@ private fun setupParts(setup: EquipmentSetup): String = listOfNotNull(
     setup.camera.ifBlank { null },
 ).joinToString(" · ")
 
-/** "52′ × 35′ · 0.75″/px" below a degree, "4.5° × 3.0° · 2.59″/px" above. */
+/**
+ * "0.86° × 0.58° · 0.75″/px", "4.48° × 3.00° · 2.59″/px": always degrees, so setups compare at a
+ * glance (arcminutes, "52′", were easy to misread as 0.52°).
+ */
 @Composable
 private fun fieldText(fov: FieldOfView): String {
-    val size = if (fov.widthDegrees < 1.0) {
-        "%.0f′ × %.0f′".format(fov.widthDegrees * 60, fov.heightDegrees * 60)
-    } else {
-        "%.1f° × %.1f°".format(fov.widthDegrees, fov.heightDegrees)
-    }
+    val size = "%.2f° × %.2f°".format(fov.widthDegrees, fov.heightDegrees)
     return stringResource(R.string.equipment_field, size, "%.2f".format(fov.arcsecondsPerPixel))
 }
 
