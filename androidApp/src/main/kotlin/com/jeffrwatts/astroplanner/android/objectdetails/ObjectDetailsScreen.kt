@@ -1,5 +1,14 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
+import com.jeffrwatts.astroplanner.android.ui.defaultPicture
+import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +86,13 @@ fun ObjectDetailsRoute(
 @Composable
 fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit, onOpenFieldOfView: () -> Unit = {}) {
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
+    // Saved, so the full-screen chart survives the rotation into landscape.
+    var chartFullscreen by rememberSaveable { mutableStateOf(false) }
+    val night = uiState.night
+    if (chartFullscreen && night != null) {
+        FullscreenChart(uiState.name, night, zone, uiState.time, onClose = { chartFullscreen = false })
+        return
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -94,21 +110,14 @@ fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit, onOpe
             return@Scaffold
         }
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            uiState.imageUrl?.let { url ->
-                AsyncImage(
-                    model = url,
-                    contentDescription = stringResource(R.string.details_photo, uiState.name),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                )
-            }
-            Details(uiState, zone, onOpenFieldOfView)
+            Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            Details(uiState, zone, onOpenFieldOfView, onExpandChart = { chartFullscreen = true })
         }
     }
 }
 
 @Composable
-private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfView: () -> Unit) {
+private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfView: () -> Unit, onExpandChart: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -135,14 +144,47 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfVi
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         NightSummary(night, zone)
         Spacer(Modifier.height(6.dp))
-        NightAltitudeChart(
-            night = night,
-            zone = zone,
-            shownTime = uiState.time,
-            description = stringResource(R.string.details_chart_description, uiState.name),
-            modifier = Modifier.fillMaxWidth().height(280.dp),
-        )
+        Box(Modifier.fillMaxWidth().height(280.dp)) {
+            NightAltitudeChart(
+                night = night,
+                zone = zone,
+                shownTime = uiState.time,
+                description = stringResource(R.string.details_chart_description, uiState.name),
+                modifier = Modifier.fillMaxSize(),
+            )
+            IconButton(onClick = onExpandChart, modifier = Modifier.align(Alignment.TopEnd)) {
+                Icon(FullscreenIcon, contentDescription = stringResource(R.string.details_chart_expand))
+            }
+        }
         Legend(uiState.name)
+    }
+}
+
+/**
+ * The object's photo, or, without one (or while it loads, or if it fails), the drawn picture for
+ * its type; the Moon shows its phase for the night.
+ */
+@Composable
+private fun Picture(uiState: ObjectDetailsUiState, modifier: Modifier) {
+    val kind = uiState.kind ?: return
+    val moonPhase = uiState.night?.moon?.phase
+    if (kind == SkyObjectKind.MOON && moonPhase != null && uiState.imageUrl == null) {
+        Box(modifier, contentAlignment = Alignment.Center) { MoonPhaseIcon(moonPhase, Modifier.fillMaxHeight(0.8f).aspectRatio(1f)) }
+        return
+    }
+    val fallback = painterResource(defaultPicture(kind, uiState.deepSkyType))
+    val description = stringResource(R.string.details_photo, uiState.name)
+    if (uiState.imageUrl != null) {
+        AsyncImage(
+            model = uiState.imageUrl,
+            contentDescription = description,
+            placeholder = fallback,
+            error = fallback,
+            contentScale = ContentScale.Fit,
+            modifier = modifier,
+        )
+    } else {
+        Image(fallback, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier.padding(vertical = 12.dp))
     }
 }
 
@@ -187,7 +229,7 @@ private fun Legend(name: String) {
 }
 
 @Composable
-private fun LegendItem(color: Color, label: String) {
+internal fun LegendItem(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 20.dp, height = 4.dp).background(color))
         Spacer(Modifier.width(8.dp))

@@ -25,13 +25,14 @@ user events are plain functions on the ViewModel (ADR 0008).
 | `SkyTonightViewModel` (`:shared`) | Combines the active site, the catalog and the time (live each minute, or a planning time set by the night slider, day steps, a date or Tonight) into `SkyTonightUiState`, running `ComputeSkyTonightUseCase` off the main thread and keeping only the latest result; refreshes the catalog and the device position when created |
 | `SkyTonightUiState` (`:shared`) | Site name and time zone, the time shown, whether it is live and where it falls in the night, the computed sky, the search text and the objects shown (above the horizon, or every match while searching), refresh status and error |
 | `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Site in the top bar with search; fixed compact header (◀ date ▶ with a date picker; Tonight/Live/Now chip; Moon phase icon and the Moon for the night; at night or while planning, the dusk-to-dawn slider with the time shown at its end); object list with thumbnails (or a drawn picture by type, the Moon's phase), catalog ids, transit times and green/orange rising/setting markers, pull-to-refresh; tapping a row opens its details; messages when there is no position or no data |
-| `ObjectDetailsViewModel` (`:shared`) | Created per object with its id and the time Sky Tonight showed; combines the active site, the catalog and the photo URL into `ObjectDetailsUiState`, running `ComputeObjectNightUseCase` off the main thread |
-| `ObjectDetailsRoute` / `ObjectDetailsScreen` (`:androidApp`) | Photo, catalog id and type, RA/Dec (J2000 for deep-sky objects, of date for the Moon and planets), the night's dark period, the Moon with a phase icon, the transit with its altitude, and `NightAltitudeChart`: object (orange) and Moon (blue) altitude from dusk to dawn; a Field of view button for deep-sky objects |
+| `ObjectDetailsViewModel` (`:shared`) | Created per object with its id and the time Sky Tonight showed; combines the active site, the catalog, the photo URL and the minimum altitude into `ObjectDetailsUiState` (with the object's kind and type for its drawn picture), running `ComputeObjectNightUseCase` off the main thread |
+| `ObjectDetailsRoute` / `ObjectDetailsScreen` (`:androidApp`) | Photo (or the drawn picture for its type), catalog id and type, RA/Dec (J2000 for deep-sky objects, of date for the Moon and planets), the night's dark period, the Moon with a phase icon, the transit with its altitude, and `NightAltitudeChart`: object (orange) and Moon (blue) altitude from dusk to dawn, with a button that opens `FullscreenChart`; a Field of view button for deep-sky objects |
+| `FullscreenChart` (`:androidApp`) | The night chart full screen, held in landscape with the system bars hidden while shown; marks the minimum altitude and, with dotted lines to the time axis and their times, the meridian crossing and the minimum-altitude crossings |
 | `FieldOfViewViewModel` (`:shared`) | Created per deep-sky object; holds the survey image, the setups with the active one, the `Framing` and the frame centre's RA/Dec as `FieldOfViewUiState`. Gestures, flips, reset and contrast update the state synchronously and never fetch (ADR 0018) |
 | `Framing` (`:shared`) | Geometry of the image under the fixed camera frame: where the frame sits on the image, rotation, flips and zoom; pans in screen pixels, the N/E directions on screen and the camera's position angle |
 | `FieldOfViewRoute` / `FieldOfViewScreen` (`:androidApp`) | The survey image under the active setup's frame, with drag, pinch and twist gestures, the N/E marker, a setup chooser, frame size, centre and camera angle, flips, reset and contrast; a retry button when the image fails |
-| `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form, equipment setups with the active one and the add-equipment form (with a live field-of-view preview) as `SettingsUiState`; locates the device when the screen opens with the device location selected |
-| `SettingsRoute` / `SettingsScreen` (`:androidApp`) | Site list with selection, delete confirmation, add-site dialog; equipment list with each setup's field of view, selection, delete confirmation and add-equipment dialog; Android's location permission prompt, after which it asks the ViewModel to locate again |
+| `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form, equipment setups with the active one and the add-equipment form (with a live field-of-view preview), and the minimum altitude as `SettingsUiState`; locates the device when the screen opens with the device location selected |
+| `SettingsRoute` / `SettingsScreen` (`:androidApp`) | Site list with selection, delete confirmation, add-site dialog; equipment list with each setup's field of view, selection, delete confirmation and add-equipment dialog; a minimum-altitude stepper (5° steps); Android's location permission prompt, after which it asks the ViewModel to locate again |
 | `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and Material's standard type scale. Readability comes from following the phone's font-size setting (all text in sp); layouts are checked at 100%, 130% and 200%, with the Sky Tonight row stacking Alt/Az under the text and the chart sizing its margins and hour spacing to its labels at large settings |
 
 ### Domain layer
@@ -41,7 +42,7 @@ Used where logic combines several repositories and is worth testing on its own (
 | Class | Role |
 |-------|------|
 | `ComputeSkyTonightUseCase` | Deep-sky objects + location + instant → `SkyTonight`: the night, the Moon, and each object's position, nearest transit and next rise or set. Pure; calls the `:astro` Sky API |
-| `ComputeObjectNightUseCase` | One target + location + instant → `ObjectNight`: the night, the Moon, position, transit with altitude, rise and set, and object and Moon altitudes every 10 minutes for the chart (ADR 0016) |
+| `ComputeObjectNightUseCase` | One target + location + instant → `ObjectNight`: the night, the Moon, position, transit with altitude, rise and set, object and Moon altitudes every 10 minutes for the chart (ADR 0016), and the times the object crosses the user's minimum altitude (bisected between samples) |
 | `Nights`, `SolarSystemObjects` | Shared rules: which night a time belongs to, the Moon for a night, and the Moon and planets listed with their ids |
 
 ### Navigation
@@ -116,6 +117,8 @@ Every calculation uses the **active site**: a saved site or the device location 
 | `EquipmentRepository` | Public interface: setups, the active setup (selected, else the first), select/add/delete |
 | `DefaultEquipmentRepository`, `EquipmentDao`, `EquipmentSetupEntity`, `EquipmentSettingsEntity` | Room: setups and one selection row (ADR 0017) |
 | `PresetEquipment`, `Migration3To4` | The three preset setups, inserted when the database is created or upgraded to version 4 |
+| `ObservingPreferencesRepository` | Public interface: the minimum imaging altitude (30° until changed, kept within 0–80°) |
+| `DefaultObservingPreferencesRepository`, `ObservingPreferencesDao`, `ObservingPreferencesEntity` | Room: one preferences row, absent until the user changes a preference (schema version 5) |
 
 Times for a site are shown in the site's time zone, not the phone's.
 

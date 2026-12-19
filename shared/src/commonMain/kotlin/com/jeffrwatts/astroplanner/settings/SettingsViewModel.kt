@@ -7,6 +7,7 @@ import com.jeffrwatts.astroplanner.astro.FieldOfViewMath
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.Optics
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
+import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
@@ -40,6 +41,8 @@ data class SettingsUiState(
     val activeSetupId: Long? = null,
     /** The add-equipment form while it is open, or null. */
     val equipmentForm: EquipmentForm? = null,
+    /** Altitude below which the user does not image; marked on the full-screen night chart. */
+    val minimumAltitudeDegrees: Double = ObservingPreferencesRepository.DEFAULT_MINIMUM_ALTITUDE,
 )
 
 /** The latest attempt to read the device position. */
@@ -108,6 +111,7 @@ enum class SiteFormError { NAME_BLANK, LATITUDE_INVALID, LONGITUDE_INVALID, ELEV
 class SettingsViewModel(
     private val sites: SiteRepository,
     private val equipment: EquipmentRepository,
+    private val preferences: ObservingPreferencesRepository,
     private val deviceTimeZoneId: () -> String = { TimeZone.currentSystemDefault().id },
 ) : ViewModel() {
 
@@ -130,8 +134,9 @@ class SettingsViewModel(
         equipment.observeSetups(),
         equipment.observeActiveSetup(),
         equipmentForm,
-    ) { state, setups, active, form ->
-        state.copy(equipmentSetups = setups, activeSetupId = active?.id, equipmentForm = form)
+        preferences.observeMinimumAltitude(),
+    ) { state, setups, active, form, minimumAltitude ->
+        state.copy(equipmentSetups = setups, activeSetupId = active?.id, equipmentForm = form, minimumAltitudeDegrees = minimumAltitude)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     init {
@@ -280,4 +285,10 @@ class SettingsViewModel(
             equipment.selectSetup(id)
         }
     }
+
+    /** One step of the minimum-altitude stepper: [deltaDegrees] up or down, within the allowed range. */
+    fun changeMinimumAltitude(deltaDegrees: Double) {
+        viewModelScope.launch { preferences.setMinimumAltitude(uiState.value.minimumAltitudeDegrees + deltaDegrees) }
+    }
+
 }

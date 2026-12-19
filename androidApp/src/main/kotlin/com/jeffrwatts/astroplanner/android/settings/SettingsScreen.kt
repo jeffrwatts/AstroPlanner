@@ -41,6 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -96,6 +100,7 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewMod
             onUpdateEquipmentForm = viewModel::updateEquipmentForm,
             onSaveEquipmentForm = viewModel::saveEquipmentForm,
             onDismissEquipmentForm = viewModel::dismissEquipmentForm,
+            onChangeMinimumAltitude = viewModel::changeMinimumAltitude,
         ),
     )
 }
@@ -119,6 +124,7 @@ data class SettingsActions(
     val onUpdateEquipmentForm: (EquipmentForm) -> Unit = {},
     val onSaveEquipmentForm: () -> Unit = {},
     val onDismissEquipmentForm: () -> Unit = {},
+    val onChangeMinimumAltitude: (deltaDegrees: Double) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -196,6 +202,11 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions) {
                 ) {
                     Text(stringResource(R.string.equipment_add), style = MaterialTheme.typography.titleMedium)
                 }
+            }
+            item {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SectionHeader(R.string.settings_observing_header, R.string.settings_minimum_altitude_hint)
+                MinimumAltitudeStepper(uiState.minimumAltitudeDegrees, actions.onChangeMinimumAltitude)
             }
         }
     }
@@ -314,6 +325,41 @@ private fun SiteRow(
         Column(Modifier.padding(start = 48.dp)) { below() }
     }
 }
+
+/** − 30° +, in 5° steps: large targets rather than a fine slider. */
+@Composable
+private fun MinimumAltitudeStepper(degrees: Double, onChange: (Double) -> Unit) {
+    val range = ObservingPreferencesRepository.MINIMUM_ALTITUDE_RANGE
+    val lower = stringResource(R.string.settings_minimum_altitude_lower)
+    val raise = stringResource(R.string.settings_minimum_altitude_raise)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.settings_minimum_altitude), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        OutlinedButton(
+            onClick = { onChange(-MINIMUM_ALTITUDE_STEP) },
+            enabled = degrees > range.start,
+            modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = lower },
+        ) {
+            Text("−", style = MaterialTheme.typography.titleLarge)
+        }
+        Text(
+            stringResource(R.string.settings_minimum_altitude_value, degrees.roundToInt()),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        OutlinedButton(
+            onClick = { onChange(MINIMUM_ALTITUDE_STEP) },
+            enabled = degrees < range.endInclusive,
+            modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = raise },
+        ) {
+            Text("+", style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+private const val MINIMUM_ALTITUDE_STEP = 5.0
 
 @Composable
 private fun SectionHeader(title: Int, hint: Int) {

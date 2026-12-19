@@ -61,4 +61,25 @@ class ComputeObjectNightUseCaseTest {
         assertNull(night.rise)
         assertNull(night.set)
     }
+
+    @Test
+    fun minimumAltitudeCrossingsAreFoundToTheSecond() {
+        val night = compute(orion, maunaKea, at, minimumAltitudeDegrees = 30.0)
+
+        // Orion climbs through 30° in the evening and sinks through it before dawn.
+        val (up, down) = night.minimumAltitudeCrossings
+        assertTrue(up.isRising)
+        assertTrue(!down.isRising)
+        assertTrue(up.time < night.transit && night.transit < down.time)
+        assertEquals(30.0, Sky.position(orion, up.time, maunaKea).altitudeDegrees, 0.02)
+        assertEquals(30.0, Sky.position(orion, down.time, maunaKea).altitudeDegrees, 0.02)
+        assertEquals(night.transit, night.transitInChart)
+    }
+
+    @Test
+    fun noCrossingsForAnObjectThatNeverReachesTheMinimum() {
+        // Orion transits at about 65° from Mauna Kea.
+        assertTrue(compute(orion, maunaKea, at, minimumAltitudeDegrees = 70.0).minimumAltitudeCrossings.isEmpty())
+    }
+
 }

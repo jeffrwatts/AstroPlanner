@@ -6,9 +6,12 @@ import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
+import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
+import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import com.jeffrwatts.astroplanner.skytonight.SolarSystemObjects
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +26,9 @@ data class ObjectDetailsUiState(
     val name: String = "",
     /** A photo of the object, if there is one. */
     val imageUrl: String? = null,
+    /** What kind of object it is, for the drawn picture shown when there is no photo. */
+    val kind: SkyObjectKind? = null,
+    val deepSkyType: ObjectType? = null,
     /** Catalog id for deep-sky objects ("ngc6888"); null for the Moon and planets. */
     val catalogId: String? = null,
     /** "Emission Nebula · Cygnus (Cyg)" for deep-sky objects, "Planet" or "Moon" otherwise. */
@@ -54,6 +60,7 @@ class ObjectDetailsViewModel(
     deepSkyObjects: DeepSkyObjectRepository,
     images: ObjectImageRepository,
     sites: SiteRepository,
+    preferences: ObservingPreferencesRepository,
     private val computeObjectNight: ComputeObjectNightUseCase,
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -62,7 +69,8 @@ class ObjectDetailsViewModel(
         sites.observeActiveSite(),
         deepSkyObjects.observeDeepSkyObjects(),
         images.observeImageUrl(objectId),
-    ) { site, objects, imageUrl ->
+        preferences.observeMinimumAltitude(),
+    ) { site, objects, imageUrl, minimumAltitude ->
         val body = SolarSystemObjects.byId(objectId)
         val dso = if (body == null) objects.firstOrNull { it.id == objectId } else null
         val target = when {
@@ -71,10 +79,16 @@ class ObjectDetailsViewModel(
             else -> return@combine ObjectDetailsUiState(notFound = true)
         }
         val location = site.location
-        val night = location?.let { computeObjectNight(target, it, time) }
+        val night = location?.let { computeObjectNight(target, it, time, minimumAltitude) }
         ObjectDetailsUiState(
             name = body?.second ?: dso!!.name,
             imageUrl = imageUrl,
+            kind = when {
+                dso != null -> SkyObjectKind.DEEP_SKY
+                body?.first == SolarSystemBody.MOON -> SkyObjectKind.MOON
+                else -> SkyObjectKind.PLANET
+            },
+            deepSkyType = dso?.type,
             catalogId = dso?.id,
             description = when {
                 dso != null -> listOfNotNull(dso.subType.takeIf { it.isNotBlank() }, constellationLabel(dso.constellation, dso.constellationAbbreviation))

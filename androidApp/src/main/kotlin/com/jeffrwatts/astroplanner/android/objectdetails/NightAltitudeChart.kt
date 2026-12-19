@@ -21,11 +21,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeffrwatts.astroplanner.android.theme.SkyColors
+import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.HOUR
 import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.objectdetails.ObjectNight
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -38,6 +40,10 @@ private val ALTITUDE_GRID = listOf(-90.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0)
  * on the x axis (labeled in the site's zone), the full altitude range −90° to 90° on the y axis with the
  * horizon drawn heavier and the area below it shaded. A dashed line marks [shownTime]. Modeled on
  * the earlier app's night arc chart.
+ *
+ * With [showEvents] (the full-screen view), the user's minimum altitude is drawn as a dashed
+ * line, and the meridian crossing and minimum-altitude crossings get light dotted lines down to
+ * the time axis, labeled with their times.
  */
 @Composable
 fun NightAltitudeChart(
@@ -46,6 +52,8 @@ fun NightAltitudeChart(
     shownTime: Instant?,
     description: String,
     modifier: Modifier = Modifier,
+    showEvents: Boolean = false,
+    eventLabels: EventLabels? = null,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -92,6 +100,9 @@ fun NightAltitudeChart(
         clipRect(left, top, left + width, bottom) {
             track(night.samples.map { Offset(x(it.time), y(it.moonAltitudeDegrees)) }, SkyColors.MoonTrack, moonWidth)
             track(night.samples.map { Offset(x(it.time), y(it.objectAltitudeDegrees)) }, SkyColors.ObjectTrack, objectWidth)
+            if (showEvents && eventLabels != null) {
+                drawEvents(night, zone, eventLabels, ::x, ::y, top, bottom, left, width, textMeasurer, thin)
+            }
             if (shownTime != null && shownTime in night.chartStart..night.chartEnd) {
                 val xx = x(shownTime)
                 drawLine(
@@ -100,6 +111,61 @@ fun NightAltitudeChart(
                 )
             }
         }
+    }
+}
+
+/** Words for the event labels, from string resources. */
+class EventLabels(val meridian: String, val rising: String, val setting: String, val minimum: String)
+
+private data class ChartEvent(val time: Instant, val altitude: Double, val name: String)
+
+/**
+ * The minimum-altitude line, then each event: a dotted line from the object's track down to the
+ * time axis, and its name and time above the track. Labels that would overlap a
+ * neighbour's are lifted a line.
+ */
+private fun DrawScope.drawEvents(
+    night: ObjectNight,
+    zone: ZoneId,
+    labels: EventLabels,
+    x: (Instant) -> Float,
+    y: (Double) -> Float,
+    top: Float,
+    bottom: Float,
+    left: Float,
+    width: Float,
+    textMeasurer: androidx.compose.ui.text.TextMeasurer,
+    thin: Float,
+) {
+    val minimum = night.minimumAltitudeDegrees
+    val faint = Color.White.copy(alpha = 0.45f)
+    val minimumY = y(minimum)
+    drawLine(faint, Offset(left, minimumY), Offset(left + width, minimumY), strokeWidth = thin, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)))
+    val labelStyle = TextStyle(fontSize = 13.sp, color = Color.White)
+    val minimumLabel = textMeasurer.measure(labels.minimum.format(minimum.roundToInt()), labelStyle.copy(color = faint))
+    drawText(minimumLabel, topLeft = Offset(left + width - minimumLabel.size.width - 4f, minimumY - minimumLabel.size.height - 2f))
+
+    val events = buildList {
+        night.transitInChart?.let { add(ChartEvent(it, night.transitAltitudeDegrees, labels.meridian)) }
+        night.minimumAltitudeCrossings.forEach {
+            add(ChartEvent(it.time, minimum, (if (it.isRising) labels.rising else labels.setting).format(minimum.roundToInt())))
+        }
+    }.sortedBy { it.time }
+    val dotted = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
+    var previousRight = Float.NEGATIVE_INFINITY
+    var lifted = false
+    events.forEach { event ->
+        val xx = x(event.time)
+        val yy = y(event.altitude)
+        drawLine(Color.White.copy(alpha = 0.55f), Offset(xx, yy), Offset(xx, bottom), strokeWidth = thin * 1.5f, pathEffect = dotted)
+        drawCircle(SkyColors.ObjectTrack, radius = thin * 4, center = Offset(xx, yy))
+        val text = textMeasurer.measure("${event.name}\n${event.time.at(zone).format(CLOCK)}", labelStyle)
+        val labelLeft = (xx - text.size.width / 2f).coerceIn(left, left + width - text.size.width)
+        lifted = labelLeft < previousRight && !lifted
+        val lift = if (lifted) text.size.height + 6f else 0f
+        val labelTop = (yy - text.size.height - 10f - lift).coerceAtLeast(top)
+        drawText(text, topLeft = Offset(labelLeft, labelTop))
+        previousRight = labelLeft + text.size.width + 12f
     }
 }
 
