@@ -1,5 +1,9 @@
 package com.jeffrwatts.astroplanner.di
 
+import com.jeffrwatts.astroplanner.alignment.data.device.AndroidDeviceOrientationDataSource
+import com.jeffrwatts.astroplanner.alignment.data.device.AndroidMagneticDeclinationDataSource
+import com.jeffrwatts.astroplanner.alignment.data.device.DeviceOrientationDataSource
+import com.jeffrwatts.astroplanner.alignment.data.device.MagneticDeclinationDataSource
 import com.jeffrwatts.astroplanner.core.database.databaseBuilder
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
 import com.jeffrwatts.astroplanner.site.data.device.FusedDeviceLocationDataSource
@@ -13,4 +17,6 @@ internal actual val platformModule: Module = module {
     single<HttpClientEngine> { OkHttp.create() }
     single { databaseBuilder(androidContext()) }
     single<DeviceLocationDataSource> { FusedDeviceLocationDataSource(androidContext()) }
+    single<DeviceOrientationDataSource> { AndroidDeviceOrientationDataSource(androidContext()) }
+    single<MagneticDeclinationDataSource> { AndroidMagneticDeclinationDataSource() }
 }

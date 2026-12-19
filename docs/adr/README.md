@@ -27,3 +27,4 @@ next free number, and link it from the PR that implements it.
 | [0016](0016-object-details-and-photos.md) | Object details and photos | Proposed |
 | [0017](0017-equipment-setups.md) | Equipment setups | Proposed |
 | [0018](0018-field-of-view-preview.md) | Field-of-view preview | Proposed |
+| [0019](0019-polar-alignment-with-phone-sensors.md) | Polar alignment with the phone's sensors | Proposed |
