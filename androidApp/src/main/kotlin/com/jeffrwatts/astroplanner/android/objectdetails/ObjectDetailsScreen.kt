@@ -45,6 +45,7 @@ import com.jeffrwatts.astroplanner.android.ui.DATE
 import com.jeffrwatts.astroplanner.android.ui.DAY_TIME
 import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.android.ui.compassPoint
+import com.jeffrwatts.astroplanner.android.ui.wholeAzimuth
 import com.jeffrwatts.astroplanner.android.ui.moonText
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.SkyTarget
@@ -110,7 +111,7 @@ fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit) {
 private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         listOfNotNull(uiState.catalogId, uiState.description).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -125,17 +126,15 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId) {
             }
             return@Column
         }
-        Spacer(Modifier.height(8.dp))
-        HorizontalDivider()
-        Spacer(Modifier.height(8.dp))
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
         NightSummary(uiState, night, zone)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         NightAltitudeChart(
             night = night,
             zone = zone,
             shownTime = uiState.time,
             description = stringResource(R.string.details_chart_description, uiState.name),
-            modifier = Modifier.fillMaxWidth().height(260.dp),
+            modifier = Modifier.fillMaxWidth().height(280.dp),
         )
         Legend(uiState.name)
     }
@@ -145,16 +144,11 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId) {
 private fun CoordinatesText(coordinates: Coordinates) {
     Text(
         stringResource(
-            R.string.details_coordinates,
+            if (coordinates.isJ2000) R.string.details_coordinates else R.string.details_coordinates_of_date,
             formatRightAscension(coordinates.rightAscensionHours),
             formatDeclination(coordinates.declinationDegrees),
         ),
         style = MaterialTheme.typography.bodyLarge,
-    )
-    Text(
-        stringResource(if (coordinates.isJ2000) R.string.details_j2000 else R.string.details_of_date),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -162,7 +156,7 @@ private fun CoordinatesText(coordinates: Coordinates) {
 private fun NightSummary(uiState: ObjectDetailsUiState, night: ObjectNight, zone: ZoneId) {
     val title = night.night?.let { stringResource(R.string.details_night_of, it.darkStart.at(zone).format(DATE)) }
         ?: stringResource(R.string.sky_no_dark)
-    Text(title, style = MaterialTheme.typography.titleLarge)
+    Text(title, style = MaterialTheme.typography.titleMedium)
     night.night?.let {
         Text(stringResource(R.string.sky_dark, it.darkStart.at(zone).format(CLOCK), it.darkEnd.at(zone).format(CLOCK)), style = MaterialTheme.typography.bodyLarge)
     }
@@ -180,7 +174,7 @@ private fun NightSummary(uiState: ObjectDetailsUiState, night: ObjectNight, zone
                 R.string.details_position_at,
                 time.at(zone).format(DAY_TIME),
                 position.altitudeDegrees.roundToInt(),
-                position.azimuthDegrees.roundToInt(),
+                wholeAzimuth(position.azimuthDegrees),
                 compassPoint(position.azimuthDegrees),
             ),
             style = MaterialTheme.typography.bodyLarge,

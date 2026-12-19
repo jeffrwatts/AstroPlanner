@@ -25,7 +25,7 @@ this page (photo, RA/Dec, a night arc chart) and its photo list is published as 
   their apparent position of date at the time shown, since they move. `:astro` gains
   `Sky.apparentEquatorial` for that, checked against JPL Horizons.
 - **The chart** is drawn with Compose `Canvas`, without a charting library: the object in orange,
-  the Moon in blue, time on the x axis in the site's zone, altitude −30° to 90° with the horizon
+  the Moon in blue, time on the x axis in the site's zone, altitude −90° to 90° with the horizon
   marked and the area below it shaded, and a dashed line at the time shown.
 - **Photos are a new kind of data** with its own package (ADR 0006): a network data source reads
   the manifest, the repository picks one photo per object (its own whole-object photo, else one of

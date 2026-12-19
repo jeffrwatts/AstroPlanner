@@ -39,3 +39,6 @@ internal val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 private val COMPASS = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
 
 internal fun compassPoint(azimuthDegrees: Double): String = COMPASS[((azimuthDegrees / 22.5).roundToInt()) % 16]
+
+/** Azimuth to the nearest degree, 0–359: 359.6° reads as 0°, not 360°. */
+internal fun wholeAzimuth(azimuthDegrees: Double): Int = azimuthDegrees.roundToInt() % 360

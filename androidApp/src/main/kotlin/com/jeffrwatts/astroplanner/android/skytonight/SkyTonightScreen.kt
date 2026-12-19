@@ -72,6 +72,7 @@ import com.jeffrwatts.astroplanner.android.ui.DATE
 import com.jeffrwatts.astroplanner.android.ui.DAY_TIME
 import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.android.ui.compassPoint
+import com.jeffrwatts.astroplanner.android.ui.wholeAzimuth
 import com.jeffrwatts.astroplanner.android.ui.moonText
 import com.jeffrwatts.astroplanner.astro.MoonPhase
 import com.jeffrwatts.astroplanner.astro.Night
@@ -283,7 +284,7 @@ private fun Header(
                 .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(time.at(zone).format(DAY_TIME), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(time.at(zone).format(DAY_TIME), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (night != null) {
                 Icon(
                     if (sliderOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
@@ -417,7 +418,7 @@ private fun AltitudeText(item: SkyObject) {
 @Composable
 private fun AzimuthText(item: SkyObject) {
     Text(
-        stringResource(R.string.sky_azimuth, item.position.azimuthDegrees.roundToInt().toString(), compassPoint(item.position.azimuthDegrees)),
+        stringResource(R.string.sky_azimuth, wholeAzimuth(item.position.azimuthDegrees).toString(), compassPoint(item.position.azimuthDegrees)),
         style = MaterialTheme.typography.bodyMedium,
     )
 }

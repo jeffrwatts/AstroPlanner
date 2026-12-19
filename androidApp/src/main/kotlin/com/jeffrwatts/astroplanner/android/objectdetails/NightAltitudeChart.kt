@@ -29,13 +29,13 @@ import java.time.temporal.ChronoUnit
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-private const val MIN_ALTITUDE = -30.0
+private const val MIN_ALTITUDE = -90.0
 private const val MAX_ALTITUDE = 90.0
-private val ALTITUDE_GRID = listOf(-30.0, 0.0, 30.0, 60.0, 90.0)
+private val ALTITUDE_GRID = listOf(-90.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0)
 
 /**
  * Altitude across the night: the object in orange, the Moon in blue, time from dusk to dawn
- * on the x axis (labeled in the site's zone), altitude from −30° to 90° on the y axis with the
+ * on the x axis (labeled in the site's zone), the full altitude range −90° to 90° on the y axis with the
  * horizon drawn heavier and the area below it shaded. A dashed line marks [shownTime]. Modeled on
  * the earlier app's night arc chart.
  */
