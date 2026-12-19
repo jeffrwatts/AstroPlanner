@@ -1,0 +1,55 @@
+package com.jeffrwatts.astroplanner.android.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.jeffrwatts.astroplanner.android.R
+import com.jeffrwatts.astroplanner.astro.MoonPhase
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+import com.jeffrwatts.astroplanner.skytonight.SkyObject
+import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
+
+/**
+ * A list thumbnail: the object's photo when there is one, otherwise a drawn picture for its type
+ * (also shown while the photo loads or if it fails), and the current phase for the Moon.
+ * Decorative: the row's text names the object.
+ */
+@Composable
+fun ObjectThumbnail(item: SkyObject, thumbnailUrl: String?, moonPhase: MoonPhase?, modifier: Modifier = Modifier) {
+    val shaped = modifier.clip(RoundedCornerShape(8.dp))
+    if (item.kind == SkyObjectKind.MOON && moonPhase != null) {
+        MoonPhaseIcon(moonPhase, modifier)
+        return
+    }
+    val fallback = painterResource(defaultPicture(item))
+    if (thumbnailUrl != null) {
+        AsyncImage(
+            model = thumbnailUrl,
+            contentDescription = null,
+            placeholder = fallback,
+            error = fallback,
+            contentScale = ContentScale.Crop,
+            modifier = shaped,
+        )
+    } else {
+        Image(fallback, contentDescription = null, contentScale = ContentScale.Crop, modifier = shaped)
+    }
+}
+
+@DrawableRes
+private fun defaultPicture(item: SkyObject): Int = when (item.kind) {
+    SkyObjectKind.PLANET, SkyObjectKind.MOON -> R.drawable.ic_default_planet
+    SkyObjectKind.DEEP_SKY -> when (item.deepSkyType) {
+        ObjectType.GALAXY -> R.drawable.ic_default_galaxy
+        ObjectType.NEBULA -> R.drawable.ic_default_nebula
+        ObjectType.CLUSTER -> R.drawable.ic_default_cluster
+        ObjectType.STAR, ObjectType.OTHER, null -> R.drawable.ic_default_star
+    }
+}

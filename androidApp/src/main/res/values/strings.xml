@@ -22,17 +22,11 @@
     <string name="sky_search_close">Close search</string>
     <string name="sky_search_hint">Name or catalog id</string>
     <string name="sky_no_match">No objects match.</string>
-    <string name="sky_show_slider">Show the time slider</string>
-    <string name="sky_hide_slider">Hide the time slider</string>
     <string name="sky_tonight">Tonight</string>
     <string name="sky_pick_date">Pick a date</string>
     <string name="sky_altitude">Alt %1$s°</string>
     <string name="sky_azimuth">Az %1$s° %2$s</string>
     <string name="sky_transit">Transit %1$s</string>
-    <string name="sky_rises">Rises %1$s</string>
-    <string name="sky_sets">Sets %1$s</string>
-    <string name="sky_always_up">Always up</string>
-    <string name="sky_never_rises">Doesn\'t rise today</string>
     <string name="sky_rising">Rising</string>
     <string name="sky_setting">Setting</string>
     <string name="kind_planet">Planet</string>
@@ -40,6 +34,15 @@
     <string name="error_invalid_data">The catalog download was unreadable. Try again later.</string>
     <string name="settings_title">Settings</string>
     <string name="action_back">Back</string>
+    <string name="details_not_found">This object is no longer in the catalog.</string>
+    <string name="details_coordinates">RA %1$s · Dec %2$s</string>
+    <!-- The Moon and planets: their position at the time shown, not a catalog (J2000) position. -->
+    <string name="details_coordinates_of_date">RA %1$s · Dec %2$s (now)</string>
+    <string name="details_night_of">Night of %1$s</string>
+    <string name="details_transit">Transit %1$s (alt %2$d°)</string>
+    <string name="details_moon">Moon</string>
+    <string name="details_photo">Photo of %1$s</string>
+    <string name="details_chart_description">Altitude of %1$s and the Moon through the night</string>
     <string name="settings_site_header">Observing site</string>
     <string name="settings_site_hint">Rise, set and twilight times are shown in the selected site\'s time zone.</string>
     <string name="site_current_location">Current location</string>

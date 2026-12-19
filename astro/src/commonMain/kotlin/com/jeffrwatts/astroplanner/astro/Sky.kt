@@ -44,6 +44,15 @@ object Sky {
         return SkyPosition(hor.altitude, hor.azimuth, isRising = hourAngle > 12.0)
     }
 
+    /**
+     * Apparent right ascension and declination of date from [location] at [at]: aberration
+     * and light time included, and topocentric, which matters for the Moon (up to about 1°).
+     */
+    fun apparentEquatorial(target: SkyTarget, at: Instant, location: GeoLocation): EquatorialPosition {
+        val (raHours, decDegrees) = apparentEquatorial(target, at.toTime(), location.toObserver())
+        return EquatorialPosition(raHours, decDegrees)
+    }
+
     /** The first time after [after] that [target] crosses the meridian at its highest point. */
     fun nextTransit(target: SkyTarget, after: Instant, location: GeoLocation): Instant {
         val time = after.toTime()

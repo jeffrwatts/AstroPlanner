@@ -51,6 +51,19 @@ class DatabaseMigrationTest {
         assertNull(migrated.siteDao().observeSettings().first())
     }
 
+    @Test
+    fun version2To3KeepsSitesAndAddsAnEmptyPhotoTable() = runTest {
+        createDatabaseAtVersion(2) { db ->
+            db.execSQL("INSERT INTO observing_sites (name, latitudeDegrees, longitudeDegrees, elevationMeters, timeZoneId) VALUES ('Home', 47.6, -122.3, 50.0, 'America/Los_Angeles')")
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(listOf("Home"), migrated.siteDao().observeSites().first().map { it.name })
+        assertNull(migrated.objectImageDao().observe("m31").first())
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),

@@ -128,6 +128,18 @@ class SkyTest {
         assertNull(Sky.nextSet(SkyTarget.Fixed(2.5, 89.3), now, kittPeak), "circumpolar at +32°")
     }
 
+    @Test
+    fun apparentEquatorialMatchesHorizonsTopocentric() {
+        // Horizons quantity 2 (apparent RA/Dec, topocentric, airless).
+        val jupiterKp = Sky.apparentEquatorial(jupiter, Instant.parse("2025-01-01T06:00:00Z"), kittPeak)
+        assertEquals(71.853766591 / 15.0, jupiterKp.rightAscensionHours, 1.0 / 3600.0)
+        assertEquals(21.784815845, jupiterKp.declinationDegrees, 1.0 / 60.0)
+
+        val moonMk = Sky.apparentEquatorial(moon, Instant.parse("2025-01-02T08:00:00Z"), maunaKea)
+        assertEquals(314.690486116 / 15.0, moonMk.rightAscensionHours, 1.0 / 3600.0)
+        assertEquals(-20.994423907, moonMk.declinationDegrees, 1.0 / 60.0)
+    }
+
     private fun assertNear(expected: String, actual: Instant?, tolerance: Duration = 1.minutes) {
         assertNotNull(actual, "expected $expected, got null")
         val error = (actual - Instant.parse(expected)).absoluteValue

@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,8 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DatePicker
@@ -56,9 +57,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -66,7 +69,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.theme.SkyColors
+import com.jeffrwatts.astroplanner.android.ui.CLOCK
+import com.jeffrwatts.astroplanner.android.ui.DATE
+import com.jeffrwatts.astroplanner.android.ui.ZONE
+import com.jeffrwatts.astroplanner.android.ui.MoonPhaseIcon
+import com.jeffrwatts.astroplanner.android.ui.ObjectThumbnail
 import com.jeffrwatts.astroplanner.astro.MoonPhase
+import com.jeffrwatts.astroplanner.android.ui.at
+import com.jeffrwatts.astroplanner.android.ui.compassPoint
+import com.jeffrwatts.astroplanner.android.ui.wholeAzimuth
+import com.jeffrwatts.astroplanner.android.ui.moonText
 import com.jeffrwatts.astroplanner.astro.Night
 import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.core.data.RefreshError
@@ -79,20 +91,23 @@ import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
 import org.koin.androidx.compose.koinViewModel
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.ZonedDateTime
 import kotlinx.datetime.LocalDate
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
 /** Connects the screen to its ViewModel. Everything below this is stateless and previewable. */
 @Composable
-fun SkyTonightRoute(onOpenSettings: () -> Unit, viewModel: SkyTonightViewModel = koinViewModel()) {
+fun SkyTonightRoute(
+    onOpenSettings: () -> Unit,
+    onOpenObject: (objectId: String, time: Instant) -> Unit,
+    viewModel: SkyTonightViewModel = koinViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SkyTonightScreen(
         uiState = uiState,
         actions = SkyTonightActions(
             onOpenSettings = onOpenSettings,
+            onOpenObject = { id -> uiState.time?.let { onOpenObject(id, it) } },
             onRefresh = viewModel::refresh,
             onRefreshErrorShown = viewModel::refreshErrorShown,
             onSearchQueryChange = viewModel::setSearchQuery,
@@ -108,6 +123,7 @@ fun SkyTonightRoute(onOpenSettings: () -> Unit, viewModel: SkyTonightViewModel =
 /** The events the screen sends up. */
 data class SkyTonightActions(
     val onOpenSettings: () -> Unit = {},
+    val onOpenObject: (objectId: String) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onRefreshErrorShown: () -> Unit = {},
     val onSearchQueryChange: (String) -> Unit = {},
@@ -126,7 +142,6 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     val hasCatalog = !uiState.sky?.objects.isNullOrEmpty()
     // Short-lived UI-element state: open panels and dialogs. Saved across rotation.
     var pickingDate by remember { mutableStateOf(false) }
-    var sliderOpen by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
 
@@ -176,9 +191,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                         uiState = uiState,
                         zone = zone,
                         actions = actions,
-                        sliderOpen = sliderOpen,
-                        onToggleSlider = { sliderOpen = !sliderOpen },
-                        onShowTonight = { actions.onShowTonight(); sliderOpen = true },
+                        onShowTonight = actions.onShowTonight,
                         onPickDate = { pickingDate = true },
                     )
                     if (searchOpen) SearchField(uiState.searchQuery, actions.onSearchQueryChange)
@@ -192,7 +205,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                             // No item keys: the order changes with the time, and the list should stay at
                             // the same position (the top, usually) rather than follow an object down.
                             items(objects) { item ->
-                                ObjectRow(item, zone)
+                                ObjectRow(item, zone, uiState.thumbnails[item.id], uiState.sky?.moon?.phase, onClick = { actions.onOpenObject(item.id) })
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                             if (objects.isEmpty()) {
@@ -215,7 +228,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     if (pickingDate && zone != null && uiState.time != null) {
         NightDatePicker(
             initial = eveningDate(uiState, zone),
-            onConfirm = { date -> actions.onSelectNight(date); sliderOpen = true; pickingDate = false },
+            onConfirm = { date -> actions.onSelectNight(date); pickingDate = false },
             onDismiss = { pickingDate = false },
         )
     }
@@ -231,8 +244,6 @@ private fun Header(
     uiState: SkyTonightUiState,
     zone: ZoneId,
     actions: SkyTonightActions,
-    sliderOpen: Boolean,
-    onToggleSlider: () -> Unit,
     onShowTonight: () -> Unit,
     onPickDate: () -> Unit,
 ) {
@@ -264,37 +275,49 @@ private fun Header(
                 night != null -> ModeChip(stringResource(R.string.sky_tonight), selected = false, onClick = onShowTonight)
             }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(enabled = night != null, onClickLabel = stringResource(if (sliderOpen) R.string.sky_hide_slider else R.string.sky_show_slider), onClick = onToggleSlider)
-                .padding(start = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(time.at(zone).format(DAY_TIME), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (night != null) {
-                Icon(
-                    if (sliderOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = null,
-                )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
+            MoonPhaseIcon(sky.moon.phase, Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(moonText(sky.moon, zone), style = MaterialTheme.typography.bodyLarge)
+        }
+        when {
+            night == null ->
+                Text(stringResource(R.string.sky_no_dark), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+            // At night and while planning: dusk, the slider, dawn, then the time shown. By day,
+            // live, there is no slider; Tonight brings it up.
+            progress != null || !uiState.isLive -> {
+                val timeText = shownTime(time, zone)
+                // At large font settings the labels would leave no room for the slider, so the
+                // time moves to its own line above it.
+                val largeText = LocalDensity.current.fontScale >= 1.5f
+                if (largeText) {
+                    Text(timeText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(night.darkStart.at(zone).format(CLOCK), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Slider(
+                        value = progress ?: 0f,
+                        onValueChange = actions.onScrubNight,
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = timeText },
+                    )
+                    Text(night.darkEnd.at(zone).format(CLOCK), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!largeText) {
+                        // A fixed width, that of the widest time ("12:00 AM"), so the slider
+                        // does not shift as the time changes.
+                        val style = MaterialTheme.typography.titleMedium
+                        val widest = timeText.replace(Regex("^\\d{1,2}:\\d{2}"), "12:00")
+                        val width = with(LocalDensity.current) { rememberTextMeasurer().measure(widest, style).size.width.toDp() }
+                        Text(
+                            timeText,
+                            style = style,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 12.dp).width(width + 2.dp),
+                        )
+                    }
+                }
             }
         }
-        if (night == null) {
-            Text(stringResource(R.string.sky_no_dark), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
-        } else if (sliderOpen) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
-                Text(night.darkStart.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
-                Slider(
-                    value = progress ?: 0f,
-                    onValueChange = actions.onScrubNight,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                        .semantics { contentDescription = time.at(zone).format(DAY_TIME) },
-                )
-                Text(night.darkEnd.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
-            }
-        }
-        Text(moonText(sky.moon, zone), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -326,77 +349,86 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** "Moon 67% waxing · ↑ 21:16 · ↓ 04:02", or up/down all night. */
 @Composable
-private fun moonText(moon: MoonSummary, zone: ZoneId): String {
-    val phase = stringResource(
-        R.string.sky_moon,
-        (moon.phase.illuminatedFraction * 100).roundToInt(),
-        stringResource(if (moon.phase.isWaxing) R.string.sky_moon_waxing else R.string.sky_moon_waning),
+private fun ObjectRow(item: SkyObject, zone: ZoneId, thumbnailUrl: String?, moonPhase: MoonPhase?, onClick: () -> Unit) {
+    // At large font settings the Alt/Az column would squeeze the name into a narrow strip,
+    // so it moves under the text instead.
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    val rowModifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+    val thumbnail = @Composable { ObjectThumbnail(item, thumbnailUrl, moonPhase, Modifier.size(56.dp)) }
+    if (stacked) {
+        Row(rowModifier, verticalAlignment = Alignment.Top) {
+            thumbnail()
+            Spacer(Modifier.width(12.dp))
+            Column {
+            ObjectText(item, zone)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AltitudeText(item)
+                Text("  ·  ", style = MaterialTheme.typography.bodyMedium)
+                AzimuthText(item)
+            }
+            }
+        }
+    } else {
+        Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
+            thumbnail()
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) { ObjectText(item, zone) }
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
+                AltitudeText(item)
+                AzimuthText(item)
+            }
+        }
+    }
+}
+
+/** Name, catalog id or kind, and transit time. */
+@Composable
+private fun ObjectText(item: SkyObject, zone: ZoneId) {
+    Text(item.name, style = MaterialTheme.typography.titleMedium)
+    val description = when (item.kind) {
+        SkyObjectKind.DEEP_SKY -> item.description
+        SkyObjectKind.PLANET -> stringResource(R.string.kind_planet)
+        SkyObjectKind.MOON -> null // the name says it; phase is in the header
+    }
+    description?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Text(
+        stringResource(R.string.sky_transit, item.transit.at(zone).format(CLOCK)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val events = listOfNotNull(
-        moon.riseDuringNight?.let { "↑ ${it.at(zone).format(CLOCK)}" },
-        moon.setDuringNight?.let { "↓ ${it.at(zone).format(CLOCK)}" },
-    ).ifEmpty { listOf(stringResource(if (moon.upAtDusk) R.string.sky_moon_up_all_night else R.string.sky_moon_down_all_night)) }
-    return (listOf(phase) + events).joinToString(" · ")
+}
+
+/** "Alt 34° ▲", the marker green when rising and orange when setting. */
+@Composable
+private fun AltitudeText(item: SkyObject) {
+    val direction = stringResource(if (item.position.isRising) R.string.sky_rising else R.string.sky_setting)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "${item.position.altitudeDegrees.roundToInt()}°, $direction"
+        },
+    ) {
+        Text(
+            stringResource(R.string.sky_altitude, item.position.altitudeDegrees.roundToInt().toString()),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            if (item.position.isRising) " ▲" else " ▼",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (item.position.isRising) SkyColors.Rising else SkyColors.Setting,
+        )
+    }
 }
 
 @Composable
-private fun ObjectRow(item: SkyObject, zone: ZoneId) {
-    val up = item.position.altitudeDegrees > 0
-    val direction = stringResource(if (item.position.isRising) R.string.sky_rising else R.string.sky_setting)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(item.name, style = MaterialTheme.typography.titleMedium)
-            val description = when (item.kind) {
-                SkyObjectKind.DEEP_SKY -> item.description
-                SkyObjectKind.PLANET -> stringResource(R.string.kind_planet)
-                SkyObjectKind.MOON -> null // the name says it; phase is in the header
-            }
-            description?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            val crossing = item.nextHorizonCrossing?.at(zone)?.format(CLOCK)
-            Text(
-                listOf(
-                    stringResource(R.string.sky_transit, item.transit.at(zone).format(CLOCK)),
-                    when {
-                        crossing != null && up -> stringResource(R.string.sky_sets, crossing)
-                        crossing != null -> stringResource(R.string.sky_rises, crossing)
-                        up -> stringResource(R.string.sky_always_up)
-                        else -> stringResource(R.string.sky_never_rises)
-                    },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.semantics(mergeDescendants = true) {
-                    contentDescription = "${item.position.altitudeDegrees.roundToInt()}°, $direction"
-                },
-            ) {
-                Text(
-                    stringResource(R.string.sky_altitude, item.position.altitudeDegrees.roundToInt().toString()),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    if (item.position.isRising) " ▲" else " ▼",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (item.position.isRising) SkyColors.Rising else SkyColors.Setting,
-                )
-            }
-            Text(
-                stringResource(R.string.sky_azimuth, item.position.azimuthDegrees.roundToInt().toString(), compassPoint(item.position.azimuthDegrees)),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-    }
+private fun AzimuthText(item: SkyObject) {
+    Text(
+        stringResource(R.string.sky_azimuth, wholeAzimuth(item.position.azimuthDegrees).toString(), compassPoint(item.position.azimuthDegrees)),
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -418,6 +450,18 @@ private fun NightDatePicker(initial: java.time.LocalDate, onConfirm: (LocalDate)
 }
 
 /** The date of the evening the shown night begins, so it does not flip at midnight. */
+/**
+ * The time shown, in the site's zone: "8:18 PM", with the zone when it differs from the phone's
+ * (planning for Mauna Kea from Seattle). No weekday past midnight: AM already says it, and a
+ * label that changes width would move the slider.
+ */
+private fun shownTime(time: Instant, zone: ZoneId): String {
+    val local = time.at(zone)
+    val instant = java.time.Instant.ofEpochMilli(time.toEpochMilliseconds())
+    val otherZone = zone.rules.getOffset(instant) != ZoneId.systemDefault().rules.getOffset(instant)
+    return if (otherZone) "${local.format(CLOCK)} ${local.format(ZONE)}" else local.format(CLOCK)
+}
+
 private fun eveningDate(uiState: SkyTonightUiState, zone: ZoneId): java.time.LocalDate {
     val night = uiState.sky?.night
     val reference = if (night != null && uiState.nightProgress != null) night.darkStart else uiState.time ?: night?.darkStart
@@ -451,19 +495,6 @@ private fun refreshErrorText(error: RefreshError): String = when (error) {
     RefreshError.NETWORK -> stringResource(R.string.error_network)
     RefreshError.INVALID_DATA -> stringResource(R.string.error_invalid_data)
 }
-
-private fun Instant.at(zone: ZoneId): ZonedDateTime =
-    java.time.Instant.ofEpochMilli(toEpochMilliseconds()).atZone(zone)
-
-private val DATE = DateTimeFormatter.ofPattern("EEE, MMM d")
-
-/** "Sat 02:30 HST": the zone's abbreviation, so a planning site's time is obvious. */
-private val DAY_TIME = DateTimeFormatter.ofPattern("EEE HH:mm zzz")
-private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
-
-private val COMPASS = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
-
-private fun compassPoint(azimuthDegrees: Double): String = COMPASS[((azimuthDegrees / 22.5).roundToInt()) % 16]
 
 @Preview
 @Composable

@@ -5,9 +5,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 
 /**
  * Dark, high-contrast palette: the app is used outdoors at night. Text is near-white on black
@@ -29,18 +27,19 @@ private val NightColors = darkColorScheme(
 object SkyColors {
     val Rising = Color(0xFF5FD47A)
     val Setting = Color(0xFFFFA040)
+
+    /** Altitude chart: the object in warm orange, the Moon in cool blue. */
+    val ObjectTrack = Color(0xFFFFA040)
+    val MoonTrack = Color(0xFF90B8E0)
 }
 
-/** Material's scale, one step larger throughout, for readability. */
+/**
+ * Material's standard type scale. Readability comes from following the phone's font-size
+ * setting (all sizes are in sp), not from enlarged built-in sizes; layouts are checked at 130%
+ * and 200%. Titles are semibold for contrast at night.
+ */
 private val ReadableTypography = Typography().run {
-    copy(
-        headlineSmall = headlineSmall.copy(fontSize = 28.sp, lineHeight = 36.sp),
-        titleLarge = titleLarge.copy(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
-        titleMedium = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
-        bodyLarge = bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
-        bodyMedium = bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
-        labelLarge = labelLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
-    )
+    copy(titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold))
 }
 
 @Composable

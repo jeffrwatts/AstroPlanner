@@ -15,6 +15,7 @@ room = "2.8.5"
 sqlite = "2.7.1"
 robolectric = "4.18.1"
 koin = "4.2.2"
+coil = "3.6.3"
 androidx-lifecycle = "2.11.1"
 sentry-kmp = "0.30.0"
 sentry-android-gradle = "6.29.0"
@@ -52,6 +53,8 @@ androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-te
 
 androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core" }
 koin-core-viewmodel = { module = "io.insert-koin:koin-core-viewmodel" }

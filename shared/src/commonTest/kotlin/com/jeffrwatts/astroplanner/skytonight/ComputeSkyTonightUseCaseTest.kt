@@ -63,6 +63,8 @@ class ComputeSkyTonightUseCaseTest {
         assertEquals(sky.objects.sortedByDescending { it.position.altitudeDegrees }, sky.objects)
         assertEquals(SkyObjectKind.MOON, sky.objects.single { it.id == "moon" }.kind)
         assertEquals("m42 · Orion (Ori)", sky.objects.single { it.id == "m42" }.description)
+        assertEquals(ObjectType.NEBULA, sky.objects.single { it.id == "m42" }.deepSkyType)
+        assertEquals(null, sky.objects.single { it.id == "jupiter" }.deepSkyType)
     }
 
     @Test

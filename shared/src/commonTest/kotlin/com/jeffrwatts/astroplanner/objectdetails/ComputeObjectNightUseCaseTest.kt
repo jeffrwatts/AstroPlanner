@@ -1,0 +1,64 @@
+package com.jeffrwatts.astroplanner.objectdetails
+
+import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.astro.Sky
+import com.jeffrwatts.astroplanner.astro.SkyTarget
+import com.jeffrwatts.astroplanner.astro.SolarSystemBody
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+class ComputeObjectNightUseCaseTest {
+
+    private val compute = ComputeObjectNightUseCase()
+    private val maunaKea = GeoLocation(19.8207, -155.4681, 4205.0)
+    private val orion = SkyTarget.Fixed(5.5881, -5.3911)
+    private val at = Instant.parse("2025-01-02T08:00:00Z")
+
+    // Horizons: the Mauna Kea night of Jan 1-2, 2025 runs 05:13:02 to 15:38:52 UT.
+    private val darkStart = Instant.parse("2025-01-02T05:13:02Z")
+    private val darkEnd = Instant.parse("2025-01-02T15:38:52Z")
+
+    @Test
+    fun chartCoversTheNightInTenMinuteSteps() {
+        val night = compute(orion, maunaKea, at)
+
+        assertTrue((night.chartStart - darkStart).absoluteValue <= 2.seconds)
+        assertTrue((night.chartEnd - darkEnd).absoluteValue <= 2.seconds)
+        assertEquals(night.chartStart, night.samples.first().time)
+        assertEquals(night.chartEnd, night.samples.last().time)
+        assertEquals(64, night.samples.size, "10 h 26 min in 10-minute steps, plus the end")
+    }
+
+    @Test
+    fun samplesAreTheObjectAndMoonAltitudes() {
+        val night = compute(orion, maunaKea, at)
+        val sample = night.samples[12]
+        val moon = SkyTarget.SolarSystem(SolarSystemBody.MOON)
+
+        assertEquals(Sky.position(orion, sample.time, maunaKea).altitudeDegrees, sample.objectAltitudeDegrees)
+        assertEquals(Sky.position(moon, sample.time, maunaKea).altitudeDegrees, sample.moonAltitudeDegrees)
+    }
+
+    @Test
+    fun transitIsInTheNightWithRiseBeforeAndSetAfter() {
+        val night = compute(orion, maunaKea, at)
+
+        assertTrue(night.transit in night.chartStart..night.chartEnd, "M42 transits around midnight in January")
+        assertTrue(night.samples.maxOf { it.objectAltitudeDegrees } <= night.transitAltitudeDegrees + 0.01)
+        assertTrue(night.rise!! < night.transit && night.transit < night.set!!)
+        // Transit altitude for Dec −5.4° at latitude 19.8°: 90 − 25.2 = 64.8°.
+        assertTrue(abs(night.transitAltitudeDegrees - 64.8) < 0.2, "${night.transitAltitudeDegrees}")
+    }
+
+    @Test
+    fun circumpolarHasNoRiseOrSet() {
+        val night = compute(SkyTarget.Fixed(2.5, 89.3), maunaKea, at)
+        assertNull(night.rise)
+        assertNull(night.set)
+    }
+}

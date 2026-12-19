@@ -24,3 +24,4 @@ next free number, and link it from the PR that implements it.
 | [0013](0013-observing-sites-and-device-location.md) | Observing sites and device location | Proposed |
 | [0014](0014-navigation-with-navigation-3.md) | Navigation with Navigation 3 | Proposed |
 | [0015](0015-sky-tonight.md) | Sky Tonight | Proposed |
+| [0016](0016-object-details-and-photos.md) | Object details and photos | Proposed |
