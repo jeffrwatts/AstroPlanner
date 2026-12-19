@@ -1,5 +1,9 @@
 package com.jeffrwatts.astroplanner.di
 
+import com.jeffrwatts.astroplanner.alignment.data.device.DeviceOrientationDataSource
+import com.jeffrwatts.astroplanner.alignment.data.device.MagneticDeclinationDataSource
+import com.jeffrwatts.astroplanner.alignment.data.device.UnavailableDeviceOrientationDataSource
+import com.jeffrwatts.astroplanner.alignment.data.device.ZeroMagneticDeclinationDataSource
 import com.jeffrwatts.astroplanner.core.database.databaseBuilder
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
 import com.jeffrwatts.astroplanner.site.data.device.UnavailableDeviceLocationDataSource
@@ -12,4 +16,6 @@ internal actual val platformModule: Module = module {
     single<HttpClientEngine> { Darwin.create() }
     single { databaseBuilder() }
     single<DeviceLocationDataSource> { UnavailableDeviceLocationDataSource() }
+    single<DeviceOrientationDataSource> { UnavailableDeviceOrientationDataSource() }
+    single<MagneticDeclinationDataSource> { ZeroMagneticDeclinationDataSource() }
 }
