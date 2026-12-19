@@ -7,6 +7,9 @@ import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.preferences.data.DefaultObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
+import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
+import com.jeffrwatts.astroplanner.alignment.data.DefaultPointingRepository
+import com.jeffrwatts.astroplanner.alignment.data.PointingRepository
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
 import com.jeffrwatts.astroplanner.skyimage.data.SkyViewImageSource
@@ -69,6 +72,10 @@ internal val preferencesModule = module {
     single<ObservingPreferencesRepository> { DefaultObservingPreferencesRepository(get()) }
 }
 
+internal val alignmentModule = module {
+    single<PointingRepository> { DefaultPointingRepository(orientation = get(), declination = get()) }
+}
+
 internal val skyImageModule = module {
     single<SkyImageSource> { SkyViewImageSource() }
 }
@@ -81,6 +88,7 @@ internal val skyTonightModule = module {
 internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), computeSkyTonight = get()) }
     viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
+    viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     // Created per object: the screen passes the object id and the time it was opened for.
     viewModel { (objectId: String) ->
         FieldOfViewViewModel(objectId, deepSkyObjects = get(), equipment = get(), skyImages = get())
@@ -91,4 +99,7 @@ internal val viewModelModule = module {
 }
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
-fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, imageModule, siteModule, equipmentModule, preferencesModule, skyImageModule, skyTonightModule, viewModelModule)
+fun sharedModules(): List<Module> = listOf(
+    platformModule, coreModule, deepSkyModule, imageModule, siteModule, equipmentModule, preferencesModule, alignmentModule,
+    skyImageModule, skyTonightModule, viewModelModule,
+)

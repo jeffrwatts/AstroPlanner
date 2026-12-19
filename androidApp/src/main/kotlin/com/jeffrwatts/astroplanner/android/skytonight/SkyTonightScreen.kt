@@ -67,6 +67,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffrwatts.astroplanner.android.R
+import com.jeffrwatts.astroplanner.android.alignment.CompassIcon
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.theme.SkyColors
 import com.jeffrwatts.astroplanner.android.ui.CLOCK
@@ -99,6 +100,7 @@ import kotlin.time.Instant
 @Composable
 fun SkyTonightRoute(
     onOpenSettings: () -> Unit,
+    onOpenAlignment: () -> Unit,
     onOpenObject: (objectId: String, time: Instant) -> Unit,
     viewModel: SkyTonightViewModel = koinViewModel(),
 ) {
@@ -107,6 +109,7 @@ fun SkyTonightRoute(
         uiState = uiState,
         actions = SkyTonightActions(
             onOpenSettings = onOpenSettings,
+            onOpenAlignment = onOpenAlignment,
             onOpenObject = { id -> uiState.time?.let { onOpenObject(id, it) } },
             onRefresh = viewModel::refresh,
             onRefreshErrorShown = viewModel::refreshErrorShown,
@@ -123,6 +126,7 @@ fun SkyTonightRoute(
 /** The events the screen sends up. */
 data class SkyTonightActions(
     val onOpenSettings: () -> Unit = {},
+    val onOpenAlignment: () -> Unit = {},
     val onOpenObject: (objectId: String) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onRefreshErrorShown: () -> Unit = {},
@@ -172,6 +176,9 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                             if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
                             contentDescription = stringResource(if (searchOpen) R.string.sky_search_close else R.string.sky_search),
                         )
+                    }
+                    IconButton(onClick = actions.onOpenAlignment) {
+                        Icon(CompassIcon, contentDescription = stringResource(R.string.align_open))
                     }
                     IconButton(onClick = actions.onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))

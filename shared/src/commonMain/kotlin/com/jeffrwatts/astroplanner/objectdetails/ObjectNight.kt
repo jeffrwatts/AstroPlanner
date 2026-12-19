@@ -25,7 +25,7 @@ data class ObjectNight(
     val position: SkyPosition,
     /** Apparent RA/Dec of date at the time shown (used for the Moon and planets). */
     val apparentEquatorial: EquatorialPosition,
-    /** The transit nearest the middle of the night, and the altitude there. */
+    /** The night's transit (nearest the middle of the night, as on Sky Tonight), and the altitude there. */
     val transit: Instant,
     val transitAltitudeDegrees: Double,
     /** The rise before that transit and the set after it; null if circumpolar or never up. */
@@ -73,8 +73,7 @@ class ComputeObjectNightUseCase {
             }
             add(sample(target, moon, location, end))
         }
-        val middle = start + (end - start) / 2
-        val transit = Sky.nextTransit(target, middle - 12.hours, location)
+        val transit = Nights.transitFor(target, night, location, at)
         return ObjectNight(
             night = night,
             chartStart = start,

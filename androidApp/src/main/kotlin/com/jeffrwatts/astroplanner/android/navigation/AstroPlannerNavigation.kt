@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.jeffrwatts.astroplanner.android.alignment.PolarAlignmentRoute
 import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
 import com.jeffrwatts.astroplanner.android.objectdetails.ObjectDetailsRoute
 import com.jeffrwatts.astroplanner.android.settings.SettingsRoute
@@ -20,6 +21,10 @@ data object SkyTonightKey : NavKey
 
 @Serializable
 data object SettingsKey : NavKey
+
+/** Rough polar alignment with the phone's orientation sensors. */
+@Serializable
+data object PolarAlignmentKey : NavKey
 
 /** One object's details for the night containing [timeEpochMillis] (the time Sky Tonight showed). */
 @Serializable
@@ -51,6 +56,7 @@ fun AstroPlannerNavigation() {
             entry<SkyTonightKey> {
                 SkyTonightRoute(
                     onOpenSettings = { backStack.add(SettingsKey) },
+                    onOpenAlignment = { backStack.add(PolarAlignmentKey) },
                     onOpenObject = { id, time -> backStack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
                 )
             }
@@ -64,6 +70,12 @@ fun AstroPlannerNavigation() {
             }
             entry<FieldOfViewKey> { key ->
                 FieldOfViewRoute(objectId = key.objectId, onBack = { backStack.removeLastOrNull() })
+            }
+            entry<PolarAlignmentKey> {
+                PolarAlignmentRoute(
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenSettings = { backStack.add(SettingsKey) },
+                )
             }
             entry<SettingsKey> {
                 SettingsRoute(onBack = { backStack.removeLastOrNull() })

@@ -37,6 +37,16 @@ internal object Nights {
             upAtDusk = Sky.position(moon, start, location).altitudeDegrees > 0,
         )
     }
+
+    /**
+     * The transit that belongs to [night]: the one nearest the middle of the dark period, so
+     * every screen shows the same transit for the night it is about, even in the daytime. With
+     * no dark period (high-latitude summer), the transit nearest [at].
+     */
+    fun transitFor(target: SkyTarget, night: Night?, location: GeoLocation, at: Instant): Instant {
+        val middle = night?.let { it.darkStart + (it.darkEnd - it.darkStart) / 2 } ?: at
+        return Sky.nextTransit(target, middle - 12.hours, location)
+    }
 }
 
 /** The Moon and planets the app lists, with their ids and display names. The Sun is left out. */
