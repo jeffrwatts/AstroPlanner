@@ -229,6 +229,18 @@ class SkyTonightViewModelTest {
     }
 
     @Test
+    fun refreshAlsoRefreshesThePhotoList() = runTest {
+        selectMaunaKea()
+        val vm = newViewModel()
+        val before = images.refreshCount
+        catalog.completeRefresh(RefreshResult.Success(0))
+
+        vm.refresh()
+
+        assertEquals(before + 1, images.refreshCount)
+    }
+
+    @Test
     fun refreshFailureIsReportedUntilShown() = runTest {
         selectMaunaKea()
         val vm = newViewModel()
