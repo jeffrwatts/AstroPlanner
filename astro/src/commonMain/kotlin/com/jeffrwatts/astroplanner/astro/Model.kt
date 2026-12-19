@@ -21,15 +21,19 @@ sealed interface SkyTarget {
 enum class SolarSystemBody { SUN, MOON, MERCURY, VENUS, MARS, JUPITER, SATURN, URANUS, NEPTUNE }
 
 /**
+ * Right ascension (hours) and declination (degrees). [Sky.apparentEquatorial] returns them on the
+ * equator of date as seen from the observer; the field-of-view functions take any frame, J2000 for
+ * catalog positions and survey images.
+ */
+data class EquatorialPosition(val rightAscensionHours: Double, val declinationDegrees: Double)
+
+/**
  * Where a target appears in the local sky.
  *
  * [altitudeDegrees] includes standard atmospheric refraction. [azimuthDegrees] is measured from
  * north through east. [isRising] is true while the target is east of the meridian, that is,
  * climbing towards its highest point.
  */
-/** Right ascension and declination on the equator of date, as seen from the observer. */
-data class EquatorialPosition(val rightAscensionHours: Double, val declinationDegrees: Double)
-
 data class SkyPosition(
     val altitudeDegrees: Double,
     val azimuthDegrees: Double,

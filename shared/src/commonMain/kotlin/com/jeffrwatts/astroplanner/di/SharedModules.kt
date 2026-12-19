@@ -3,6 +3,8 @@ package com.jeffrwatts.astroplanner.di
 import androidx.room.RoomDatabase
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
+import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.OfflineFirstDeepSkyObjectRepository
@@ -52,6 +54,11 @@ internal val siteModule = module {
     single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get()) }
 }
 
+internal val equipmentModule = module {
+    single { get<AstroPlannerDatabase>().equipmentDao() }
+    single<EquipmentRepository> { DefaultEquipmentRepository(dao = get()) }
+}
+
 internal val skyTonightModule = module {
     factory { ComputeSkyTonightUseCase() }
     factory { ComputeObjectNightUseCase() }
@@ -59,7 +66,7 @@ internal val skyTonightModule = module {
 
 internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), computeSkyTonight = get()) }
-    viewModel { SettingsViewModel(sites = get()) }
+    viewModel { SettingsViewModel(sites = get(), equipment = get()) }
     // Created per object: the screen passes the object id and the time it was opened for.
     viewModel { (objectId: String, time: Instant) ->
         ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), computeObjectNight = get())
@@ -67,4 +74,4 @@ internal val viewModelModule = module {
 }
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
-fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, imageModule, siteModule, skyTonightModule, viewModelModule)
+fun sharedModules(): List<Module> = listOf(platformModule, coreModule, deepSkyModule, imageModule, siteModule, equipmentModule, skyTonightModule, viewModelModule)

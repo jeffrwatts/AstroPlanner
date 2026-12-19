@@ -45,6 +45,26 @@
     <string name="details_chart_description">Altitude of %1$s and the Moon through the night</string>
     <string name="settings_site_header">Observing site</string>
     <string name="settings_site_hint">Rise, set and twilight times are shown in the selected site\'s time zone.</string>
+    <string name="settings_equipment_header">Equipment</string>
+    <string name="settings_equipment_hint">The selected setup sets the camera frame on field-of-view images.</string>
+    <string name="equipment_add">Add equipment</string>
+    <string name="equipment_delete_title">Delete %1$s?</string>
+    <string name="equipment_reducer">%1$s×</string>
+    <string name="equipment_field">%1$s · %2$s″/px</string>
+    <string name="equipment_form_name">Name</string>
+    <string name="equipment_form_telescope">Telescope</string>
+    <string name="equipment_form_focal_length">Focal length (mm)</string>
+    <string name="equipment_form_reducer">Reducer or Barlow (1 = none)</string>
+    <string name="equipment_form_camera">Camera</string>
+    <string name="equipment_form_pixel_size">Pixel size (µm)</string>
+    <string name="equipment_form_width">Width (pixels)</string>
+    <string name="equipment_form_height">Height (pixels)</string>
+    <string name="equipment_form_field">Field of view: %1$s</string>
+    <string name="equipment_error_name">Enter a name.</string>
+    <string name="equipment_error_focal_length">Enter the telescope\'s focal length in millimeters.</string>
+    <string name="equipment_error_reducer">Enter the reducer or Barlow factor, or 1 for none.</string>
+    <string name="equipment_error_pixel_size">Enter the camera\'s pixel size in micrometers.</string>
+    <string name="equipment_error_resolution">Enter the sensor\'s width and height in pixels.</string>
     <string name="site_current_location">Current location</string>
     <string name="location_none">No position yet</string>
     <string name="location_locating">Finding your position… (up to a minute and a half without cell service)</string>
