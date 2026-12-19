@@ -44,8 +44,8 @@ catalog screen, whose type filter chips were not used.
     date row, the Moon and, at night or while planning, the slider, and stays in place while
     the list scrolls. The slider row carries dusk and dawn at its ends and the time shown at
     its right, the only place the time appears, so the weekday is not repeated under the
-    date. Past midnight the time gains its weekday ("Sat 2:09 AM"), since the date stays on
-    the evening's; it gains the zone when that differs from the phone's. By day, live, there
+    date. Past midnight it shows no weekday either: AM says it, and a label that changed
+    width would move the slider. It gains the zone when that differs from the phone's. By day, live, there
     is no slider and Tonight brings it up. At large font settings the time takes its own line
     above the slider. Search opens from the top bar.
   - **◀ date ▶** steps a day; tapping the date picks one. A time that lands in daylight

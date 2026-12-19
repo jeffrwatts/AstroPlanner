@@ -32,9 +32,8 @@ internal fun Instant.at(zone: ZoneId): ZonedDateTime =
 
 internal val DATE = DateTimeFormatter.ofPattern("EEE, MMM d")
 
-/** "8:18 PM"; with the weekday, "Sat 2:09 AM"; the zone's abbreviation, "HST". */
+/** "8:18 PM"; the zone's abbreviation, "HST". */
 internal val CLOCK = DateTimeFormatter.ofPattern("h:mm a")
-internal val DAY_CLOCK = DateTimeFormatter.ofPattern("EEE h:mm a")
 internal val ZONE = DateTimeFormatter.ofPattern("zzz")
 
 /** Whole hours for chart labels, e.g. "8 PM". */

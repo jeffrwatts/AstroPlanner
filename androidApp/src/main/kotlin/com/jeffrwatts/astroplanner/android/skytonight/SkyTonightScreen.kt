@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -62,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -71,7 +71,6 @@ import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.theme.SkyColors
 import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.DATE
-import com.jeffrwatts.astroplanner.android.ui.DAY_CLOCK
 import com.jeffrwatts.astroplanner.android.ui.ZONE
 import com.jeffrwatts.astroplanner.android.ui.MoonPhaseIcon
 import com.jeffrwatts.astroplanner.android.ui.ObjectThumbnail
@@ -287,7 +286,7 @@ private fun Header(
             // At night and while planning: dusk, the slider, dawn, then the time shown. By day,
             // live, there is no slider; Tonight brings it up.
             progress != null || !uiState.isLive -> {
-                val timeText = shownTime(time, uiState, zone)
+                val timeText = shownTime(time, zone)
                 // At large font settings the labels would leave no room for the slider, so the
                 // time moves to its own line above it.
                 val largeText = LocalDensity.current.fontScale >= 1.5f
@@ -303,11 +302,17 @@ private fun Header(
                     )
                     Text(night.darkEnd.at(zone).format(CLOCK), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (!largeText) {
+                        // A fixed width, that of the widest time ("12:00 AM"), so the slider
+                        // does not shift as the time changes.
+                        val style = MaterialTheme.typography.titleMedium
+                        val widest = timeText.replace(Regex("^\\d{1,2}:\\d{2}"), "12:00")
+                        val width = with(LocalDensity.current) { rememberTextMeasurer().measure(widest, style).size.width.toDp() }
                         Text(
                             timeText,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = style,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.padding(start = 12.dp).widthIn(min = 72.dp),
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 12.dp).width(width + 2.dp),
                         )
                     }
                 }
@@ -446,16 +451,15 @@ private fun NightDatePicker(initial: java.time.LocalDate, onConfirm: (LocalDate)
 
 /** The date of the evening the shown night begins, so it does not flip at midnight. */
 /**
- * The time shown, in the site's zone: "8:18 PM", with the weekday once it is past midnight
- * ("Sat 2:09 AM") since the date above stays on the evening's date, and with the zone when it
- * differs from the phone's (planning for Mauna Kea from Seattle).
+ * The time shown, in the site's zone: "8:18 PM", with the zone when it differs from the phone's
+ * (planning for Mauna Kea from Seattle). No weekday past midnight: AM already says it, and a
+ * label that changes width would move the slider.
  */
-private fun shownTime(time: Instant, uiState: SkyTonightUiState, zone: ZoneId): String {
+private fun shownTime(time: Instant, zone: ZoneId): String {
     val local = time.at(zone)
-    val clock = if (local.toLocalDate() != eveningDate(uiState, zone)) local.format(DAY_CLOCK) else local.format(CLOCK)
-    val otherZone = zone.rules.getOffset(java.time.Instant.ofEpochMilli(time.toEpochMilliseconds())) !=
-        ZoneId.systemDefault().rules.getOffset(java.time.Instant.ofEpochMilli(time.toEpochMilliseconds()))
-    return if (otherZone) "$clock ${local.format(ZONE)}" else clock
+    val instant = java.time.Instant.ofEpochMilli(time.toEpochMilliseconds())
+    val otherZone = zone.rules.getOffset(instant) != ZoneId.systemDefault().rules.getOffset(instant)
+    return if (otherZone) "${local.format(CLOCK)} ${local.format(ZONE)}" else local.format(CLOCK)
 }
 
 private fun eveningDate(uiState: SkyTonightUiState, zone: ZoneId): java.time.LocalDate {
