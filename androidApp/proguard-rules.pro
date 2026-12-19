@@ -6,3 +6,8 @@
 # mapping file, point at real source lines.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# kotlinx-datetime's JVM time zone code references java.time.zone.ZoneRulesProvider, which is
+# not part of the Android SDK. Android uses its own time zone path, so the reference is never
+# resolved at runtime; without this rule R8 stops the release build on the missing class.
+-dontwarn java.time.zone.ZoneRulesProvider
