@@ -11,7 +11,8 @@ testing, production) is a human action in Play Console. The decisions behind thi
    hand from the Actions tab ("Release (Play internal)" → Run workflow).
 2. The workflow runs in the `play-internal` GitHub Environment, the only place the signing and
    Play credentials exist.
-3. `./gradlew :androidApp:bundleRelease` produces an R8-minified, signed bundle.
+3. `./gradlew :androidApp:bundleRelease` produces an R8-minified, signed bundle. Pull request CI
+   runs the same task unsigned, so R8 failures show up before merge.
    - **Version code:** `100 + run number` of the release workflow, so it always increases and
      stays above the previous implementation's builds.
    - **Version name:** set in `androidApp/build.gradle.kts`.

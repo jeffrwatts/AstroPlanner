@@ -28,8 +28,11 @@ jobs:
       # Also validates the checksum of gradle-wrapper.jar.
       - uses: gradle/actions/setup-gradle@v6
 
+      # bundleRelease runs R8 with the release rules, as the release workflow does. It is unsigned
+      # here (no signing secrets), but it catches shrinker failures before merge rather than
+      # in the release run on main.
       - name: Check and assemble
-        run: ./gradlew check :androidApp:assembleDebug
+        run: ./gradlew check :androidApp:assembleDebug :androidApp:bundleRelease
 
       # Lists every test and its result on the run's Summary page, and annotates failures.
       # annotate_only writes to the job summary instead of creating a separate check run,
