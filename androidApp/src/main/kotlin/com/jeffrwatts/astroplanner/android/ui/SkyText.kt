@@ -33,8 +33,11 @@ internal fun Instant.at(zone: ZoneId): ZonedDateTime =
 internal val DATE = DateTimeFormatter.ofPattern("EEE, MMM d")
 
 /** "Sat 02:30 HST": the zone's abbreviation, so a planning site's time is obvious. */
-internal val DAY_TIME = DateTimeFormatter.ofPattern("EEE HH:mm zzz")
-internal val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
+internal val DAY_TIME = DateTimeFormatter.ofPattern("EEE h:mm a zzz")
+internal val CLOCK = DateTimeFormatter.ofPattern("h:mm a")
+
+/** Whole hours for chart labels, e.g. "8 PM". */
+internal val HOUR = DateTimeFormatter.ofPattern("h a")
 
 private val COMPASS = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
 

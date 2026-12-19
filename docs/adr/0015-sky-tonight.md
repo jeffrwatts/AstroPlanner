@@ -50,6 +50,9 @@ catalog screen, whose type filter chips were not used.
   - A chip reads **Tonight** by day (jump to dusk), **Live** at night, and **Now** while
     planning (back to live).
 - **Rising and setting** are marked ▲ in green and ▼ in orange.
+- **Times** are shown in 12-hour form with AM/PM. Rows show the transit time; the next rise
+  or set is computed but not shown, to keep rows short.
+- **Moon:** a phase icon (as seen from the northern hemisphere) beside the Moon line.
 - Opening the screen refreshes the catalog (offline-first, as before) and, when the device
   location is selected, asks for a fresh position.
 

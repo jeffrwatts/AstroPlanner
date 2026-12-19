@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -70,6 +73,7 @@ import com.jeffrwatts.astroplanner.android.theme.SkyColors
 import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.DATE
 import com.jeffrwatts.astroplanner.android.ui.DAY_TIME
+import com.jeffrwatts.astroplanner.android.ui.MoonPhaseIcon
 import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.android.ui.compassPoint
 import com.jeffrwatts.astroplanner.android.ui.wholeAzimuth
@@ -306,7 +310,11 @@ private fun Header(
                 Text(night.darkEnd.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
             }
         }
-        Text(moonText(sky.moon, zone), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
+            MoonPhaseIcon(sky.moon.phase, Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(moonText(sky.moon, zone), style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 
@@ -364,10 +372,9 @@ private fun ObjectRow(item: SkyObject, zone: ZoneId, onClick: () -> Unit) {
     }
 }
 
-/** Name, catalog id or kind, and transit with the next rise or set. */
+/** Name, catalog id or kind, and transit time. */
 @Composable
 private fun ObjectText(item: SkyObject, zone: ZoneId) {
-    val up = item.position.altitudeDegrees > 0
     Text(item.name, style = MaterialTheme.typography.titleMedium)
     val description = when (item.kind) {
         SkyObjectKind.DEEP_SKY -> item.description
@@ -377,17 +384,8 @@ private fun ObjectText(item: SkyObject, zone: ZoneId) {
     description?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    val crossing = item.nextHorizonCrossing?.at(zone)?.format(CLOCK)
     Text(
-        listOf(
-            stringResource(R.string.sky_transit, item.transit.at(zone).format(CLOCK)),
-            when {
-                crossing != null && up -> stringResource(R.string.sky_sets, crossing)
-                crossing != null -> stringResource(R.string.sky_rises, crossing)
-                up -> stringResource(R.string.sky_always_up)
-                else -> stringResource(R.string.sky_never_rises)
-            },
-        ).joinToString(" · "),
+        stringResource(R.string.sky_transit, item.transit.at(zone).format(CLOCK)),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

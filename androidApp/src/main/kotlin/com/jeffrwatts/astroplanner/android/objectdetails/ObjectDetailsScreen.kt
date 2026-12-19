@@ -42,10 +42,8 @@ import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.theme.SkyColors
 import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.DATE
-import com.jeffrwatts.astroplanner.android.ui.DAY_TIME
+import com.jeffrwatts.astroplanner.android.ui.MoonPhaseIcon
 import com.jeffrwatts.astroplanner.android.ui.at
-import com.jeffrwatts.astroplanner.android.ui.compassPoint
-import com.jeffrwatts.astroplanner.android.ui.wholeAzimuth
 import com.jeffrwatts.astroplanner.android.ui.moonText
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.SkyTarget
@@ -127,7 +125,7 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId) {
             return@Column
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        NightSummary(uiState, night, zone)
+        NightSummary(night, zone)
         Spacer(Modifier.height(6.dp))
         NightAltitudeChart(
             night = night,
@@ -153,33 +151,22 @@ private fun CoordinatesText(coordinates: Coordinates) {
 }
 
 @Composable
-private fun NightSummary(uiState: ObjectDetailsUiState, night: ObjectNight, zone: ZoneId) {
+private fun NightSummary(night: ObjectNight, zone: ZoneId) {
     val title = night.night?.let { stringResource(R.string.details_night_of, it.darkStart.at(zone).format(DATE)) }
         ?: stringResource(R.string.sky_no_dark)
     Text(title, style = MaterialTheme.typography.titleMedium)
     night.night?.let {
         Text(stringResource(R.string.sky_dark, it.darkStart.at(zone).format(CLOCK), it.darkEnd.at(zone).format(CLOCK)), style = MaterialTheme.typography.bodyLarge)
     }
-    Text(moonText(night.moon, zone), style = MaterialTheme.typography.bodyLarge)
-    val events = listOfNotNull(
-        night.rise?.let { stringResource(R.string.sky_rises, it.at(zone).format(CLOCK)) },
-        stringResource(R.string.details_transit, night.transit.at(zone).format(CLOCK), night.transitAltitudeDegrees.roundToInt()),
-        night.set?.let { stringResource(R.string.sky_sets, it.at(zone).format(CLOCK)) },
-    )
-    Text(events.joinToString(" · "), style = MaterialTheme.typography.bodyLarge)
-    uiState.time?.let { time ->
-        val position = night.position
-        Text(
-            stringResource(
-                R.string.details_position_at,
-                time.at(zone).format(DAY_TIME),
-                position.altitudeDegrees.roundToInt(),
-                wholeAzimuth(position.azimuthDegrees),
-                compassPoint(position.azimuthDegrees),
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-        )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        MoonPhaseIcon(night.moon.phase, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(moonText(night.moon, zone), style = MaterialTheme.typography.bodyLarge)
     }
+    Text(
+        stringResource(R.string.details_transit, night.transit.at(zone).format(CLOCK), night.transitAltitudeDegrees.roundToInt()),
+        style = MaterialTheme.typography.bodyLarge,
+    )
 }
 
 @Composable

@@ -21,7 +21,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeffrwatts.astroplanner.android.theme.SkyColors
-import com.jeffrwatts.astroplanner.android.ui.CLOCK
+import com.jeffrwatts.astroplanner.android.ui.HOUR
 import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.objectdetails.ObjectNight
 import java.time.ZoneId
@@ -54,7 +54,7 @@ fun NightAltitudeChart(
     // Margins fit the labels, which grow with the phone's font-size setting.
     val gap = with(density) { 6.dp.toPx() }
     val leftPad = ALTITUDE_GRID.maxOf { textMeasurer.measure("${it.toInt()}°", labelStyle).size.width } + gap
-    val bottomPad = textMeasurer.measure("00:00", labelStyle).size.height + gap
+    val bottomPad = textMeasurer.measure("12 AM", labelStyle).size.height + gap
     val thin = with(density) { 1.dp.toPx() }
     val objectWidth = with(density) { 3.dp.toPx() }
     val moonWidth = with(density) { 2.dp.toPx() }
@@ -80,7 +80,7 @@ fun NightAltitudeChart(
         }
         // Every hour if the labels fit, else every 2, 3, 4 or 6 hours.
         val hourWidth = width / ((night.chartEnd - night.chartStart).inWholeMinutes / 60f)
-        val labelWidth = textMeasurer.measure("00:00", labelStyle).size.width + gap * 2
+        val labelWidth = textMeasurer.measure("12 AM", labelStyle).size.width + gap * 2
         val step = listOf(1, 2, 3, 4, 6).firstOrNull { it * hourWidth >= labelWidth } ?: 6
         hourTicks.filter { it.hour % step == 0 }.forEach { (time, _, text) ->
             val xx = x(time)
@@ -122,7 +122,7 @@ private fun hourTicks(night: ObjectNight, zone: ZoneId): List<HourTick> {
         while (!t.isAfter(end)) {
             val instant = Instant.fromEpochMilliseconds(t.toInstant().toEpochMilli())
             if (instant - night.chartStart >= 30.minutes && night.chartEnd - instant >= 30.minutes) {
-                add(HourTick(instant, t.hour, instant.at(zone).format(CLOCK)))
+                add(HourTick(instant, t.hour, instant.at(zone).format(HOUR)))
             }
             t = t.plusHours(1)
         }
