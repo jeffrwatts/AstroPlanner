@@ -13,6 +13,10 @@ testing, production) is a human action in Play Console. The decisions behind thi
    Play credentials exist.
 3. `./gradlew :androidApp:bundleRelease` produces an R8-minified, signed bundle. Pull request CI
    runs the same task unsigned, so R8 failures show up before merge.
+   - **No shared caches:** the release job doesn't restore Gradle's Actions caches, which other
+     workflows on `main` also write. Every dependency is resolved from the repositories.
+   - **On failure:** a follow-up step re-resolves the build's plugins with `--info`, so the log
+     shows what each repository answered.
    - **Version code:** `100 + run number` of the release workflow, so it always increases and
      stays above the previous implementation's builds.
    - **Version name:** set in `androidApp/build.gradle.kts`.
