@@ -2,7 +2,13 @@ package com.jeffrwatts.astroplanner.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jeffrwatts.astroplanner.astro.FieldOfView
+import com.jeffrwatts.astroplanner.astro.FieldOfViewMath
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.astro.Optics
+import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
+import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
 import com.jeffrwatts.astroplanner.site.model.LocationFix
@@ -29,6 +35,11 @@ data class SettingsUiState(
     val locationStatus: LocationStatus = LocationStatus.Idle,
     /** The add-site form while it is open, or null. */
     val siteForm: SiteForm? = null,
+    val equipmentSetups: List<EquipmentSetup> = emptyList(),
+    /** The setup framing uses: the selected one, else the first. */
+    val activeSetupId: Long? = null,
+    /** The add-equipment form while it is open, or null. */
+    val equipmentForm: EquipmentForm? = null,
 )
 
 /** The latest attempt to read the device position. */
@@ -52,22 +63,59 @@ data class SiteForm(
     val error: SiteFormError? = null,
 )
 
+/**
+ * The add-equipment form. Fields are the text as typed; [error] is the first problem found on
+ * save. The reducer factor starts at 1 (none).
+ */
+data class EquipmentForm(
+    val name: String = "",
+    val telescope: String = "",
+    val focalLength: String = "",
+    val reducerFactor: String = "1.0",
+    val camera: String = "",
+    val pixelSize: String = "",
+    val widthPixels: String = "",
+    val heightPixels: String = "",
+    val error: EquipmentFormError? = null,
+) {
+    /** The field of view these numbers give, shown while typing; null until they are all valid. */
+    val fieldOfView: FieldOfView?
+        get() = optics()?.let(FieldOfViewMath::fieldOfView)
+
+    internal fun optics(): Optics? {
+        val focal = focalLength.positiveDouble() ?: return null
+        val reducer = reducerFactor.positiveDouble() ?: return null
+        val pixel = pixelSize.positiveDouble() ?: return null
+        val width = widthPixels.positiveInt() ?: return null
+        val height = heightPixels.positiveInt() ?: return null
+        return Optics(focal, pixel, width, height, reducer)
+    }
+}
+
+enum class EquipmentFormError { NAME_BLANK, FOCAL_LENGTH_INVALID, REDUCER_INVALID, PIXEL_SIZE_INVALID, RESOLUTION_INVALID }
+
+private fun String.positiveDouble(): Double? = trim().toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
+private fun String.positiveInt(): Int? = trim().toIntOrNull()?.takeIf { it > 0 }
+
 enum class SiteFormError { NAME_BLANK, LATITUDE_INVALID, LONGITUDE_INVALID, ELEVATION_INVALID, TIME_ZONE_UNKNOWN }
 
 /**
- * State holder for the Settings screen: the active site, saved sites and the add-site form.
+ * State holder for the Settings screen: the active site, saved sites and the add-site form, and
+ * the equipment setups with their add form.
  * The permission prompt itself is the platform UI's job; this ViewModel reports when it is
  * needed ([LocationStatus.PermissionNeeded]) and is told to try again when it is granted.
  */
 class SettingsViewModel(
     private val sites: SiteRepository,
+    private val equipment: EquipmentRepository,
     private val deviceTimeZoneId: () -> String = { TimeZone.currentSystemDefault().id },
 ) : ViewModel() {
 
     private val locationStatus = MutableStateFlow<LocationStatus>(LocationStatus.Idle)
     private val siteForm = MutableStateFlow<SiteForm?>(null)
+    private val equipmentForm = MutableStateFlow<EquipmentForm?>(null)
 
-    val uiState: StateFlow<SettingsUiState> = combine(
+    private val siteState = combine(
         sites.observeActiveSite(),
         sites.observeSavedSites(),
         sites.observeLastDeviceFix(),
@@ -75,6 +123,15 @@ class SettingsViewModel(
         siteForm,
     ) { active, saved, fix, status, form ->
         SettingsUiState(active, saved, fix, status, form)
+    }
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        siteState,
+        equipment.observeSetups(),
+        equipment.observeActiveSetup(),
+        equipmentForm,
+    ) { state, setups, active, form ->
+        state.copy(equipmentSetups = setups, activeSetupId = active?.id, equipmentForm = form)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     init {
@@ -166,6 +223,61 @@ class SettingsViewModel(
         siteForm.value = null
         viewModelScope.launch {
             sites.addSite(NewSite(form.name, GeoLocation(latitude, longitude, elevation), timeZoneId))
+        }
+    }
+
+    fun selectSetup(setupId: Long) {
+        viewModelScope.launch { equipment.selectSetup(setupId) }
+    }
+
+    fun deleteSetup(setupId: Long) {
+        viewModelScope.launch { equipment.deleteSetup(setupId) }
+    }
+
+    fun openEquipmentForm() {
+        equipmentForm.value = EquipmentForm()
+    }
+
+    /** The form after an edit. Any shown error is cleared, since the input changed. */
+    fun updateEquipmentForm(form: EquipmentForm) {
+        if (equipmentForm.value != null) equipmentForm.value = form.copy(error = null)
+    }
+
+    fun dismissEquipmentForm() {
+        equipmentForm.value = null
+    }
+
+    fun saveEquipmentForm() {
+        val form = equipmentForm.value ?: return
+        val optics = form.optics()
+        val error = when {
+            form.name.isBlank() -> EquipmentFormError.NAME_BLANK
+            form.focalLength.positiveDouble() == null -> EquipmentFormError.FOCAL_LENGTH_INVALID
+            form.reducerFactor.positiveDouble() == null -> EquipmentFormError.REDUCER_INVALID
+            form.pixelSize.positiveDouble() == null -> EquipmentFormError.PIXEL_SIZE_INVALID
+            optics == null -> EquipmentFormError.RESOLUTION_INVALID
+            else -> null
+        }
+        if (error != null || optics == null) {
+            equipmentForm.value = form.copy(error = error)
+            return
+        }
+        equipmentForm.value = null
+        viewModelScope.launch {
+            val id = equipment.addSetup(
+                NewEquipmentSetup(
+                    name = form.name,
+                    telescope = form.telescope,
+                    focalLengthMillimeters = optics.focalLengthMillimeters,
+                    reducerFactor = optics.reducerFactor,
+                    camera = form.camera,
+                    pixelSizeMicrometers = optics.pixelSizeMicrometers,
+                    widthPixels = optics.widthPixels,
+                    heightPixels = optics.heightPixels,
+                ),
+            )
+            // A setup just entered is the one about to be used.
+            equipment.selectSetup(id)
         }
     }
 }
