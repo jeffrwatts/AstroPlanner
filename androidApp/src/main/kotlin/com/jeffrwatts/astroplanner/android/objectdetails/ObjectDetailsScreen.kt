@@ -22,6 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -65,15 +66,16 @@ fun ObjectDetailsRoute(
     objectId: String,
     time: Instant,
     onBack: () -> Unit,
+    onOpenFieldOfView: () -> Unit,
     viewModel: ObjectDetailsViewModel = koinViewModel { parametersOf(objectId, time) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    ObjectDetailsScreen(uiState, onBack)
+    ObjectDetailsScreen(uiState, onBack, onOpenFieldOfView)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit) {
+fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit, onOpenFieldOfView: () -> Unit = {}) {
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
     Scaffold(
         topBar = {
@@ -100,13 +102,13 @@ fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                 )
             }
-            Details(uiState, zone)
+            Details(uiState, zone, onOpenFieldOfView)
         }
     }
 }
 
 @Composable
-private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId) {
+private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfView: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -115,6 +117,12 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId) {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         uiState.coordinates?.let { CoordinatesText(it) }
+        // Survey images exist for catalog objects; the Moon and planets move against them.
+        if (uiState.catalogId != null) {
+            OutlinedButton(onClick = onOpenFieldOfView, modifier = Modifier.padding(top = 6.dp)) {
+                Text(stringResource(R.string.details_field_of_view))
+            }
+        }
 
         val night = uiState.night
         if (night == null) {

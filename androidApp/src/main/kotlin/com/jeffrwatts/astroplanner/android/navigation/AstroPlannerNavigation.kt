@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
 import com.jeffrwatts.astroplanner.android.objectdetails.ObjectDetailsRoute
 import com.jeffrwatts.astroplanner.android.settings.SettingsRoute
 import com.jeffrwatts.astroplanner.android.skytonight.SkyTonightRoute
@@ -23,6 +24,10 @@ data object SettingsKey : NavKey
 /** One object's details for the night containing [timeEpochMillis] (the time Sky Tonight showed). */
 @Serializable
 data class ObjectDetailsKey(val objectId: String, val timeEpochMillis: Long) : NavKey
+
+/** A deep-sky object's survey image under the active equipment's camera frame. */
+@Serializable
+data class FieldOfViewKey(val objectId: String) : NavKey
 
 /**
  * The app's navigation (ADR 0014). The back stack is a list the app owns: navigating adds or
@@ -54,7 +59,11 @@ fun AstroPlannerNavigation() {
                     objectId = key.objectId,
                     time = Instant.fromEpochMilliseconds(key.timeEpochMillis),
                     onBack = { backStack.removeLastOrNull() },
+                    onOpenFieldOfView = { backStack.add(FieldOfViewKey(key.objectId)) },
                 )
+            }
+            entry<FieldOfViewKey> { key ->
+                FieldOfViewRoute(objectId = key.objectId, onBack = { backStack.removeLastOrNull() })
             }
             entry<SettingsKey> {
                 SettingsRoute(onBack = { backStack.removeLastOrNull() })

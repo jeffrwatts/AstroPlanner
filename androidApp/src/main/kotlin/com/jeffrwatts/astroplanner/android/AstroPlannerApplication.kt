@@ -1,12 +1,19 @@
 package com.jeffrwatts.astroplanner.android
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.jeffrwatts.astroplanner.skyimage.data.SKY_IMAGE_USER_AGENT
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import com.jeffrwatts.astroplanner.core.crashreporting.initCrashReporting
 import com.jeffrwatts.astroplanner.di.sharedModules
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
-class AstroPlannerApplication : Application() {
+class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         // First, so crashes during startup are reported too.
@@ -20,4 +27,26 @@ class AstroPlannerApplication : Application() {
             modules(sharedModules())
         }
     }
+
+    /**
+     * The app's image loader. SkyView renders survey images on request and can take 10–20 seconds
+     * before the first byte, past OkHttp's 10-second default, so reads get a minute. Every image
+     * request names the app, so image services can see who is asking.
+     */
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            add(
+                OkHttpNetworkFetcherFactory(
+                    callFactory = {
+                        OkHttpClient.Builder()
+                            .readTimeout(60, TimeUnit.SECONDS)
+                            .addInterceptor { chain ->
+                                chain.proceed(chain.request().newBuilder().header("User-Agent", SKY_IMAGE_USER_AGENT).build())
+                            }
+                            .build()
+                    },
+                ),
+            )
+        }
+        .build()
 }

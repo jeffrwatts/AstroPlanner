@@ -26,7 +26,10 @@ user events are plain functions on the ViewModel (ADR 0008).
 | `SkyTonightUiState` (`:shared`) | Site name and time zone, the time shown, whether it is live and where it falls in the night, the computed sky, the search text and the objects shown (above the horizon, or every match while searching), refresh status and error |
 | `SkyTonightRoute` / `SkyTonightScreen` (`:androidApp`) | Site in the top bar with search; fixed compact header (◀ date ▶ with a date picker; Tonight/Live/Now chip; Moon phase icon and the Moon for the night; at night or while planning, the dusk-to-dawn slider with the time shown at its end); object list with thumbnails (or a drawn picture by type, the Moon's phase), catalog ids, transit times and green/orange rising/setting markers, pull-to-refresh; tapping a row opens its details; messages when there is no position or no data |
 | `ObjectDetailsViewModel` (`:shared`) | Created per object with its id and the time Sky Tonight showed; combines the active site, the catalog and the photo URL into `ObjectDetailsUiState`, running `ComputeObjectNightUseCase` off the main thread |
-| `ObjectDetailsRoute` / `ObjectDetailsScreen` (`:androidApp`) | Photo, catalog id and type, RA/Dec (J2000 for deep-sky objects, of date for the Moon and planets), the night's dark period, the Moon with a phase icon, the transit with its altitude, and `NightAltitudeChart`: object (orange) and Moon (blue) altitude from dusk to dawn |
+| `ObjectDetailsRoute` / `ObjectDetailsScreen` (`:androidApp`) | Photo, catalog id and type, RA/Dec (J2000 for deep-sky objects, of date for the Moon and planets), the night's dark period, the Moon with a phase icon, the transit with its altitude, and `NightAltitudeChart`: object (orange) and Moon (blue) altitude from dusk to dawn; a Field of view button for deep-sky objects |
+| `FieldOfViewViewModel` (`:shared`) | Created per deep-sky object; holds the survey image, the setups with the active one, the `Framing` and the frame centre's RA/Dec as `FieldOfViewUiState`. Gestures, flips, reset and contrast update the state synchronously and never fetch (ADR 0018) |
+| `Framing` (`:shared`) | Geometry of the image under the fixed camera frame: where the frame sits on the image, rotation, flips and zoom; pans in screen pixels, the N/E directions on screen and the camera's position angle |
+| `FieldOfViewRoute` / `FieldOfViewScreen` (`:androidApp`) | The survey image under the active setup's frame, with drag, pinch and twist gestures, the N/E marker, a setup chooser, frame size, centre and camera angle, flips, reset and contrast; a retry button when the image fails |
 | `SettingsViewModel` (`:shared`) | Active site, saved sites, last device fix, location status and the add-site form, equipment setups with the active one and the add-equipment form (with a live field-of-view preview) as `SettingsUiState`; locates the device when the screen opens with the device location selected |
 | `SettingsRoute` / `SettingsScreen` (`:androidApp`) | Site list with selection, delete confirmation, add-site dialog; equipment list with each setup's field of view, selection, delete confirmation and add-equipment dialog; Android's location permission prompt, after which it asks the ViewModel to locate again |
 | `AstroPlannerTheme` (`:androidApp`) | Dark, high-contrast colors and Material's standard type scale. Readability comes from following the phone's font-size setting (all text in sp); layouts are checked at 100%, 130% and 200%, with the Sky Tonight row stacking Alt/Az under the text and the chart sizing its margins and hour spacing to its labels at large settings |
@@ -115,6 +118,13 @@ Every calculation uses the **active site**: a saved site or the device location 
 | `PresetEquipment`, `Migration3To4` | The three preset setups, inserted when the database is created or upgraded to version 4 |
 
 Times for a site are shown in the site's time zone, not the phone's.
+
+## Sky images
+
+| Class | Role |
+|-------|------|
+| `SkyImageSource` | Public interface: the survey image around a position, as a `SkyImage` (URL, centre, size, pixels) |
+| `SkyViewImageSource` | NASA SkyView DSS cut-outs, 5° at 3000 pixels, TAN projection, JPEG (ADR 0018). Coil fetches and caches the image in the UI; the app's image loader allows a minute to read and names the app in a User-Agent |
 
 ## Astronomy calculations
 
