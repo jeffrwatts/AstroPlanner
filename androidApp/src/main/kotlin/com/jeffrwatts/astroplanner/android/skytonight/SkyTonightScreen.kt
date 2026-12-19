@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,8 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DatePicker
@@ -72,7 +71,8 @@ import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.theme.SkyColors
 import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.DATE
-import com.jeffrwatts.astroplanner.android.ui.DAY_TIME
+import com.jeffrwatts.astroplanner.android.ui.DAY_CLOCK
+import com.jeffrwatts.astroplanner.android.ui.ZONE
 import com.jeffrwatts.astroplanner.android.ui.MoonPhaseIcon
 import com.jeffrwatts.astroplanner.android.ui.ObjectThumbnail
 import com.jeffrwatts.astroplanner.astro.MoonPhase
@@ -143,7 +143,6 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     val hasCatalog = !uiState.sky?.objects.isNullOrEmpty()
     // Short-lived UI-element state: open panels and dialogs. Saved across rotation.
     var pickingDate by remember { mutableStateOf(false) }
-    var sliderOpen by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
 
@@ -193,9 +192,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                         uiState = uiState,
                         zone = zone,
                         actions = actions,
-                        sliderOpen = sliderOpen,
-                        onToggleSlider = { sliderOpen = !sliderOpen },
-                        onShowTonight = { actions.onShowTonight(); sliderOpen = true },
+                        onShowTonight = actions.onShowTonight,
                         onPickDate = { pickingDate = true },
                     )
                     if (searchOpen) SearchField(uiState.searchQuery, actions.onSearchQueryChange)
@@ -232,7 +229,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     if (pickingDate && zone != null && uiState.time != null) {
         NightDatePicker(
             initial = eveningDate(uiState, zone),
-            onConfirm = { date -> actions.onSelectNight(date); sliderOpen = true; pickingDate = false },
+            onConfirm = { date -> actions.onSelectNight(date); pickingDate = false },
             onDismiss = { pickingDate = false },
         )
     }
@@ -248,8 +245,6 @@ private fun Header(
     uiState: SkyTonightUiState,
     zone: ZoneId,
     actions: SkyTonightActions,
-    sliderOpen: Boolean,
-    onToggleSlider: () -> Unit,
     onShowTonight: () -> Unit,
     onPickDate: () -> Unit,
 ) {
@@ -281,46 +276,42 @@ private fun Header(
                 night != null -> ModeChip(stringResource(R.string.sky_tonight), selected = false, onClick = onShowTonight)
             }
         }
-        val timeText = time.at(zone).format(DAY_TIME)
-        if (night != null && sliderOpen) {
-            // Open: the slider takes the time's place, with the chevron where it was; the time
-            // moves underneath, just above the Moon.
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(night.darkStart.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
-                Slider(
-                    value = progress ?: 0f,
-                    onValueChange = actions.onScrubNight,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = timeText },
-                )
-                Text(night.darkEnd.at(zone).format(CLOCK), style = MaterialTheme.typography.bodyLarge)
-                IconButton(onClick = onToggleSlider) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.sky_hide_slider))
-                }
-            }
-            Text(timeText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
-        } else {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clickable(enabled = night != null, onClickLabel = stringResource(R.string.sky_show_slider), onClick = onToggleSlider)
-                    .padding(start = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(timeText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (night != null) {
-                    // Sized and placed like the IconButton that replaces it when open.
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null) }
-                }
-            }
-            if (night == null) {
-                Text(stringResource(R.string.sky_no_dark), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
-            }
-        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
             MoonPhaseIcon(sky.moon.phase, Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
             Text(moonText(sky.moon, zone), style = MaterialTheme.typography.bodyLarge)
+        }
+        when {
+            night == null ->
+                Text(stringResource(R.string.sky_no_dark), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+            // At night and while planning: dusk, the slider, dawn, then the time shown. By day,
+            // live, there is no slider; Tonight brings it up.
+            progress != null || !uiState.isLive -> {
+                val timeText = shownTime(time, uiState, zone)
+                // At large font settings the labels would leave no room for the slider, so the
+                // time moves to its own line above it.
+                val largeText = LocalDensity.current.fontScale >= 1.5f
+                if (largeText) {
+                    Text(timeText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(night.darkStart.at(zone).format(CLOCK), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Slider(
+                        value = progress ?: 0f,
+                        onValueChange = actions.onScrubNight,
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = timeText },
+                    )
+                    Text(night.darkEnd.at(zone).format(CLOCK), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!largeText) {
+                        Text(
+                            timeText,
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.padding(start = 12.dp).widthIn(min = 72.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -454,6 +445,19 @@ private fun NightDatePicker(initial: java.time.LocalDate, onConfirm: (LocalDate)
 }
 
 /** The date of the evening the shown night begins, so it does not flip at midnight. */
+/**
+ * The time shown, in the site's zone: "8:18 PM", with the weekday once it is past midnight
+ * ("Sat 2:09 AM") since the date above stays on the evening's date, and with the zone when it
+ * differs from the phone's (planning for Mauna Kea from Seattle).
+ */
+private fun shownTime(time: Instant, uiState: SkyTonightUiState, zone: ZoneId): String {
+    val local = time.at(zone)
+    val clock = if (local.toLocalDate() != eveningDate(uiState, zone)) local.format(DAY_CLOCK) else local.format(CLOCK)
+    val otherZone = zone.rules.getOffset(java.time.Instant.ofEpochMilli(time.toEpochMilliseconds())) !=
+        ZoneId.systemDefault().rules.getOffset(java.time.Instant.ofEpochMilli(time.toEpochMilliseconds()))
+    return if (otherZone) "$clock ${local.format(ZONE)}" else clock
+}
+
 private fun eveningDate(uiState: SkyTonightUiState, zone: ZoneId): java.time.LocalDate {
     val night = uiState.sky?.night
     val reference = if (night != null && uiState.nightProgress != null) night.darkStart else uiState.time ?: night?.darkStart

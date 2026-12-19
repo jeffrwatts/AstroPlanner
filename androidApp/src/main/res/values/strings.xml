@@ -22,8 +22,6 @@
     <string name="sky_search_close">Close search</string>
     <string name="sky_search_hint">Name or catalog id</string>
     <string name="sky_no_match">No objects match.</string>
-    <string name="sky_show_slider">Show the time slider</string>
-    <string name="sky_hide_slider">Hide the time slider</string>
     <string name="sky_tonight">Tonight</string>
     <string name="sky_pick_date">Pick a date</string>
     <string name="sky_altitude">Alt %1$s°</string>

@@ -41,9 +41,13 @@ catalog screen, whose type filter chips were not used.
   - A **dusk-to-dawn slider** for any time in the night. Only the latest calculation is
     kept while it is dragged.
   - **Compact, fixed header:** the site name is the top bar title; the header shows the
-    date row, the time and the Moon, and stays in place while the list scrolls. The slider
-    opens from a chevron on the time (and when Tonight or a date is chosen) and takes the
-    time's line, with the time moved beneath it, above the Moon; search opens from the top bar.
+    date row, the Moon and, at night or while planning, the slider, and stays in place while
+    the list scrolls. The slider row carries dusk and dawn at its ends and the time shown at
+    its right, the only place the time appears, so the weekday is not repeated under the
+    date. Past midnight the time gains its weekday ("Sat 2:09 AM"), since the date stays on
+    the evening's; it gains the zone when that differs from the phone's. By day, live, there
+    is no slider and Tonight brings it up. At large font settings the time takes its own line
+    above the slider. Search opens from the top bar.
   - **◀ date ▶** steps a day; tapping the date picks one. A time that lands in daylight
     moves to that evening's dusk, so the list always shows a night. The date shown is the
     night's evening, so it does not change at midnight.
