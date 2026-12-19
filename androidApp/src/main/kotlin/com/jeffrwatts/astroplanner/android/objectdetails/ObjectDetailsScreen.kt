@@ -179,7 +179,8 @@ private fun NightSummary(night: ObjectNight, zone: ZoneId) {
 
 @Composable
 private fun Legend(name: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+    // One entry per line: side by side, a long object name squeezed "Moon" into a narrow column.
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LegendItem(SkyColors.ObjectTrack, name)
         LegendItem(SkyColors.MoonTrack, stringResource(R.string.details_moon))
     }
