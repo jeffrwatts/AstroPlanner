@@ -1,6 +1,5 @@
 package com.jeffrwatts.astroplanner.alignment
 
-import com.jeffrwatts.astroplanner.alignment.model.PointingAxis
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -20,18 +19,16 @@ class PointingMathTest {
     }
 
     @Test
-    fun flatOnATableTheTopEdgePointsNorthAndTheCameraDown() {
-        val flat = listOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
-
-        assertDirection(0.0, 0.0, PointingMath.horizontal(PointingMath.direction(flat, PointingAxis.TOP_EDGE)))
-        assertEquals(-90.0, PointingMath.horizontal(PointingMath.direction(flat, PointingAxis.CAMERA)).altitudeDegrees, 1e-6)
+    fun heldUprightTheCameraLooksAtTheHorizon() {
+        // Screen facing the user, who faces north: the camera looks north.
+        assertDirection(0.0, 0.0, PointingMath.horizontal(PointingMath.cameraDirection(upright)))
     }
 
     @Test
-    fun heldUprightTheCameraLooksAtTheHorizonAndTheTopEdgeUp() {
-        // Screen facing the user, who faces north: the camera looks north.
-        assertDirection(0.0, 0.0, PointingMath.horizontal(PointingMath.direction(upright, PointingAxis.CAMERA)))
-        assertEquals(90.0, PointingMath.horizontal(PointingMath.direction(upright, PointingAxis.TOP_EDGE)).altitudeDegrees, 1e-6)
+    fun flatOnATableTheCameraLooksDown() {
+        val flat = listOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+
+        assertEquals(-90.0, PointingMath.horizontal(PointingMath.cameraDirection(flat)).altitudeDegrees, 1e-6)
     }
 
     @Test
@@ -45,7 +42,7 @@ class PointingMathTest {
         val z = Triple(-c, 0.0, -s)
         val m = listOf(x.first, y.first, z.first, x.second, y.second, z.second, x.third, y.third, z.third)
 
-        assertDirection(20.0, 90.0, PointingMath.horizontal(PointingMath.direction(m, PointingAxis.CAMERA)))
+        assertDirection(20.0, 90.0, PointingMath.horizontal(PointingMath.cameraDirection(m)))
     }
 
     @Test

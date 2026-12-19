@@ -8,7 +8,9 @@
 An equatorial mount must have its polar axis pointed at the celestial pole: due north (or
 south), raised to the site's latitude. Before a mount's own polar alignment routine or a
 plate-solving tool can finish the job, the axis needs to be roughly right, within a few degrees.
-A phone's orientation sensors and compass are good enough for that.
+A phone's orientation sensors and compass are good enough for that. Observers who use a polar
+scope or a finder's reticle also need Polaris's position around the pole at the moment: its
+"clock" position.
 
 A general sky finder (point the phone anywhere and see what is there) uses the same sensors but
 needs much more: a catalog overlay that tracks the camera smoothly, the camera's alignment with
@@ -22,13 +24,19 @@ the sensors, and a way to live with compass errors of 5–10°. That is a later 
   the pole it says so, turns green and gives a haptic tick. Polaris is marked too (placed with
   `:astro`, about 0.6° from the pole), and in the southern hemisphere the south pole is the
   target.
-- **Two ways to hold the phone**, because mounts differ: *look through the camera* (the
-  direction out of the back camera) or *phone on the mount* (the direction out of the top
-  edge, with the phone laid along the polar axis).
+- **The phone looks along the axis through its camera.** A mode with the phone laid along the
+  mount was tried and dropped: the job is only to get roughly onto the pole before fine tuning.
+- **A second tab, the Polaris clock**, shows where Polaris sits around the pole now as a
+  12-hour clock face ("Polaris at 4:37"), with its hour angle and distance from the pole, live.
+  Flips match the optics: a straight-through finder or polar scope turns the view upside down,
+  a star diagonal mirrors it. The hour angle comes from `:astro`'s `Sky.hourAngle`, using the
+  apparent position of date: precession has moved Polaris's right ascension about half an hour
+  since J2000, so a J2000 formula is off by about 15 minutes on the clock. The sensor is off
+  while this tab shows.
 - **Android's rotation vector sensor**, which fuses accelerometer, gyroscope and magnetometer,
   read by `AndroidDeviceOrientationDataSource` as a rotation matrix. Altitude and azimuth come
-  from the pointing direction itself (`PointingMath`), not from Euler angles, so either way of
-  holding works at any tilt. Readings are smoothed as vectors, so azimuth does not jump at north.
+  from the camera's direction itself (`PointingMath`), not from Euler angles, so they hold at
+  any tilt. Readings are smoothed as vectors, so azimuth does not jump at north.
 - **True north from the magnetic heading**, corrected by the declination from Android's World
   Magnetic Model (`GeomagneticField`) for the active site. The screen shows the correction it
   applied and the platform's compass accuracy, and asks for a figure-8 calibration when the

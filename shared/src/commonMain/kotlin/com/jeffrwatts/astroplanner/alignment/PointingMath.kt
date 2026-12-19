@@ -1,6 +1,5 @@
 package com.jeffrwatts.astroplanner.alignment
 
-import com.jeffrwatts.astroplanner.alignment.model.PointingAxis
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -31,24 +30,19 @@ data class Correction(
 /** Direction and correction math for pointing the phone; the UI uses [celestialPole] and [correction]. */
 object PointingMath {
 
-    /** The world direction of [axis], given the phone's rotation matrix (see `OrientationReading`). */
-    internal fun direction(rotationMatrix: List<Double>, axis: PointingAxis): WorldVector {
+    /**
+     * The world direction the back camera looks along (the phone's -z axis), given the phone's
+     * rotation matrix (see `OrientationReading`).
+     */
+    internal fun cameraDirection(rotationMatrix: List<Double>): WorldVector {
         require(rotationMatrix.size == 9) { "rotation matrix must have 9 entries" }
-        val (x, y, z) = when (axis) {
-            PointingAxis.CAMERA -> Triple(0.0, 0.0, -1.0)
-            PointingAxis.TOP_EDGE -> Triple(0.0, 1.0, 0.0)
-        }
         val m = rotationMatrix
-        return WorldVector(
-            east = m[0] * x + m[1] * y + m[2] * z,
-            north = m[3] * x + m[4] * y + m[5] * z,
-            up = m[6] * x + m[7] * y + m[8] * z,
-        ).normalized()
+        return WorldVector(east = -m[2], north = -m[5], up = -m[8]).normalized()
     }
 
     /**
      * Altitude and azimuth of [v]. Computed from the direction itself, not Euler angles, so it
-     * holds at any phone attitude; azimuth is meaningless only when pointing straight up or down.
+     * holds at any tilt; azimuth is meaningless only when pointing straight up or down.
      */
     internal fun horizontal(v: WorldVector): HorizontalDirection {
         val n = v.normalized()

@@ -3,7 +3,6 @@ package com.jeffrwatts.astroplanner.alignment.data
 import com.jeffrwatts.astroplanner.alignment.data.device.DeviceOrientationDataSource
 import com.jeffrwatts.astroplanner.alignment.data.device.MagneticDeclinationDataSource
 import com.jeffrwatts.astroplanner.alignment.data.device.OrientationReading
-import com.jeffrwatts.astroplanner.alignment.model.PointingAxis
 import com.jeffrwatts.astroplanner.alignment.model.SensorReliability
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +23,7 @@ class DefaultPointingRepositoryTest {
     fun azimuthIsCorrectedToTrueNorth() = runTest {
         val repository = DefaultPointingRepository(FakeOrientation(OrientationReading(upright, 4.0, SensorReliability.HIGH)), FixedDeclination(9.5), { Instant.parse("2026-12-19T00:00:00Z") })
 
-        val pointing = repository.observePointing(PointingAxis.CAMERA, maunaKea).toList().single()
+        val pointing = repository.observePointing(maunaKea).toList().single()
 
         assertEquals(9.5, pointing.azimuthDegrees, 1e-6)
         assertEquals(0.0, pointing.altitudeDegrees, 1e-6)
@@ -37,7 +36,7 @@ class DefaultPointingRepositoryTest {
     fun withoutALocationTheAzimuthStaysMagnetic() = runTest {
         val repository = DefaultPointingRepository(FakeOrientation(OrientationReading(upright, null, SensorReliability.LOW)), FixedDeclination(9.5))
 
-        val pointing = repository.observePointing(PointingAxis.CAMERA, null).toList().single()
+        val pointing = repository.observePointing(null).toList().single()
 
         assertEquals(0.0, pointing.azimuthDegrees, 1e-6)
         assertEquals(0.0, pointing.magneticDeclinationDegrees)
@@ -52,7 +51,7 @@ class DefaultPointingRepositoryTest {
             FixedDeclination(0.0),
         )
 
-        val (first, second) = repository.observePointing(PointingAxis.CAMERA, null).toList()
+        val (first, second) = repository.observePointing(null).toList()
 
         assertEquals(0.0, first.altitudeDegrees, 1e-6)
         // A fifth of the way toward straight up (atan(0.2 / 0.8)), not all of it.

@@ -110,8 +110,15 @@
     <string name="site_error_time_zone">Unknown time zone. Use a name like America/Los_Angeles.</string>
     <string name="align_title">Polar alignment</string>
     <string name="align_open">Polar alignment</string>
-    <string name="align_axis_camera">Look through camera</string>
-    <string name="align_axis_top_edge">Phone on mount</string>
+    <string name="align_tab_point">Point north</string>
+    <string name="align_tab_clock">Polaris clock</string>
+    <string name="clock_polaris_at">Polaris at %1$s</string>
+    <string name="clock_description">Clock face with the celestial pole at the centre and Polaris at %1$s</string>
+    <string name="clock_hour_angle">Hour angle %1$dh %2$02dm</string>
+    <string name="clock_distance">%1$s° from the pole</string>
+    <string name="clock_time">For %1$s at the site</string>
+    <string name="clock_flip_hint">Straight-through finders and polar scopes show the sky upside down: choose both flips. A star diagonal mirrors it: choose one.</string>
+    <string name="clock_southern">Polaris is not visible from the southern hemisphere.</string>
     <string name="align_view_description">Alignment guide: crosshair where the phone points, the celestial pole and Polaris marked on altitude and azimuth rulers.</string>
     <string name="align_turn_right">Turn right %1$d°</string>
     <string name="align_turn_left">Turn left %1$d°</string>
@@ -130,6 +137,5 @@
     <string name="align_no_sensor">This phone has no orientation sensor.</string>
     <string name="align_camera_off">The camera is off (no permission); the guide still works.</string>
     <string name="align_tip_camera">Hold the phone so the camera looks along the mount\'s polar axis, then adjust the mount until the pole is centred.</string>
-    <string name="align_tip_top_edge">Lay the phone along the mount\'s polar axis with its top edge toward the pole, then adjust the mount until the guide says you are on the pole.</string>
     <string name="align_tip_steel">Steel mounts and tripods disturb the compass, so expect a few degrees of error. Finish with your mount\'s or capture software\'s polar alignment.</string>
 </resources>

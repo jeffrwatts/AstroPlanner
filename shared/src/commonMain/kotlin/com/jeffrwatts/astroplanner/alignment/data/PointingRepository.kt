@@ -5,7 +5,7 @@ import com.jeffrwatts.astroplanner.alignment.WorldVector
 import com.jeffrwatts.astroplanner.alignment.data.device.DeviceOrientationDataSource
 import com.jeffrwatts.astroplanner.alignment.data.device.MagneticDeclinationDataSource
 import com.jeffrwatts.astroplanner.alignment.model.Pointing
-import com.jeffrwatts.astroplanner.alignment.model.PointingAxis
+import com.jeffrwatts.astroplanner.alignment.model.SensorReliability
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -14,16 +14,16 @@ import kotlinx.coroutines.flow.drop
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** Where the phone points, as true altitude and azimuth, while collected. */
+/** Where the phone's back camera points, as true altitude and azimuth, while collected. */
 interface PointingRepository {
     /** False when the device has no orientation sensor. */
     val isSensorAvailable: Boolean
 
     /**
-     * Readings for [axis], smoothed. [location] sets the magnetic declination; without one the
-     * azimuth is magnetic (declination 0).
+     * Smoothed readings. [location] sets the magnetic declination; without one the azimuth is
+     * magnetic (declination 0).
      */
-    fun observePointing(axis: PointingAxis, location: GeoLocation?): Flow<Pointing>
+    fun observePointing(location: GeoLocation?): Flow<Pointing>
 }
 
 internal class DefaultPointingRepository(
@@ -34,12 +34,12 @@ internal class DefaultPointingRepository(
 
     override val isSensorAvailable: Boolean get() = orientation.isAvailable
 
-    override fun observePointing(axis: PointingAxis, location: GeoLocation?): Flow<Pointing> {
+    override fun observePointing(location: GeoLocation?): Flow<Pointing> {
         // The field changes over years; one value per collection is plenty.
         val declinationDegrees = location?.let { declination.declinationDegrees(it, now()) } ?: 0.0
         return orientation.readings()
             .scan(null as Smoothed?) { previous, reading ->
-                val direction = PointingMath.smooth(previous?.direction, PointingMath.direction(reading.rotationMatrix, axis), SMOOTHING)
+                val direction = PointingMath.smooth(previous?.direction, PointingMath.cameraDirection(reading.rotationMatrix), SMOOTHING)
                 Smoothed(direction, reading.headingAccuracyDegrees, reading.reliability)
             }
             .drop(1)
@@ -58,7 +58,7 @@ internal class DefaultPointingRepository(
     private data class Smoothed(
         val direction: WorldVector,
         val headingAccuracyDegrees: Double?,
-        val reliability: com.jeffrwatts.astroplanner.alignment.model.SensorReliability,
+        val reliability: SensorReliability,
     )
 
     companion object {

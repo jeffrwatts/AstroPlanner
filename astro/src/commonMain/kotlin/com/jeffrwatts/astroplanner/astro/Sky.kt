@@ -53,6 +53,18 @@ object Sky {
         return EquatorialPosition(raHours, decDegrees)
     }
 
+    /**
+     * Local hour angle of [target] from [location] at [at], in hours, 0 to 24: how long since it
+     * last crossed the meridian at its highest point, in sidereal time. Uses the apparent position
+     * of date, which matters near the pole: precession has moved Polaris's right ascension by
+     * about half an hour since J2000.
+     */
+    fun hourAngle(target: SkyTarget, at: Instant, location: GeoLocation): Double {
+        val time = at.toTime()
+        val raHours = apparentEquatorial(target, time, location.toObserver()).first
+        return normalizeHours(siderealTime(time) + location.longitudeDegrees / 15.0 - raHours)
+    }
+
     /** The first time after [after] that [target] crosses the meridian at its highest point. */
     fun nextTransit(target: SkyTarget, after: Instant, location: GeoLocation): Instant {
         val time = after.toTime()

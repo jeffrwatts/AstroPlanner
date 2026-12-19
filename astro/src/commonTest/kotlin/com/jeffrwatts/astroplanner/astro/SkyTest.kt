@@ -6,6 +6,7 @@ import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.hours
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -153,5 +154,27 @@ class SkyTest {
             cos(actual.altitudeDegrees * r) * cos(altitude * r) * cos((actual.azimuthDegrees - azimuth) * r)
         val arcmin = acos(c.coerceIn(-1.0, 1.0)) / r * 60.0
         assertTrue(abs(arcmin) <= 1.0, "position is $arcmin arcmin from Horizons: $actual")
+    }
+
+    @Test
+    fun hourAngleIsZeroAtTransitAndRunsWithSiderealTime() {
+        val polaris = SkyTarget.Fixed(2.530301028, 89.264109444)
+        val transit = Sky.nextTransit(polaris, Instant.parse("2026-12-20T00:00:00Z"), maunaKea)
+
+        val atTransit = Sky.hourAngle(polaris, transit, maunaKea)
+        assertTrue(atTransit < 0.01 || atTransit > 23.99, "hour angle at transit was $atTransit")
+        // Six solar hours is 6.0164 sidereal hours.
+        assertEquals(6.0164, Sky.hourAngle(polaris, transit + 6.hours, maunaKea), 0.002)
+    }
+
+    @Test
+    fun polarisHasPrecessedWellAwayFromItsJ2000RightAscension() {
+        val polaris = SkyTarget.Fixed(2.530301028, 89.264109444)
+
+        val ofDate = Sky.apparentEquatorial(polaris, Instant.parse("2026-12-20T00:00:00Z"), maunaKea)
+
+        // Near the pole precession moves right ascension fast: about 0.4 h in 27 years.
+        assertTrue(ofDate.rightAscensionHours - 2.5303 > 0.3, "RA of date ${ofDate.rightAscensionHours}")
+        assertEquals(89.37, ofDate.declinationDegrees, 0.02)
     }
 }

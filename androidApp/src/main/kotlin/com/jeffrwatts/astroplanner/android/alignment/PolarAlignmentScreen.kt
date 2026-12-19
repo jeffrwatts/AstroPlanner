@@ -61,7 +61,7 @@ import com.jeffrwatts.astroplanner.alignment.HorizontalDirection
 import com.jeffrwatts.astroplanner.alignment.PointingMath
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentUiState
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
-import com.jeffrwatts.astroplanner.alignment.model.PointingAxis
+import com.jeffrwatts.astroplanner.alignment.AlignmentTab
 import com.jeffrwatts.astroplanner.alignment.model.SensorReliability
 import com.jeffrwatts.astroplanner.android.R
 import org.koin.compose.viewmodel.koinViewModel
@@ -88,8 +88,8 @@ fun PolarAlignmentRoute(
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
     // Ask once, when the camera is first wanted; the guide works without it.
     var asked by remember { mutableStateOf(false) }
-    LaunchedEffect(uiState.axis) {
-        if (uiState.axis == PointingAxis.CAMERA && !cameraGranted && !asked) {
+    LaunchedEffect(uiState.tab) {
+        if (uiState.tab == AlignmentTab.POINT && !cameraGranted && !asked) {
             asked = true
             launcher.launch(Manifest.permission.CAMERA)
         }
@@ -99,10 +99,21 @@ fun PolarAlignmentRoute(
         uiState = uiState,
         cameraGranted = cameraGranted,
         onBack = onBack,
-        onSelectAxis = viewModel::selectAxis,
-        onOpenSettings = onOpenSettings,
+        actions = PolarAlignmentActions(
+            onSelectTab = viewModel::selectTab,
+            onFlipHorizontal = viewModel::flipHorizontal,
+            onFlipVertical = viewModel::flipVertical,
+            onOpenSettings = onOpenSettings,
+        ),
     )
 }
+
+class PolarAlignmentActions(
+    val onSelectTab: (AlignmentTab) -> Unit = {},
+    val onFlipHorizontal: () -> Unit = {},
+    val onFlipVertical: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
+)
 
 /** Alignment takes minutes with hands on the mount; the screen should not time out. */
 @Composable
@@ -120,8 +131,7 @@ fun PolarAlignmentScreen(
     uiState: PolarAlignmentUiState,
     cameraGranted: Boolean,
     onBack: () -> Unit,
-    onSelectAxis: (PointingAxis) -> Unit,
-    onOpenSettings: () -> Unit,
+    actions: PolarAlignmentActions,
 ) {
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(uiState.onTarget) {
@@ -140,40 +150,44 @@ fun PolarAlignmentScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            AxisChooser(uiState.axis, onSelectAxis, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-            Viewfinder(
-                uiState = uiState,
-                showCamera = uiState.axis == PointingAxis.CAMERA && cameraGranted,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-            )
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Guidance(uiState, onOpenSettings)
-                Readouts(uiState)
-                if (uiState.axis == PointingAxis.CAMERA && !cameraGranted) {
-                    Text(stringResource(R.string.align_camera_off), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(
-                    stringResource(if (uiState.axis == PointingAxis.CAMERA) R.string.align_tip_camera else R.string.align_tip_top_edge),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(stringResource(R.string.align_tip_steel), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TabChooser(uiState.tab, actions.onSelectTab, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+            when (uiState.tab) {
+                AlignmentTab.POINT -> PointTab(uiState, cameraGranted, actions)
+                AlignmentTab.POLARIS_CLOCK -> PolarisClockTab(uiState, actions)
             }
         }
     }
 }
 
+@Composable
+private fun PointTab(uiState: PolarAlignmentUiState, cameraGranted: Boolean, actions: PolarAlignmentActions) {
+    Viewfinder(
+        uiState = uiState,
+        showCamera = cameraGranted,
+        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+    )
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Guidance(uiState, actions.onOpenSettings)
+        Readouts(uiState)
+        if (!cameraGranted) {
+            Text(stringResource(R.string.align_camera_off), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(stringResource(R.string.align_tip_camera), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.align_tip_steel), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AxisChooser(axis: PointingAxis, onSelect: (PointingAxis) -> Unit, modifier: Modifier) {
-    val options = listOf(PointingAxis.CAMERA to R.string.align_axis_camera, PointingAxis.TOP_EDGE to R.string.align_axis_top_edge)
+private fun TabChooser(tab: AlignmentTab, onSelect: (AlignmentTab) -> Unit, modifier: Modifier) {
+    val options = listOf(AlignmentTab.POINT to R.string.align_tab_point, AlignmentTab.POLARIS_CLOCK to R.string.align_tab_clock)
     SingleChoiceSegmentedButtonRow(modifier) {
         options.forEachIndexed { index, (option, label) ->
             SegmentedButton(
-                selected = axis == option,
+                selected = tab == option,
                 onClick = { onSelect(option) },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
             ) { Text(stringResource(label)) }
