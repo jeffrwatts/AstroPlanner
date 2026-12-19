@@ -38,7 +38,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # Release builds resolve every dependency from the repositories instead of restoring
+      # Actions caches, which other workflows on main also write: the signed bundle never
+      # depends on cache contents. Costs a few minutes per release.
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
 
       - name: Prepare signing and version
         env:
@@ -53,6 +58,7 @@ jobs:
           echo "ASTROPLANNER_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Build signed release bundle
+        id: build
         env:
           ASTROPLANNER_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
           ASTROPLANNER_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
@@ -66,6 +72,15 @@ jobs:
           # Refuse to upload an unsigned bundle.
           jarsigner -verify androidApp/build/outputs/bundle/release/androidApp-release.aab | grep -q "jar verified"
           echo "Built versionCode $ASTROPLANNER_VERSION_CODE"
+
+      # When the build fails, resolve the build's plugins again with --info, so the log shows
+      # what each repository answered (status codes, timeouts, TLS errors).
+      - name: Diagnose dependency resolution
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          ./gradlew help --info 2>&1 \
+            | grep -iE "gradle\.plugin|could not|status code|timed out|timeout|refused|reset|ssl|tls|proxy|BUILD" \
+            | head -200 || true
 
       # Third-party action pinned to a commit SHA (ADR 0003).
       - name: Upload to Play internal track
