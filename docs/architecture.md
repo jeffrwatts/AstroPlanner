@@ -128,6 +128,9 @@ formulas behind it are explained in [astronomy.md](astronomy.md).
 | `Sky.nextTransit` / `nextRise` / `nextSet` | When a target crosses the meridian, rises or sets; rise/set are null for targets that never rise or never set |
 | `Sky.nextNight(location, after)` | Astronomical darkness (Sun below -18°); null when there is none |
 | `Sky.moonPhase(at)` | Illuminated fraction and waxing/waning |
+| `Sky.apparentEquatorial(target, at, location)` | Apparent right ascension and declination of date, topocentric |
+| `FieldOfViewMath.fieldOfView(optics)` | A telescope and camera's field width and height in degrees, and arcseconds per pixel |
+| `FieldOfViewMath.offsetOf` / `positionAt` / `rotate` | Offsets from a centre on the tangent plane (gnomonic, as survey images are projected) and back; a frame turned by a position angle |
 | `SkyTarget.Fixed` / `SkyTarget.SolarSystem` | Catalog targets (J2000, precessed to the date internally) and computed Solar System bodies |
 
 The API works in absolute time (`kotlin.time.Instant`) and has no notion of time zones. Choosing
