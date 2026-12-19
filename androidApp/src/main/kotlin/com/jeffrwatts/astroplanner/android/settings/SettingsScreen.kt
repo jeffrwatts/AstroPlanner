@@ -128,13 +128,13 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions) {
                 Text(
                     stringResource(R.string.settings_site_header),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                 )
                 Text(
                     stringResource(R.string.settings_site_hint),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             item {
@@ -159,7 +159,7 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions) {
             item {
                 OutlinedButton(
                     onClick = actions.onOpenSiteForm,
-                    modifier = Modifier.padding(20.dp).heightIn(min = 56.dp),
+                    modifier = Modifier.padding(16.dp).heightIn(min = 56.dp),
                 ) {
                     Text(stringResource(R.string.site_add), style = MaterialTheme.typography.titleMedium)
                 }

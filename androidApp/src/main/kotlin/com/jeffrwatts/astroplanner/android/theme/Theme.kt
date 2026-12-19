@@ -35,15 +35,18 @@ object SkyColors {
     val MoonTrack = Color(0xFF90B8E0)
 }
 
-/** Material's scale, one step larger throughout, for readability. */
+/**
+ * Material's scale with the small styles raised (body and labels 16 sp instead of 14) and the
+ * titles kept at Material's sizes: readable at arm's length without costing too many rows.
+ */
 private val ReadableTypography = Typography().run {
     copy(
-        headlineSmall = headlineSmall.copy(fontSize = 28.sp, lineHeight = 36.sp),
-        titleLarge = titleLarge.copy(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
-        titleMedium = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
-        bodyLarge = bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
-        bodyMedium = bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
-        labelLarge = labelLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
+        headlineSmall = headlineSmall.copy(fontSize = 24.sp, lineHeight = 32.sp),
+        titleLarge = titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+        titleMedium = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+        bodyLarge = bodyLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
+        bodyMedium = bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+        labelLarge = labelLarge.copy(fontSize = 16.sp, lineHeight = 20.sp),
     )
 }
 

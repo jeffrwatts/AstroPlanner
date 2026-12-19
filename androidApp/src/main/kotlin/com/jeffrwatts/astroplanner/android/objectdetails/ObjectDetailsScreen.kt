@@ -109,8 +109,8 @@ fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit) {
 @Composable
 private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         listOfNotNull(uiState.catalogId, uiState.description).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

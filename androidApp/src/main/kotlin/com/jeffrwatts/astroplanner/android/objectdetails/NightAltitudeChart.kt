@@ -49,7 +49,7 @@ fun NightAltitudeChart(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val labelStyle = TextStyle(fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f))
+    val labelStyle = TextStyle(fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
     val hourTicks = remember(night, zone) { hourTicks(night, zone) }
     val leftPad = with(density) { 40.dp.toPx() }
     val bottomPad = with(density) { 26.dp.toPx() }

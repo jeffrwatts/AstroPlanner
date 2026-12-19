@@ -341,7 +341,7 @@ private fun ObjectRow(item: SkyObject, zone: ZoneId, onClick: () -> Unit) {
     val up = item.position.altitudeDegrees > 0
     val direction = stringResource(if (item.position.isRising) R.string.sky_rising else R.string.sky_setting)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
