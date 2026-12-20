@@ -20,8 +20,9 @@ android {
         applicationId = "com.islandskiesastro.astroplanner"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        // 1 marks a local build; CI uploads use 100 + the release run number (docs/release.md).
         versionCode = env("ASTROPLANNER_VERSION_CODE")?.toInt() ?: 1
-        versionName = "2.0.0"
+        versionName = providers.gradleProperty("astroplanner.versionName").get()
         // Not a secret: the DSN only says where to send reports and ships inside the app.
         buildConfigField("String", "SENTRY_DSN", "\"https://f63f155923eb3039ad4888a3817ef8f6@o4512619805605888.ingest.us.sentry.io/4512619822907392\"")
     }

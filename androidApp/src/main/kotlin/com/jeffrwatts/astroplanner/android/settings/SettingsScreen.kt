@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jeffrwatts.astroplanner.android.BuildConfig
 import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.astro.FieldOfView
@@ -78,6 +79,7 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewMod
     }
     SettingsScreen(
         uiState = uiState,
+        appVersion = versionLabel(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
         actions = SettingsActions(
             onBack = onBack,
             onSelectDeviceLocation = viewModel::selectDeviceLocation,
@@ -129,7 +131,7 @@ data class SettingsActions(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions) {
+fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersion: String = "") {
     // Which site's delete confirmation is open. Short-lived UI-element state, so it stays here.
     var confirmDelete by remember { mutableStateOf<ObservingSite?>(null) }
     var confirmDeleteSetup by remember { mutableStateOf<EquipmentSetup?>(null) }
@@ -207,6 +209,21 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SectionHeader(R.string.settings_observing_header, R.string.settings_minimum_altitude_hint)
                 MinimumAltitudeStepper(uiState.minimumAltitudeDegrees, actions.onChangeMinimumAltitude)
+            }
+            item {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text(
+                    stringResource(R.string.settings_about_header),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                )
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(appVersion, style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
     }
@@ -360,6 +377,16 @@ private fun MinimumAltitudeStepper(degrees: Double, onChange: (Double) -> Unit) 
 }
 
 private const val MINIMUM_ALTITUDE_STEP = 5.0
+
+/** The versionCode of builds made outside CI (androidApp/build.gradle.kts). */
+private const val LOCAL_VERSION_CODE = 1
+
+/**
+ * "2.0.0 (143)": the version name, then the build number that tells uploads apart and matches
+ * Play Console, Sentry and the pipeline's "Released" step. Local builds show "2.0.0 (dev)".
+ */
+internal fun versionLabel(versionName: String, versionCode: Int): String =
+    "$versionName (${if (versionCode == LOCAL_VERSION_CODE) "dev" else versionCode})"
 
 @Composable
 private fun SectionHeader(title: Int, hint: Int) {
@@ -574,6 +601,7 @@ private fun SettingsScreenPreview() {
                 locationStatus = LocationStatus.Idle,
             ),
             actions = SettingsActions(),
+            appVersion = "2.0.0 (143)",
         )
     }
 }
