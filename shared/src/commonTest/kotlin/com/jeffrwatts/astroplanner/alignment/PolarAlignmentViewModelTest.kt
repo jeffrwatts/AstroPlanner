@@ -73,6 +73,22 @@ class PolarAlignmentViewModelTest {
     }
 
     @Test
+    fun aNonFiniteReadingGivesNoCorrectionAndLaterReadingsRecover() = runTest {
+        selectSite(19.76)
+        val vm = started()
+
+        pointing.emit(reading(altitude = 15.0, azimuth = 350.0))
+        pointing.emit(reading(altitude = Double.NaN, azimuth = Double.NaN))
+
+        assertNull(vm.uiState.value.correction)
+        assertFalse(vm.uiState.value.onTarget)
+
+        pointing.emit(reading(altitude = 15.0, azimuth = 350.0))
+
+        assertNotNull(vm.uiState.value.correction)
+    }
+
+    @Test
     fun withinADegreeIsOnTarget() = runTest {
         selectSite(19.76)
         val vm = started()
