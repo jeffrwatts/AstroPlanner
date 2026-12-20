@@ -22,6 +22,12 @@ import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
 import com.jeffrwatts.astroplanner.image.data.OfflineFirstObjectImageRepository
 import com.jeffrwatts.astroplanner.image.data.network.ImageManifestNetworkDataSource
 import com.jeffrwatts.astroplanner.image.data.network.KtorImageManifestNetworkDataSource
+import com.jeffrwatts.astroplanner.jupiter.ComputeJupiterNightUseCase
+import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
+import com.jeffrwatts.astroplanner.jupiter.data.OfflineFirstRedSpotRepository
+import com.jeffrwatts.astroplanner.jupiter.data.RedSpotRepository
+import com.jeffrwatts.astroplanner.jupiter.data.network.JupiterFeedNetworkDataSource
+import com.jeffrwatts.astroplanner.jupiter.data.network.KtorJupiterFeedNetworkDataSource
 import com.jeffrwatts.astroplanner.objectdetails.ComputeObjectNightUseCase
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
@@ -55,6 +61,13 @@ internal val imageModule = module {
     single<ImageManifestNetworkDataSource> { KtorImageManifestNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().objectImageDao() }
     single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get()) }
+}
+
+internal val jupiterModule = module {
+    single<JupiterFeedNetworkDataSource> { KtorJupiterFeedNetworkDataSource(client = get()) }
+    single { get<AstroPlannerDatabase>().redSpotDao() }
+    single<RedSpotRepository> { OfflineFirstRedSpotRepository(network = get(), dao = get()) }
+    factory { ComputeJupiterNightUseCase() }
 }
 
 internal val siteModule = module {
@@ -93,6 +106,10 @@ internal val viewModelModule = module {
     viewModel { (objectId: String) ->
         FieldOfViewViewModel(objectId, deepSkyObjects = get(), equipment = get(), skyImages = get())
     }
+    // Created per visit: the screen passes the time the details screen was showing.
+    viewModel { (time: Instant) ->
+        JupiterViewModel(time, sites = get(), redSpot = get(), preferences = get(), computeNight = get())
+    }
     viewModel { (objectId: String, time: Instant) ->
         ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), preferences = get(), computeObjectNight = get())
     }
@@ -100,6 +117,6 @@ internal val viewModelModule = module {
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
 fun sharedModules(): List<Module> = listOf(
-    platformModule, coreModule, deepSkyModule, imageModule, siteModule, equipmentModule, preferencesModule, alignmentModule,
+    platformModule, coreModule, deepSkyModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, alignmentModule,
     skyImageModule, skyTonightModule, viewModelModule,
 )

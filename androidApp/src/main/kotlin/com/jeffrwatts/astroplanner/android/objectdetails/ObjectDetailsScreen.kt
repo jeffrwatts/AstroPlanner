@@ -76,15 +76,21 @@ fun ObjectDetailsRoute(
     time: Instant,
     onBack: () -> Unit,
     onOpenFieldOfView: () -> Unit,
+    onOpenJupiter: (time: Instant) -> Unit,
     viewModel: ObjectDetailsViewModel = koinViewModel { parametersOf(objectId, time) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    ObjectDetailsScreen(uiState, onBack, onOpenFieldOfView)
+    ObjectDetailsScreen(uiState, onBack, onOpenFieldOfView, onOpenJupiter = { onOpenJupiter(time) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit, onOpenFieldOfView: () -> Unit = {}) {
+fun ObjectDetailsScreen(
+    uiState: ObjectDetailsUiState,
+    onBack: () -> Unit,
+    onOpenFieldOfView: () -> Unit = {},
+    onOpenJupiter: () -> Unit = {},
+) {
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
     // Saved, so the full-screen chart survives the rotation into landscape.
     var chartFullscreen by rememberSaveable { mutableStateOf(false) }
@@ -111,13 +117,13 @@ fun ObjectDetailsScreen(uiState: ObjectDetailsUiState, onBack: () -> Unit, onOpe
         }
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-            Details(uiState, zone, onOpenFieldOfView, onExpandChart = { chartFullscreen = true })
+            Details(uiState, zone, onOpenFieldOfView, onOpenJupiter, onExpandChart = { chartFullscreen = true })
         }
     }
 }
 
 @Composable
-private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfView: () -> Unit, onExpandChart: () -> Unit) {
+private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfView: () -> Unit, onOpenJupiter: () -> Unit, onExpandChart: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -130,6 +136,12 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfVi
         if (uiState.catalogId != null) {
             OutlinedButton(onClick = onOpenFieldOfView, modifier = Modifier.padding(top = 6.dp)) {
                 Text(stringResource(R.string.details_field_of_view))
+            }
+        }
+        // Only Jupiter has a moons and Red Spot planner.
+        if (uiState.isJupiter) {
+            OutlinedButton(onClick = onOpenJupiter, modifier = Modifier.padding(top = 6.dp)) {
+                Text(stringResource(R.string.details_jupiter_moons))
             }
         }
 

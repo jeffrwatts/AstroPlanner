@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.jeffrwatts.astroplanner.android.alignment.PolarAlignmentRoute
 import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
+import com.jeffrwatts.astroplanner.android.jupiter.JupiterRoute
 import com.jeffrwatts.astroplanner.android.objectdetails.ObjectDetailsRoute
 import com.jeffrwatts.astroplanner.android.settings.SettingsRoute
 import com.jeffrwatts.astroplanner.android.skytonight.SkyTonightRoute
@@ -33,6 +34,10 @@ data class ObjectDetailsKey(val objectId: String, val timeEpochMillis: Long) : N
 /** A deep-sky object's survey image under the active equipment's camera frame. */
 @Serializable
 data class FieldOfViewKey(val objectId: String) : NavKey
+
+/** Jupiter, its moons and the Great Red Spot, opening at [timeEpochMillis] (the time details showed). */
+@Serializable
+data class JupiterKey(val timeEpochMillis: Long) : NavKey
 
 /**
  * The app's navigation (ADR 0014). The back stack is a list the app owns: navigating adds or
@@ -66,6 +71,13 @@ fun AstroPlannerNavigation() {
                     time = Instant.fromEpochMilliseconds(key.timeEpochMillis),
                     onBack = { backStack.removeLastOrNull() },
                     onOpenFieldOfView = { backStack.add(FieldOfViewKey(key.objectId)) },
+                    onOpenJupiter = { time -> backStack.add(JupiterKey(time.toEpochMilliseconds())) },
+                )
+            }
+            entry<JupiterKey> { key ->
+                JupiterRoute(
+                    time = Instant.fromEpochMilliseconds(key.timeEpochMillis),
+                    onBack = { backStack.removeLastOrNull() },
                 )
             }
             entry<FieldOfViewKey> { key ->

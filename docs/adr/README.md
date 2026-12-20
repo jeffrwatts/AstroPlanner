@@ -30,3 +30,4 @@ next free number, and link it from the PR that implements it.
 | [0019](0019-polar-alignment-with-phone-sensors.md) | Polar alignment with the phone's sensors | Proposed |
 | [0020](0020-ios-app-with-swiftui.md) | The iOS app: SwiftUI over the shared ViewModels | Proposed |
 | [0021](0021-swift-interop-with-skie.md) | Swift interop with SKIE | Proposed |
+| [0022](0022-jupiter-planner.md) | Jupiter planner | Proposed |

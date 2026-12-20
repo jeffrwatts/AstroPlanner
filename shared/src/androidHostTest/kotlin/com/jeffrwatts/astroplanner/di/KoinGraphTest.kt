@@ -3,6 +3,7 @@ package com.jeffrwatts.astroplanner.di
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
+import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
@@ -57,6 +58,7 @@ class KoinGraphTest : KoinTest {
         assertNotNull(get<ObjectDetailsViewModel> { parametersOf("m42", Instant.parse("2025-01-02T08:00:00Z")) })
         assertNotNull(get<FieldOfViewViewModel> { parametersOf("m42") })
         assertNotNull(get<PolarAlignmentViewModel>())
+        assertNotNull(get<JupiterViewModel> { parametersOf(Instant.parse("2025-01-02T08:00:00Z")) })
     }
 
     @Test

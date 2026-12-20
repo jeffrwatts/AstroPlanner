@@ -91,6 +91,19 @@ class DatabaseMigrationTest {
         assertNull(migrated.observingPreferencesDao().observe().first())
     }
 
+    @Test
+    fun version5To6KeepsPreferencesAndAddsAnEmptyRedSpotTable() = runTest {
+        createDatabaseAtVersion(5) { db ->
+            db.execSQL("INSERT INTO observing_preferences (id, minimumAltitudeDegrees) VALUES (0, 35.0)")
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(35.0, migrated.observingPreferencesDao().observe().first()?.minimumAltitudeDegrees)
+        assertNull(migrated.redSpotDao().observe().first())
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),

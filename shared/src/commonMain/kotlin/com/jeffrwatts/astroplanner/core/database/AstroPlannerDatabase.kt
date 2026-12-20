@@ -17,6 +17,8 @@ import com.jeffrwatts.astroplanner.equipment.data.local.insertPresetEquipment
 import com.jeffrwatts.astroplanner.site.data.local.ObservingSiteEntity
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageDao
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageEntity
+import com.jeffrwatts.astroplanner.jupiter.data.local.RedSpotDao
+import com.jeffrwatts.astroplanner.jupiter.data.local.RedSpotEntity
 import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesDao
 import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesEntity
 import com.jeffrwatts.astroplanner.site.data.local.SiteDao
@@ -37,18 +39,22 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *    setups inserted.
  * 5. Observing preferences (new table; automatic migration). No row until the user changes a
  *    preference; the repository supplies defaults.
+ * 6. The Great Red Spot's position (new table; automatic migration). No row until the first
+ *    successful fetch; the repository supplies the built-in default.
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
+        RedSpotEntity::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4, spec = Migration3To4::class),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -58,6 +64,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun objectImageDao(): ObjectImageDao
     abstract fun equipmentDao(): EquipmentDao
     abstract fun observingPreferencesDao(): ObservingPreferencesDao
+    abstract fun redSpotDao(): RedSpotDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadDefaults]. */

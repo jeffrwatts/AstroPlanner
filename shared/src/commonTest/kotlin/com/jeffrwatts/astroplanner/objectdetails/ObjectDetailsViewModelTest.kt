@@ -85,6 +85,15 @@ class ObjectDetailsViewModelTest {
     }
 
     @Test
+    fun onlyJupiterOffersTheMoonsAndRedSpotPlanner() = runTest {
+        selectMaunaKea()
+
+        assertTrue(newViewModel("jupiter").uiState.value.isJupiter)
+        assertFalse(newViewModel("saturn").uiState.value.isJupiter)
+        assertFalse(newViewModel("m42").uiState.value.isJupiter)
+    }
+
+    @Test
     fun theNightMarksTheChosenMinimumAltitude() = runTest {
         selectMaunaKea()
         val vm = newViewModel("m42")
