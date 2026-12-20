@@ -102,6 +102,8 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The agent's turns, tool calls and any denied calls, on the run's Summary page.
+          display_report: "true"
           # Revise runs on the agent's own pull requests, whose author is the Claude App; the
           # action would otherwise refuse to run Gradle there. Pull requests from forks never
           # run (allow_fork_prs stays off).
@@ -140,7 +142,7 @@ jobs:
             echo "Issue #$NUMBER ($MODE): opened pull request #$pr." >> "$GITHUB_STEP_SUMMARY"
           else
             # The Builder stops without a pull request when it needs a person (builder.md).
-            "$status" set "$NUMBER" build waiting "Stopped without a pull request; see its comment" "$RUN_URL"
+            "$status" set "$NUMBER" build waiting "Stopped without a pull request; the run's Summary shows why" "$RUN_URL"
             "$status" notify "$NUMBER" "The Builder stopped without opening a pull request." "$RUN_URL"
             echo "Issue #$NUMBER ($MODE): stopped without a pull request." >> "$GITHUB_STEP_SUMMARY"
           fi
