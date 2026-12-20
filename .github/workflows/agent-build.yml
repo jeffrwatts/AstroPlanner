@@ -42,8 +42,8 @@ jobs:
     environment: agent
     permissions:
       contents: read
-      issues: write # the pipeline status comment
-      pull-requests: write # the pipeline status comment
+      issues: write # the Pipeline checklist
+      pull-requests: write # the Pipeline checklist
       id-token: write # exchanged for the Claude GitHub App's token, which pushes and opens PRs
     env:
       PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}

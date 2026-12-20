@@ -1,0 +1,46 @@
+name: Pipeline - merged
+
+# Marks a pull request, and the issues it closes, as merged the moment it merges, rather than
+# when the release starts after CI on main. Design: docs/agentic-workflow.md.
+#
+# Only reports status; changes nothing else. The status script is main's copy. Pull requests from
+# forks get a read-only token here, so their updates fail quietly (continue-on-error).
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      MERGED: ${{ github.event.pull_request.merged }}
+      SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Merged or closed
+        run: |
+          if [ "$MERGED" = true ]; then
+            .github/scripts/pipeline.sh pr "$PR" merged done "${SHA:0:7} on main" \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA"
+            .github/scripts/pipeline.sh pr "$PR" released running "Waiting for CI on main, then the release"
+          else
+            .github/scripts/pipeline.sh set "$PR" merged skipped "Closed without merging"
+          fi

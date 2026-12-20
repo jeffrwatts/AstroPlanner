@@ -211,6 +211,7 @@ jobs:
             if [ "$owner_approved" = true ]; then
               status success "Approved by the Reviewer agent and the owner"
               pipeline approval done "Approved by @$OWNER"
+              pipeline merged waiting "Ready: waiting for @$OWNER to merge"
             else
               status pending "Architectural change: waiting for @$OWNER to approve"
               # Requesting the owner's review is the notification.
@@ -226,6 +227,9 @@ jobs:
             # Enabled with the Claude App's token: a merge made with the workflow token would
             # not start CI on main, so no release would follow.
             GH_TOKEN="$APP_TOKEN" gh pr merge "$PR" --auto --squash
+            pipeline merged running "Auto-merge is on: merges once every required check passes"
+          else
+            pipeline merged waiting "Ready: waiting for @$OWNER to merge"
           fi
 
       - name: Pipeline status (failed)
@@ -248,8 +252,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: write # the pipeline status comment
-      issues: write # the pipeline status comment
+      pull-requests: write # the Pipeline checklist
+      issues: write # the Pipeline checklist
       statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -275,7 +279,8 @@ jobs:
           if [ "$latest" = approve ]; then
             gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context=agent-review \
               -f description="Approved by the Reviewer agent and the owner" > /dev/null
-            .github/scripts/pipeline.sh pr "$PR" approval done "Approved by @$GITHUB_REPOSITORY_OWNER" \
+            { .github/scripts/pipeline.sh pr "$PR" approval done "Approved by @$GITHUB_REPOSITORY_OWNER" &&
+              .github/scripts/pipeline.sh pr "$PR" merged waiting "Ready: waiting for @$GITHUB_REPOSITORY_OWNER to merge"; } \
               || echo "::warning::Pipeline status update failed"
           else
             echo "The Reviewer's latest verdict on this commit is '$latest'; agent-review is unchanged."
