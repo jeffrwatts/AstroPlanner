@@ -29,6 +29,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Size as CoilSize
 import com.jeffrwatts.astroplanner.android.R
+import com.jeffrwatts.astroplanner.astro.ImageStretch
 import com.jeffrwatts.astroplanner.core.format.formatDeclination
 import com.jeffrwatts.astroplanner.core.format.formatRightAscension
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewUiState
@@ -165,6 +167,13 @@ private fun SkyView(
     val markerColor = MaterialTheme.colorScheme.tertiary
     val description = stringResource(R.string.fov_view_description, uiState.name, uiState.activeSetup?.name ?: "")
     var viewWidth by remember { mutableStateOf(0f) }
+    // The sky's grey level in this image, measured once after it loads (off the main thread);
+    // the slider then only maps contrast to a black point and never recomputes it.
+    var background by remember(request) { mutableStateOf<Double?>(null) }
+    val loaded = painterState is AsyncImagePainter.State.Success
+    LaunchedEffect(request, loaded) {
+        if (loaded) background = SkyBackground.measure(context, image.url)
+    }
 
     Box(
         modifier
@@ -180,8 +189,7 @@ private fun SkyView(
         Canvas(Modifier.fillMaxSize()) {
             viewWidth = size.width
             drawRect(Color.Black)
-            val loaded = painterState as? AsyncImagePainter.State.Success
-            if (loaded != null) drawSkyImage(painter, image, framing, uiState.contrast)
+            if (loaded) drawSkyImage(painter, image, framing, uiState.contrast, background)
             uiState.activeSetup?.let { setup ->
                 val scale = framing.pixelsPerDegree(size.width).toFloat()
                 val w = (setup.fieldOfView.widthDegrees * scale).toFloat()
@@ -216,7 +224,7 @@ private fun SkyView(
     }
 }
 
-private fun DrawScope.drawSkyImage(painter: AsyncImagePainter, image: SkyImage, framing: Framing, contrast: Float) {
+private fun DrawScope.drawSkyImage(painter: AsyncImagePainter, image: SkyImage, framing: Framing, contrast: Float, background: Double?) {
     val scale = framing.pixelsPerDegree(size.width).toFloat()
     val side = (image.sizeDegrees * scale).toFloat()
     val (cx, cy) = framing.imageCenterOnScreen(size.width)
@@ -226,22 +234,22 @@ private fun DrawScope.drawSkyImage(painter: AsyncImagePainter, image: SkyImage, 
         scale(if (framing.flipHorizontal) -1f else 1f, if (framing.flipVertical) -1f else 1f, pivot = Offset.Zero)
     }) {
         translate(-side / 2, -side / 2) {
-            with(painter) { draw(Size(side, side), colorFilter = stretchFilter(contrast)) }
+            with(painter) { draw(Size(side, side), colorFilter = stretchFilter(contrast, background)) }
         }
     }
 }
 
 /**
- * Darkens the sky by raising the black point toward the survey's background, then stretches what
- * is left back to full range, so faint detail stands out and stars stay white. The DSS images
- * SkyView serves with log scaling have a background near 148 of 255 (±8 on M51), so [stretch] 1
- * puts the black point at [MAX_BLACK_POINT], just under it; 0 leaves the image as served.
+ * Darkens the sky by raising the black point to just under the image's measured background
+ * ([ImageStretch]), then stretches what is left back to full range, so faint detail stands out
+ * and stars stay white. SkyView's log scaling puts the background at a different grey in each
+ * field, so it is measured per image; [contrast] 0 leaves the image as served.
  */
-private fun stretchFilter(stretch: Float): ColorFilter? {
-    if (stretch <= 0f) return null
-    val black = stretch * MAX_BLACK_POINT
-    val gain = 255f / (255f - black)
-    val offset = -black * gain
+private fun stretchFilter(contrast: Float, background: Double?): ColorFilter? {
+    if (contrast <= 0f || background == null) return null
+    val stretch = ImageStretch.stretch(background, contrast.toDouble())
+    val gain = stretch.gain.toFloat()
+    val offset = (-stretch.blackPoint * stretch.gain).toFloat()
     return ColorFilter.colorMatrix(
         ColorMatrix(
             floatArrayOf(
@@ -253,8 +261,6 @@ private fun stretchFilter(stretch: Float): ColorFilter? {
         ),
     )
 }
-
-private const val MAX_BLACK_POINT = 135f
 
 /** N and E arms at right angles in the top-left corner, turning and mirroring with the image. */
 private fun DrawScope.drawCompass(framing: Framing, textMeasurer: TextMeasurer, color: Color) {
