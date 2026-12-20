@@ -27,3 +27,4 @@ sentry.properties
 
 # Local, uncommitted agent notes
 CLAUDE.local.md
+iosApp/Configuration/Local.xcconfig

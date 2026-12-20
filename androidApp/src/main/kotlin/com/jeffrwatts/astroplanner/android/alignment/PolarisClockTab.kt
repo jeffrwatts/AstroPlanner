@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.jeffrwatts.astroplanner.alignment.ClockPosition
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentUiState
 import com.jeffrwatts.astroplanner.android.R
+import com.jeffrwatts.astroplanner.core.format.formatDecimal
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.PI
@@ -71,7 +72,7 @@ fun PolarisClockTab(uiState: PolarAlignmentUiState, actions: PolarAlignmentActio
                     val wholeHours = hours.toInt()
                     val minutes = ((hours - wholeHours) * 60).toInt()
                     Text(stringResource(R.string.clock_hour_angle, wholeHours, minutes), style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(R.string.clock_distance, "%.2f".format(position.distanceFromPoleDegrees)), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.clock_distance, formatDecimal(position.distanceFromPoleDegrees, 2)), style = MaterialTheme.typography.bodyLarge)
                     uiState.time?.let { time ->
                         val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
                         val text = time.toJavaInstant().atZone(zone).format(TIME)

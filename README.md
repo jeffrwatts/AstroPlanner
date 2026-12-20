@@ -14,6 +14,7 @@ principles, review policy and the stage plan.
 | `astro/` | Astronomy calculations (Kotlin Multiplatform), built on a vendored copy of [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT); see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 | `shared/` | Kotlin Multiplatform module: ViewModels, domain and data layers (Android + iOS targets) |
 | `androidApp/` | Android application: Jetpack Compose UI |
+| `iosApp/` | iOS application: SwiftUI UI (Xcode project) |
 | `docs/architecture.md` | Architecture diagram, the layers and the classes in each, key flows and choices |
 | `docs/astronomy.md` | Coordinates, transit, rise/set, twilight and accuracy of the astronomy calculations |
 | `docs/release.md` | How builds reach Google Play, and the one-time credential setup |
@@ -34,6 +35,21 @@ iOS targets also requires macOS with Xcode.
 
 If the SDK is not found, set `ANDROID_HOME` or add `sdk.dir=/path/to/sdk` to `local.properties`
 (gitignored).
+
+### iOS
+
+Requires macOS with Xcode 26 or later. Open `iosApp/AstroPlanner.xcodeproj` and run the
+`AstroPlanner` scheme on an iPhone simulator; the build compiles `:shared` through Gradle first.
+From the command line:
+
+```sh
+./gradlew :shared:iosSimulatorArm64Test   # shared tests on the iOS simulator
+xcodebuild build -project iosApp/AstroPlanner.xcodeproj -scheme AstroPlanner \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+```
+
+To run on your own iPhone, create `iosApp/Configuration/Local.xcconfig` (gitignored) with
+`DEVELOPMENT_TEAM = <your team id>`. See [ADR 0020](docs/adr/0020-ios-app-with-swiftui.md).
 
 ## Contributing
 

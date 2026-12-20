@@ -54,6 +54,12 @@ import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.astro.FieldOfView
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.format.formatCoordinates
+import com.jeffrwatts.astroplanner.core.format.formatDistance
+import com.jeffrwatts.astroplanner.core.format.formatFactor
+import com.jeffrwatts.astroplanner.core.format.formatFieldSize
+import com.jeffrwatts.astroplanner.core.format.formatPixelScale
+import com.jeffrwatts.astroplanner.core.format.versionLabel
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.settings.EquipmentForm
 import com.jeffrwatts.astroplanner.settings.EquipmentFormError
@@ -291,7 +297,7 @@ private fun DeviceLocationRow(selected: Boolean, lastFix: LocationFix?, status: 
             LocationStatus.Unavailable, is LocationStatus.TooImprecise, LocationStatus.Idle -> {
                 if (status == LocationStatus.Unavailable) StatusText(stringResource(R.string.location_unavailable))
                 if (status is LocationStatus.TooImprecise) {
-                    StatusText(stringResource(R.string.location_too_imprecise, distanceText(status.accuracyMeters)))
+                    StatusText(stringResource(R.string.location_too_imprecise, formatDistance(status.accuracyMeters)))
                 }
                 OutlinedButton(onClick = actions.onRefreshLocation, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.location_refresh))
@@ -307,7 +313,7 @@ private fun SavedSiteRow(site: ObservingSite, selected: Boolean, onSelect: () ->
         selected = selected,
         onSelect = onSelect,
         title = site.name,
-        detail = "${coordinatesText(site.location)} · ${site.timeZoneId}",
+        detail = "${formatCoordinates(site.location)} · ${site.timeZoneId}",
         trailing = {
             TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.site_delete)) }
         },
@@ -378,16 +384,6 @@ private fun MinimumAltitudeStepper(degrees: Double, onChange: (Double) -> Unit) 
 
 private const val MINIMUM_ALTITUDE_STEP = 5.0
 
-/** The versionCode of builds made outside CI (androidApp/build.gradle.kts). */
-private const val LOCAL_VERSION_CODE = 1
-
-/**
- * "2.0.0 (143)": the version name, then the build number that tells uploads apart and matches
- * Play Console, Sentry and the pipeline's "Released" step. Local builds show "2.0.0 (dev)".
- */
-internal fun versionLabel(versionName: String, versionCode: Int): String =
-    "$versionName (${if (versionCode == LOCAL_VERSION_CODE) "dev" else versionCode})"
-
 @Composable
 private fun SectionHeader(title: Int, hint: Int) {
     Text(
@@ -407,22 +403,14 @@ private fun SectionHeader(title: Int, hint: Int) {
 @Composable
 private fun setupParts(setup: EquipmentSetup): String = listOfNotNull(
     setup.telescope.ifBlank { null },
-    setup.reducerFactor.takeIf { it != 1.0 }?.let { stringResource(R.string.equipment_reducer, trimmed(it)) },
+    setup.reducerFactor.takeIf { it != 1.0 }?.let { stringResource(R.string.equipment_reducer, formatFactor(it)) },
     setup.camera.ifBlank { null },
 ).joinToString(" · ")
 
-/**
- * "0.86° × 0.58° · 0.75″/px", "4.48° × 3.00° · 2.59″/px": always degrees, so setups compare at a
- * glance (arcminutes, "52′", were easy to misread as 0.52°).
- */
+/** "0.86° × 0.58° · 0.75″/px", "4.48° × 3.00° · 2.59″/px". */
 @Composable
-private fun fieldText(fov: FieldOfView): String {
-    val size = "%.2f° × %.2f°".format(fov.widthDegrees, fov.heightDegrees)
-    return stringResource(R.string.equipment_field, size, "%.2f".format(fov.arcsecondsPerPixel))
-}
-
-/** 0.63 → "0.63", 2.0 → "2". */
-private fun trimmed(value: Double): String = if (value % 1.0 == 0.0) "%.0f".format(value) else value.toString()
+private fun fieldText(fov: FieldOfView): String =
+    stringResource(R.string.equipment_field, formatFieldSize(fov), formatPixelScale(fov))
 
 @Composable
 private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) {
@@ -563,16 +551,11 @@ private fun errorText(error: SiteFormError): String = stringResource(
 /** "47.6100°, -122.3300° · ±30 m · 5 min ago" */
 @Composable
 private fun fixDetail(fix: LocationFix): String = listOfNotNull(
-    coordinatesText(fix.location),
-    fix.accuracyMeters?.let { stringResource(R.string.location_accuracy, distanceText(it)) },
+    formatCoordinates(fix.location),
+    fix.accuracyMeters?.let { stringResource(R.string.location_accuracy, formatDistance(it)) },
     ageText(fix.recordedAt),
 ).joinToString(" · ")
 
-private fun coordinatesText(location: GeoLocation): String =
-    "%.4f°, %.4f°".format(location.latitudeDegrees, location.longitudeDegrees)
-
-private fun distanceText(meters: Double): String =
-    if (meters < 1_000) "%.0f m".format(meters) else "%.0f km".format(meters / 1_000)
 
 @Composable
 private fun ageText(recordedAt: Instant, now: Instant = Clock.System.now()): String {

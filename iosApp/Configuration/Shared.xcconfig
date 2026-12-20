@@ -1,0 +1,15 @@
+// Build settings for every configuration of the iOS app. Debug.xcconfig and Release.xcconfig
+// include this file and add what differs.
+
+PRODUCT_NAME = AstroPlanner
+// Matches Android's versionName (gradle.properties: astroplanner.versionName).
+MARKETING_VERSION = 2.0.0
+// 1 marks a local build ("2.0.0 (dev)" in Settings, LOCAL_BUILD_NUMBER in :shared); CI will set it.
+CURRENT_PROJECT_VERSION = 1
+
+// Your Apple developer team, for running on a device: set it in Local.xcconfig (not committed),
+// e.g. DEVELOPMENT_TEAM = ABCDE12345. Simulator builds need none.
+#include? "Local.xcconfig"
+
+// :shared builds iosSimulatorArm64 only (no Intel simulator target), so Intel simulators are left out.
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64

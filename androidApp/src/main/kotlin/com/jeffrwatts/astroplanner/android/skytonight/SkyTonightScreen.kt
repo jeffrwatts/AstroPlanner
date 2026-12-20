@@ -77,8 +77,12 @@ import com.jeffrwatts.astroplanner.android.ui.MoonPhaseIcon
 import com.jeffrwatts.astroplanner.android.ui.ObjectThumbnail
 import com.jeffrwatts.astroplanner.astro.MoonPhase
 import com.jeffrwatts.astroplanner.android.ui.at
-import com.jeffrwatts.astroplanner.android.ui.compassPoint
-import com.jeffrwatts.astroplanner.android.ui.wholeAzimuth
+import com.jeffrwatts.astroplanner.core.format.compassPoint
+import com.jeffrwatts.astroplanner.core.format.differsFromPhoneZone
+import com.jeffrwatts.astroplanner.core.format.wholeAzimuth
+import com.jeffrwatts.astroplanner.skytonight.eveningDate
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toKotlinTimeZone
 import com.jeffrwatts.astroplanner.android.ui.moonText
 import com.jeffrwatts.astroplanner.astro.Night
 import com.jeffrwatts.astroplanner.astro.SkyPosition
@@ -234,7 +238,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
 
     if (pickingDate && zone != null && uiState.time != null) {
         NightDatePicker(
-            initial = eveningDate(uiState, zone),
+            initial = uiState.eveningDate(zone.toKotlinTimeZone()).toJavaLocalDate(),
             onConfirm = { date -> actions.onSelectNight(date); pickingDate = false },
             onDismiss = { pickingDate = false },
         )
@@ -264,7 +268,7 @@ private fun Header(
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.sky_previous_night))
             }
             Text(
-                eveningDate(uiState, zone).format(DATE),
+                uiState.eveningDate(zone.toKotlinTimeZone()).toJavaLocalDate().format(DATE),
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -464,15 +468,8 @@ private fun NightDatePicker(initial: java.time.LocalDate, onConfirm: (LocalDate)
  */
 private fun shownTime(time: Instant, zone: ZoneId): String {
     val local = time.at(zone)
-    val instant = java.time.Instant.ofEpochMilli(time.toEpochMilliseconds())
-    val otherZone = zone.rules.getOffset(instant) != ZoneId.systemDefault().rules.getOffset(instant)
+    val otherZone = differsFromPhoneZone(time, zone.toKotlinTimeZone(), ZoneId.systemDefault().toKotlinTimeZone())
     return if (otherZone) "${local.format(CLOCK)} ${local.format(ZONE)}" else local.format(CLOCK)
-}
-
-private fun eveningDate(uiState: SkyTonightUiState, zone: ZoneId): java.time.LocalDate {
-    val night = uiState.sky?.night
-    val reference = if (night != null && uiState.nightProgress != null) night.darkStart else uiState.time ?: night?.darkStart
-    return (reference ?: kotlin.time.Clock.System.now()).at(zone).toLocalDate()
 }
 
 @Composable
