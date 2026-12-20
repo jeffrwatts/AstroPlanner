@@ -63,6 +63,8 @@
     <string name="chart_sinks_below">Below %1$d°</string>
     <string name="chart_minimum">Minimum %1$d°</string>
     <string name="settings_observing_header">Observing</string>
+    <string name="settings_about_header">About</string>
+    <string name="settings_version">Version</string>
     <string name="settings_minimum_altitude">Minimum altitude</string>
     <string name="settings_minimum_altitude_hint">The altitude you don\'t image below. The full-screen night chart marks when objects cross it.</string>
     <string name="settings_minimum_altitude_value">%1$d°</string>

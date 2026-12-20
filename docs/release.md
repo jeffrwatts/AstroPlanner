@@ -19,12 +19,37 @@ testing, production) is a human action in Play Console. The decisions behind thi
      shows what each repository answered.
    - **Version code:** `100 + run number` of the release workflow, so it always increases and
      stays above the previous implementation's builds.
-   - **Version name:** set in `androidApp/build.gradle.kts`.
+   - **Version name:** `astroplanner.versionName` in `gradle.properties` (see
+     [Versions](#versions)).
 4. During the build, the Sentry Gradle plugin uploads the R8 mapping file to Sentry
    ([ADR 0010](adr/0010-crash-reporting-with-sentry.md)).
 5. The bundle and its R8 mapping file are uploaded to the internal track. The mapping file
    deobfuscates Play's crash reports. The bundle and mapping are also kept as a workflow
    artifact for 30 days.
+
+## Versions
+
+Every build has two numbers. Settings → About shows both, for example **Version 2.0.0 (143)**.
+
+| | Example | Who sets it | When it changes |
+|---|---|---|---|
+| **Version name** | `2.0.0` | A person, in `gradle.properties` | When a release means something |
+| **Build number** (Android `versionCode`) | `143` | CI | Every upload to Play |
+
+The build number tells uploads apart. It is the number Play Console lists, the `+143` in
+Sentry's release name, and the number in the pipeline's **Released** step. Builds made outside
+CI have build number 1, shown as **(dev)**.
+
+The version name follows `major.minor.patch` and is changed by hand, in its own small pull
+request:
+
+- **patch** (2.0.1): a set of fixes worth promoting beyond the internal track;
+- **minor** (2.1.0): a new feature or a group of features;
+- **major** (3.0.0): a large change, such as a redesign or a new data format.
+
+It does not change on every upload; the build number does that. The iOS app will use the same
+pair: version name as "Version" (`CFBundleShortVersionString`), build number as "Build"
+(`CFBundleVersion`).
 
 ## One-time setup
 
