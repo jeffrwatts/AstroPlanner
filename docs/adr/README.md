@@ -28,3 +28,5 @@ next free number, and link it from the PR that implements it.
 | [0017](0017-equipment-setups.md) | Equipment setups | Proposed |
 | [0018](0018-field-of-view-preview.md) | Field-of-view preview | Proposed |
 | [0019](0019-polar-alignment-with-phone-sensors.md) | Polar alignment with the phone's sensors | Proposed |
+| [0020](0020-ios-app-with-swiftui.md) | The iOS app: SwiftUI over the shared ViewModels | Proposed |
+| [0021](0021-swift-interop-with-skie.md) | Swift interop with SKIE | Proposed |

@@ -1,0 +1,7 @@
+#include "Shared.xcconfig"
+
+// Installs beside a release build, as Android's ".debug" suffix does.
+PRODUCT_BUNDLE_IDENTIFIER = com.jeffrwatts.astroplanner.debug
+// Development crashes stay local: a blank DSN turns Sentry off (initCrashReporting).
+SENTRY_DSN =
+APP_ENVIRONMENT = debug

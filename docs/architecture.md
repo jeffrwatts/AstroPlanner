@@ -2,8 +2,8 @@
 
 AstroPlanner follows Google's guide to app architecture: a UI layer, a domain layer where logic is
 worth isolating, and a data layer, with unidirectional data flow. Everything below the Compose
-screens lives in Kotlin Multiplatform modules (`:shared`, `:astro`), so an iOS app (Stage 3) only
-adds SwiftUI screens and the platform data sources.
+screens lives in Kotlin Multiplatform modules (`:shared`, `:astro`), so the iOS app (`iosApp/`,
+ADR 0020) only adds SwiftUI screens and the platform data sources.
 
 ![AstroPlanner client architecture](images/architecture.svg)
 
@@ -69,6 +69,15 @@ heavy calculation on a background dispatcher (`flowOn`), and expose the result w
 Dark, high-contrast colors and Material's standard type scale in `AstroPlannerTheme`. Readability
 comes from following the phone's font-size setting (all text in sp); layouts are checked at 100%,
 130% and 200%.
+
+### iOS
+
+The iOS app (`iosApp/`, ADRs 0020 and 0021) is SwiftUI over the same ViewModels. Each screen
+keeps a `ScreenScope` in `@State`; it asks `ScreenViewModels` (`:shared`, iosMain) for its
+ViewModels and clears them when SwiftUI releases the screen. The screen follows
+`viewModel.uiState` with `for await` in a `.task`, through SKIE's Swift flows, and calls the
+ViewModel's functions for events, so data and events flow as on Android. Navigation is a
+`NavigationStack`. Today it has one plain Sky Tonight screen; the rest follow.
 
 ## Dependency injection
 
@@ -169,7 +178,7 @@ The app refreshes when Sky Tonight opens and on pull to refresh. There is no bac
 
 ### Device data sources
 
-Bound per platform in `platformModule`; iOS has placeholders until Stage 3.
+Bound per platform in `platformModule`; iOS has placeholders until its Core Location and Core Motion sources are added.
 
 | Data source | Android implementation |
 |---|---|
@@ -232,6 +241,7 @@ Each choice, its reason and what it costs; the ADRs have the full reasoning.
 | Koin with constructor injection (ADR 0007) | Works in common Kotlin for both platforms; classes stay framework-free | Missing bindings fail at runtime, so a graph test guards them |
 | Astronomy in a separate module on Astronomy Engine (ADR 0012) | Proven, accurate math checked against JPL Horizons, usable without the app | A vendored copy to keep in step with upstream |
 | Images loaded by Coil from URLs (ADR 0016, ADR 0018) | Caching, decoding and memory management are solved problems | Images are cached only once viewed (issue #40 covers offline use) |
+| SKIE for Swift interop (ADR 0021) | Swift reads flows, sealed classes and suspend functions natively; no annotations in shared code | A compiler plugin that must support each Kotlin release before an upgrade |
 
 ## Updating the diagram
 
