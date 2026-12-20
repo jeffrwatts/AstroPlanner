@@ -208,8 +208,11 @@ A status update that fails is logged as a warning and never stops the work itsel
 can lose one update; the next step's update shows the current state again.
 
 **Details.** Each run's Summary page opens with what the agent decided (the triage verdict, the
-review verdict and summary, the pull request the Builder opened), and the **details** links in
-the comment go to those runs. The `agent-review` status's **Details** link opens the Reviewer's
+review verdict and summary, the pull request the Builder opened), followed by the agent's full
+report: every turn, tool call and result, including calls its tool rules denied
+(`display_report`). The **details** links in the comment go to those runs. The repository is
+public, so the report is too; it holds the same code and issue text that already are, and
+GitHub masks secrets in it as in any log. The `agent-review` status's **Details** link opens the Reviewer's
 run, whose Summary shows the full verdict.
 
 **Notifications.** Editing a comment notifies nobody, so the Pipeline comment stays quiet. A
