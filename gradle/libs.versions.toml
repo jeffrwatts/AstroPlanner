@@ -20,6 +20,7 @@ coil = "3.6.3"
 camerax = "1.7.0"
 androidx-lifecycle = "2.11.1"
 sentry-kmp = "0.30.0"
+skie = "0.10.16"
 sentry-android-gradle = "6.29.0"
 androidx-test-core = "1.7.0"
 atomicfu = "0.33.0"
@@ -83,3 +84,4 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 sentry-kmp = { id = "io.sentry.kotlin.multiplatform.gradle", version.ref = "sentry-kmp" }
 sentry-android-gradle = { id = "io.sentry.android.gradle", version.ref = "sentry-android-gradle" }
+skie = { id = "co.touchlab.skie", version.ref = "skie" }

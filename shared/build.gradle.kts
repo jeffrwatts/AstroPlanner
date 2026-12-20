@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.room)
     // Adds the Sentry KMP SDK to commonMain and links Sentry Cocoa for the iOS targets.
     alias(libs.plugins.sentry.kmp)
+    // Lets Swift read Kotlin flows, sealed classes and suspend functions natively (ADR 0021).
+    alias(libs.plugins.skie)
 }
 
 kotlin {
