@@ -37,6 +37,11 @@ jobs:
       contents: read
       issues: write
       id-token: write # exchanged for the Claude GitHub App's token
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      MODE: ${{ contains(github.event.issue.labels.*.name, 'research') && 'research' || 'feature' }}
+      PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,6 +49,12 @@ jobs:
           # The agent's git must use the Claude App token the action configures. A persisted
           # workflow token (read-only here) would take precedence and make pushes fail.
           persist-credentials: false
+
+      - name: Pipeline status
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/pipeline.sh set "$ISSUE" plan running "Planning" "$RUN_URL"
 
       - name: Planner
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
@@ -53,9 +64,31 @@ jobs:
             Read and follow .claude/prompts/planner.md.
             Repository: ${{ github.repository }}
             Issue: ${{ github.event.issue.number }}
-            Mode: ${{ contains(github.event.issue.labels.*.name, 'research') && 'research' || 'feature' }}
+            Mode: ${{ env.MODE }}
           # A strict tool list: the Planner reads and comments, nothing else.
           claude_args: |
             --max-turns 30
             --permission-mode default
             --allowedTools "Read,Glob,Grep,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(git log:*),Bash(git show:*)"
+
+      - name: Pipeline status
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$MODE" = research ]; then
+            .github/scripts/pipeline.sh set "$ISSUE" plan done "Research report posted" "$RUN_URL"
+          else
+            .github/scripts/pipeline.sh set "$ISSUE" plan done "Plan posted" "$RUN_URL"
+            .github/scripts/pipeline.sh set "$ISSUE" build waiting \
+              "Waiting for the owner: answer any questions in the plan, then add agent:build"
+          fi
+          echo "Planned issue #$ISSUE ($MODE mode). The plan is a comment on the issue." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pipeline status (failed)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/pipeline.sh set "$ISSUE" plan failed "The Planner run failed" "$RUN_URL"
+          .github/scripts/pipeline.sh notify "$ISSUE" "The Planner failed on this issue." "$RUN_URL"

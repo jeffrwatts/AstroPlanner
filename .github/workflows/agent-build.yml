@@ -42,7 +42,12 @@ jobs:
     environment: agent
     permissions:
       contents: read
+      issues: write # the pipeline status comment
+      pull-requests: write # the pipeline status comment
       id-token: write # exchanged for the Claude GitHub App's token, which pushes and opens PRs
+    env:
+      PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Resolve task
         id: task
@@ -66,8 +71,24 @@ jobs:
         with:
           fetch-depth: 0
           # The agent's git must use the Claude App token the action configures. A persisted
-          # workflow token (read-only here) would take precedence and make pushes fail.
+          # workflow token (no write access to code here) would take precedence and make pushes fail.
           persist-credentials: false
+
+      # The agent switches branches, so the status steps use a copy of the script taken from
+      # the default branch before it starts.
+      - name: Pipeline status
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.task.outputs.number }}
+          MODE: ${{ steps.task.outputs.mode }}
+        run: |
+          cp .github/scripts/pipeline.sh "$RUNNER_TEMP/pipeline.sh"
+          case "$MODE" in
+            revise)    "$RUNNER_TEMP/pipeline.sh" pr "$NUMBER" build running "Revising the pull request" "$RUN_URL" ;;
+            fix)       "$RUNNER_TEMP/pipeline.sh" set "$NUMBER" build running "Writing a failing test, then the fix" "$RUN_URL" ;;
+            implement) "$RUNNER_TEMP/pipeline.sh" set "$NUMBER" build running "Implementing the plan" "$RUN_URL" ;;
+          esac
 
       - uses: actions/setup-java@v6
         with:
@@ -77,6 +98,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Builder
+        id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -84,6 +106,9 @@ jobs:
           # action would otherwise refuse to run Gradle there. Pull requests from forks never
           # run (allow_fork_prs stays off).
           restrict_untrusted_prs: "false"
+          # Crash triage and the Reviewer start this workflow with the workflow token, whose actor
+          # is github-actions[bot]. Only workflows in this repository can act as that account.
+          allowed_bots: "github-actions[bot]"
           prompt: |
             Read and follow .claude/prompts/builder.md.
             Repository: ${{ github.repository }}
@@ -93,3 +118,46 @@ jobs:
             --max-turns 100
             --allowedTools "Bash(./gradlew:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git merge:*),Bash(git pull:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh pr checkout:*),Bash(gh pr comment:*)"
             --disallowedTools "Edit(.github/**),Write(.github/**),Edit(.claude/**),Write(.claude/**),Edit(CLAUDE.md),Write(CLAUDE.md)"
+
+      - name: Pipeline status
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.task.outputs.number }}
+          MODE: ${{ steps.task.outputs.mode }}
+        run: |
+          status="$RUNNER_TEMP/pipeline.sh"
+          if [ "$MODE" = revise ]; then
+            "$status" pr "$NUMBER" build done "Pushed a revision" "$RUN_URL"
+            echo "Revised pull request #$NUMBER." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          pr=$("$status" pr-for-issue "$NUMBER")
+          if [ -n "$pr" ]; then
+            "$status" set "$NUMBER" build done "Opened #$pr" "$RUN_URL"
+            "$status" set "$NUMBER" pr done "#$pr" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$pr"
+            "$status" set "$pr" build done "From issue #$NUMBER" "$RUN_URL"
+            echo "Issue #$NUMBER ($MODE): opened pull request #$pr." >> "$GITHUB_STEP_SUMMARY"
+          else
+            # The Builder stops without a pull request when it needs a person (builder.md).
+            "$status" set "$NUMBER" build waiting "Stopped without a pull request; see its comment" "$RUN_URL"
+            "$status" notify "$NUMBER" "The Builder stopped without opening a pull request." "$RUN_URL"
+            echo "Issue #$NUMBER ($MODE): stopped without a pull request." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Pipeline status (failed)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.task.outputs.number || github.event.issue.number || inputs.number }}
+          MODE: ${{ steps.task.outputs.mode }}
+        run: |
+          status="$RUNNER_TEMP/pipeline.sh"
+          [ -x "$status" ] || status=.github/scripts/pipeline.sh
+          [ -x "$status" ] || { echo "No status script: the run failed before checkout"; exit 0; }
+          if [ "$MODE" = revise ]; then
+            "$status" pr "$NUMBER" build failed "The Builder run failed" "$RUN_URL"
+          else
+            "$status" set "$NUMBER" build failed "The Builder run failed" "$RUN_URL"
+          fi
+          "$status" notify "$NUMBER" "The Builder failed." "$RUN_URL"

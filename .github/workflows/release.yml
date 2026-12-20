@@ -18,6 +18,39 @@ permissions:
   contents: read
 
 jobs:
+  # Marks the merged pull request, and the issues it closes, as merged and being released. The
+  # status jobs are separate so the job that holds the signing secrets keeps a read-only token.
+  status-start:
+    name: Pipeline status
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      CI_OK: ${{ github.event.workflow_run.conclusion == 'success' }}
+      PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Merged, release started
+        run: |
+          pr=$(.github/scripts/pipeline.sh pr-for-sha "$SHA")
+          [ -n "$pr" ] || { echo "No merged pull request for $SHA"; exit 0; }
+          .github/scripts/pipeline.sh pr "$pr" merged done "${SHA:0:7} on main" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA"
+          if [ "$CI_OK" = true ]; then
+            .github/scripts/pipeline.sh pr "$pr" released running "Building the signed bundle" "$RUN_URL"
+          fi
+
   internal:
     name: Build and upload to internal track
     if: >-
@@ -27,6 +60,8 @@ jobs:
     timeout-minutes: 30
     # Secrets live only in this protected environment (deployments restricted to main).
     environment: play-internal
+    outputs:
+      version_code: ${{ steps.version.outputs.code }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,6 +81,7 @@ jobs:
           cache-disabled: true
 
       - name: Prepare signing and version
+        id: version
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -56,6 +92,7 @@ jobs:
           echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
           # Monotonic version code, above every build of the previous implementation.
           echo "ASTROPLANNER_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "code=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
 
       - name: Build signed release bundle
         id: build
@@ -105,3 +142,53 @@ jobs:
       - name: Remove keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
+
+  # Records the outcome on the pull request and its issues, and tells the owner when an issue's
+  # change reaches testers, or when the release fails.
+  status-end:
+    name: Pipeline status (result)
+    needs: [status-start, internal]
+    if: always() && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      RESULT: ${{ needs.internal.result }}
+      VERSION_CODE: ${{ needs.internal.outputs.version_code }}
+      CI_URL: ${{ github.event.workflow_run.html_url }}
+      PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Release result
+        run: |
+          status=.github/scripts/pipeline.sh
+          pr=$("$status" pr-for-sha "$SHA")
+          [ -n "$pr" ] || { echo "No merged pull request for $SHA"; exit 0; }
+          issues=$("$status" issues-for-pr "$pr")
+          case "$RESULT" in
+            success)
+              "$status" pr "$pr" released done "Version code $VERSION_CODE on the internal track" "$RUN_URL"
+              for issue in $issues; do
+                "$status" notify "$issue" "Version code $VERSION_CODE, with #$pr, is on the Play internal track. Update the app and try it." "$RUN_URL"
+              done
+              echo "Released #$pr as version code $VERSION_CODE." >> "$GITHUB_STEP_SUMMARY" ;;
+            skipped)
+              "$status" pr "$pr" released failed "Not released: CI failed on main" "$CI_URL"
+              for n in ${issues:-$pr}; do
+                "$status" notify "$n" "CI failed on main after #$pr merged, so nothing was released." "$CI_URL"
+              done ;;
+            *)
+              "$status" pr "$pr" released failed "The release run failed" "$RUN_URL"
+              for n in ${issues:-$pr}; do
+                "$status" notify "$n" "The release of #$pr to the Play internal track failed." "$RUN_URL"
+              done ;;
+          esac
