@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class DefaultPointingRepositoryTest {
@@ -56,6 +57,24 @@ class DefaultPointingRepositoryTest {
         assertEquals(0.0, first.altitudeDegrees, 1e-6)
         // A fifth of the way toward straight up (atan(0.2 / 0.8)), not all of it.
         assertEquals(14.04, second.altitudeDegrees, 0.01)
+    }
+
+    @Test
+    fun nonFiniteReadingsAreSkippedAndLaterOnesRecover() = runTest {
+        val broken = List(9) { Double.NaN }
+        val repository = DefaultPointingRepository(
+            FakeOrientation(
+                OrientationReading(upright, null, SensorReliability.HIGH),
+                OrientationReading(broken, null, SensorReliability.HIGH),
+                OrientationReading(upright, null, SensorReliability.HIGH),
+            ),
+            FixedDeclination(0.0),
+        )
+
+        val all = repository.observePointing(null).toList()
+
+        assertEquals(2, all.size)
+        all.forEach { assertTrue(it.altitudeDegrees.isFinite() && it.azimuthDegrees.isFinite(), "was $it") }
     }
 }
 

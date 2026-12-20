@@ -8,6 +8,7 @@ import com.jeffrwatts.astroplanner.alignment.model.Pointing
 import com.jeffrwatts.astroplanner.alignment.model.SensorReliability
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.drop
@@ -38,6 +39,8 @@ internal class DefaultPointingRepository(
         // The field changes over years; one value per collection is plenty.
         val declinationDegrees = location?.let { declination.declinationDegrees(it, now()) } ?: 0.0
         return orientation.readings()
+            // A degenerate sensor sample can carry NaN; drop it so it never reaches the smoothing state.
+            .filter { reading -> reading.rotationMatrix.all { it.isFinite() } }
             .scan(null as Smoothed?) { previous, reading ->
                 val direction = PointingMath.smooth(previous?.direction, PointingMath.cameraDirection(reading.rotationMatrix), SMOOTHING)
                 Smoothed(direction, reading.headingAccuracyDegrees, reading.reliability)

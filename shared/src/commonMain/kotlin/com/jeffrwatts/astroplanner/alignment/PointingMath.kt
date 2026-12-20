@@ -9,7 +9,18 @@ import kotlin.math.sqrt
 internal data class WorldVector(val east: Double, val north: Double, val up: Double) {
     fun normalized(): WorldVector {
         val length = sqrt(east * east + north * north + up * up)
-        return if (length == 0.0) this else WorldVector(east / length, north / length, up / length)
+        // A NaN or infinite length (from a bad sensor sample) becomes the zero vector, not NaN components.
+        return when {
+            !length.isFinite() -> ZERO
+            length == 0.0 -> this
+            else -> WorldVector(east / length, north / length, up / length)
+        }
+    }
+
+    val isFinite: Boolean get() = east.isFinite() && north.isFinite() && up.isFinite()
+
+    companion object {
+        val ZERO = WorldVector(0.0, 0.0, 0.0)
     }
 }
 
@@ -56,7 +67,7 @@ object PointingMath {
      * vectors rather than angles, so azimuth's wrap at north is not a jump.
      */
     internal fun smooth(previous: WorldVector?, next: WorldVector, alpha: Double): WorldVector =
-        if (previous == null) next else WorldVector(
+        if (!next.isFinite) previous ?: next else if (previous == null || !previous.isFinite) next else WorldVector(
             east = previous.east + alpha * (next.east - previous.east),
             north = previous.north + alpha * (next.north - previous.north),
             up = previous.up + alpha * (next.up - previous.up),
