@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1262" viewBox="0 0 1440 1262">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker></defs>
+<rect width="1440" height="1262" fill="#ffffff"/>
+<text x="30" y="30" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">Client: Android app (:androidApp) on Kotlin Multiplatform modules (:shared, :astro)</text>
+<rect x="20" y="42" width="1090" height="1172" rx="20" fill="none" stroke="#222" stroke-width="1.6"/>
+<text x="36" y="66" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222"></text>
+<rect x="40" y="58" width="1050" height="372" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="56" y="82" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">UI layer  (Compose screens in :androidApp, ViewModels in :shared)</text>
+<rect x="60" y="96" width="1020" height="44" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="570.0" y="122.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Navigator: AstroPlannerNavigation (Navigation 3 back stack of saved keys)</text>
+<rect x="60" y="178" width="150" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="135.0" y="209.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Sky Tonight</text>
+<text x="135.0" y="226.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Screen</text>
+<rect x="60" y="296" width="150" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="135.0" y="324.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">SkyTonight</text>
+<text x="135.0" y="341.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">ViewModel</text>
+<path d="M135,140 L135,176" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M135,296 L135,250" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="228" y="178" width="150" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="303.0" y="200.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Object Details</text>
+<text x="303.0" y="217.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Screen</text>
+<text x="303.0" y="235.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">+ full-screen chart</text>
+<rect x="228" y="296" width="150" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="303.0" y="324.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">ObjectDetails</text>
+<text x="303.0" y="341.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">ViewModel</text>
+<path d="M303,140 L303,176" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M303,296 L303,250" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="396" y="178" width="150" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="471.0" y="209.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Field of View</text>
+<text x="471.0" y="226.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Screen</text>
+<rect x="396" y="296" width="150" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="471.0" y="324.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">FieldOfView</text>
+<text x="471.0" y="341.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">ViewModel</text>
+<path d="M471,140 L471,176" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M471,296 L471,250" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="564" y="178" width="150" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="639.0" y="200.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Polar Alignment</text>
+<text x="639.0" y="217.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Screen</text>
+<text x="639.0" y="235.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">+ Polaris clock tab</text>
+<rect x="564" y="296" width="150" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="639.0" y="324.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">PolarAlignment</text>
+<text x="639.0" y="341.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">ViewModel</text>
+<path d="M639,140 L639,176" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M639,296 L639,250" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="732" y="178" width="150" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="807.0" y="209.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Settings</text>
+<text x="807.0" y="226.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Screen</text>
+<rect x="732" y="296" width="150" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="807.0" y="324.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Settings</text>
+<text x="807.0" y="341.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">ViewModel</text>
+<path d="M807,140 L807,176" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M807,296 L807,250" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="920" y="178" width="160" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1000.0" y="200.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Camera Preview</text>
+<text x="1000.0" y="217.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">CameraX</text>
+<text x="1000.0" y="235.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">(polar alignment)</text>
+<rect x="920" y="296" width="160" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1000.0" y="315.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Image Loader</text>
+<text x="1000.0" y="332.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Coil</text>
+<text x="1000.0" y="350.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">memory + disk cache</text>
+<text x="60" y="395" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#555">State flows up the page from ViewModel to Screen as one immutable StateFlow; user events go back as ViewModel calls.</text>
+<rect x="60" y="440" width="1020" height="40" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="570.0" y="464.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Dependency Injection: Koin modules in :shared/di (constructor injection; platformModule per OS)</text>
+<rect x="40" y="492" width="680" height="124" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="56" y="516" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">Domain layer  (:shared)</text>
+<rect x="60" y="530" width="200" height="66" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="160.0" y="559.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">ComputeSkyTonight</text>
+<text x="160.0" y="576.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">UseCase</text>
+<rect x="280" y="530" width="200" height="66" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="380.0" y="559.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">ComputeObjectNight</text>
+<text x="380.0" y="576.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">UseCase</text>
+<rect x="500" y="530" width="200" height="66" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="600.0" y="550.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Nights</text>
+<text x="600.0" y="567.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">SolarSystemObjects</text>
+<text x="600.0" y="585.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">shared night rules</text>
+<rect x="760" y="510" width="300" height="96" rx="10" fill="#f4f4f4" stroke="#222" stroke-width="1.4"/>
+<text x="910.0" y="536.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">:astro module</text>
+<text x="910.0" y="554.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Sky, FieldOfViewMath</text>
+<text x="910.0" y="571.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">on vendored Astronomy Engine</text>
+<text x="910.0" y="589.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">(pure Kotlin, no app dependencies)</text>
+<path d="M760,563 L702,563" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M370,530 L370,482" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M1085,630 L1085,482" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="40" y="630" width="1050" height="570" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="56" y="654" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">Data layer  (:shared; repositories are public interfaces, everything else internal)</text>
+<text x="60" y="684" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">Local data sources</text>
+<text x="400" y="684" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">Repositories</text>
+<text x="630" y="684" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">Remote and device data sources</text>
+<rect x="400" y="702" width="200" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="500.0" y="723.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">DeepSkyObject</text>
+<text x="500.0" y="740.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Repository</text>
+<rect x="190" y="702" width="180" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="280.0" y="731.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">DeepSkyObjectDao</text>
+<path d="M370,727.0 L398,727.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M160,727.0 L188,727.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="630" y="702" width="220" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="740.0" y="723.425" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">DeepSkyObject</text>
+<text x="740.0" y="739.675" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">NetworkDataSource</text>
+<path d="M630,727.0 L602,727.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="400" y="774" width="200" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="500.0" y="795.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">ObjectImage</text>
+<text x="500.0" y="812.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Repository</text>
+<rect x="190" y="774" width="180" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="280.0" y="803.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">ObjectImageDao</text>
+<path d="M370,799.0 L398,799.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M160,799.0 L188,799.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="630" y="774" width="220" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="740.0" y="795.425" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">ImageManifest</text>
+<text x="740.0" y="811.675" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">NetworkDataSource</text>
+<path d="M630,799.0 L602,799.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="400" y="846" width="200" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="500.0" y="867.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Site</text>
+<text x="500.0" y="884.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Repository</text>
+<rect x="190" y="846" width="180" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="280.0" y="875.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">SiteDao</text>
+<path d="M370,871.0 L398,871.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M160,871.0 L188,871.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="630" y="846" width="220" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="740.0" y="867.425" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">DeviceLocation</text>
+<text x="740.0" y="883.675" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">DataSource (fused)</text>
+<path d="M630,871.0 L602,871.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="400" y="918" width="200" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="500.0" y="939.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Equipment</text>
+<text x="500.0" y="956.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Repository</text>
+<rect x="190" y="918" width="180" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="280.0" y="947.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">EquipmentDao</text>
+<path d="M370,943.0 L398,943.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M160,943.0 L188,943.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="400" y="990" width="200" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="500.0" y="1011.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">ObservingPreferences</text>
+<text x="500.0" y="1028.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Repository</text>
+<rect x="190" y="990" width="180" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="280.0" y="1019.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">ObservingPreferencesDao</text>
+<path d="M370,1015.0 L398,1015.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M160,1015.0 L188,1015.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="400" y="1062" width="200" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="500.0" y="1083.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Pointing</text>
+<text x="500.0" y="1100.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Repository</text>
+<rect x="630" y="1062" width="220" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="740.0" y="1083.425" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">DeviceOrientation</text>
+<text x="740.0" y="1099.675" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">DataSource</text>
+<path d="M630,1087.0 L602,1087.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="400" y="1134" width="200" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="500.0" y="1155.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">SkyImageSource</text>
+<text x="500.0" y="1172.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">builds SkyView image URLs</text>
+<rect x="190" y="1062" width="180" height="50" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="280.0" y="1083.425" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">MagneticDeclination</text>
+<text x="280.0" y="1099.675" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">DataSource (WMM)</text>
+<path d="M370,1087.0 L398,1087.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M60,714 a50,12 0 0,1 100,0 V1028 a50,12 0 0,1 -100,0 Z" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<path d="M60,714 a50,12 0 0,0 100,0" fill="none" stroke="#222" stroke-width="1.4"/>
+<text x="110" y="831.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">AstroPlanner</text>
+<text x="110" y="849.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">DB</text>
+<text x="110" y="867.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222"></text>
+<text x="110" y="885.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">Room</text>
+<text x="110" y="903.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">(SQLite)</text>
+<text x="110" y="921.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">schema 5</text>
+<rect x="880" y="702" width="190" height="122" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="975.0" y="741.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">HttpClient</text>
+<text x="975.0" y="759.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222">Ktor + OkHttp engine</text>
+<text x="975.0" y="776.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">JSON, 30 s timeout,</text>
+<text x="975.0" y="794.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">no retries or auth</text>
+<path d="M880,727.0 L852,727.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M880,799.0 L852,799.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="1160" y="90" width="220" height="60" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1270.0" y="116.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Sentry</text>
+<text x="1270.0" y="133.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">crash reports, R8 mappings</text>
+<path d="M1110,120 L1158,120" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1118" y="112" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">https</text>
+<rect x="1160" y="280" width="220" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1270.0" y="308.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">NASA SkyView</text>
+<text x="1270.0" y="325.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">DSS survey cut-outs (JPEG)</text>
+<path d="M1160,312 L1082,312" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1114" y="304" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">https</text>
+<rect x="1160" y="510" width="220" height="66" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1270.0" y="530.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Cloudinary</text>
+<text x="1270.0" y="547.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">images.json manifest</text>
+<text x="1270.0" y="565.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">+ object photos (CDN)</text>
+<path d="M1160,532 L1130,532 L1130,340 L1082,340" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1136" y="450" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">https</text>
+<path d="M1160,556 L1145,556 L1145,722 L1072,722" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="1160" y="784" width="220" height="66" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1270.0" y="804.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">AstroPlannerData</text>
+<text x="1270.0" y="821.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">GitHub Pages</text>
+<text x="1270.0" y="839.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">mobile/dso.json</text>
+<path d="M1160,812 L1072,812" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1114" y="804" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">https</text>
+<rect x="1150" y="900" width="240" height="270" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="1166" y="924" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222"></text>
+<text x="1166" y="924" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Phone hardware</text>
+<rect x="1170" y="938" width="200" height="56" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1270.0" y="962.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Location</text>
+<text x="1270.0" y="979.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">fused location provider</text>
+<rect x="1170" y="1010" width="200" height="56" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1270.0" y="1034.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Motion sensors</text>
+<text x="1270.0" y="1051.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">rotation vector</text>
+<rect x="1170" y="1082" width="200" height="56" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1270.0" y="1106.15" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Camera</text>
+<text x="1270.0" y="1123.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">back camera</text>
+<path d="M1170,966 L1132,966 L1132,871.0 L852,871.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M1170,1038 L1124,1038 L1124,1087.0 L852,1087.0" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M1370,1110 L1410,1110 L1410,213 L1082,213" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+</svg>
