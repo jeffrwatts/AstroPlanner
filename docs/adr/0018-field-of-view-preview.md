@@ -40,7 +40,10 @@ The work is split in two phases (#34):
   The screen reads out the frame's centre (RA/Dec) and the camera angle as a position angle
   (from north through east), the figure capture software asks for.
 - **Contrast is applied on the device.** The served image is flat grey; a black-point stretch
-  darkens the sky, so a single image serves every preference.
+  darkens the sky, so a single image serves every preference. The sky's grey level differs per
+  field (SkyView's log scaling follows each image's own range), so it is measured once per image
+  from a downsampled copy, off the main thread (`ImageStretch` in `:astro`); the slider maps
+  contrast to a black point just under that level and recomputes nothing.
 - **Coil fetches and caches the image**, as it does the photos (ADR 0016): memory and disk
   cache, keyed by URL. Positions are rounded so the same object always gives the same URL. The
   app's image loader allows a minute to read, past OkHttp's 10-second default, and every image
