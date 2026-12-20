@@ -18,8 +18,9 @@ permissions:
   contents: read
 
 jobs:
-  # Marks the merged pull request, and the issues it closes, as merged and being released. The
-  # status jobs are separate so the job that holds the signing secrets keeps a read-only token.
+  # Marks the merged pull request, and the issues it closes, as being released (pipeline-merged.yml
+  # marked them merged). The status jobs are separate so the job that holds the signing secrets
+  # keeps a read-only token.
   status-start:
     name: Pipeline status
     if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push'
@@ -41,15 +42,12 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - name: Merged, release started
+      - name: Release started
+        if: env.CI_OK == 'true'
         run: |
           pr=$(.github/scripts/pipeline.sh pr-for-sha "$SHA")
           [ -n "$pr" ] || { echo "No merged pull request for $SHA"; exit 0; }
-          .github/scripts/pipeline.sh pr "$pr" merged done "${SHA:0:7} on main" \
-            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA"
-          if [ "$CI_OK" = true ]; then
-            .github/scripts/pipeline.sh pr "$pr" released running "Building the signed bundle" "$RUN_URL"
-          fi
+          .github/scripts/pipeline.sh pr "$pr" released running "Building the signed bundle" "$RUN_URL"
 
   internal:
     name: Build and upload to internal track

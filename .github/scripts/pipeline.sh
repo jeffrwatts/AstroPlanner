@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Keeps one "Pipeline" comment on an issue or pull request up to date, so the state of a piece
-# of work can be read in one place. Called by the agent, review and release workflows.
+# Keeps a "Pipeline" checklist at the top of an issue's or pull request's description up to date,
+# so the state of a piece of work is the first thing on its page. Called by the agent, review,
+# merge and release workflows.
 # Design: docs/agentic-workflow.md, "Following the pipeline".
 #
 #   pipeline.sh set <number> <step> <state> [text] [url]   update one step on an issue or PR
@@ -13,19 +14,20 @@
 # Steps:  reported triage plan build pr ci review approval merged released
 # States: pending running waiting done failed skipped
 #
-# The comment carries its own state as base64 JSON in an HTML comment, so each workflow reads
-# what the others wrote. Editing a comment sends no notification; `notify` is used only when
+# The checklist sits between two HTML-comment markers; the rest of the description is left as
+# written. It carries its own state as base64 JSON in the opening marker, so each workflow reads
+# what the others wrote. Editing a description sends no notification; `notify` is used only when
 # the owner has something to do. Needs GITHUB_REPOSITORY, GH_TOKEN, and for notify
 # GITHUB_REPOSITORY_OWNER. Times are shown in $PIPELINE_TIMEZONE (default UTC).
 set -euo pipefail
 
 REPO="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 MARKER="pipeline-status"
-BOT="github-actions[bot]"
+END_MARKER="<!-- /pipeline-status -->"
 DOC_URL="${GITHUB_SERVER_URL:-https://github.com}/$REPO/blob/main/docs/agentic-workflow.md#following-the-pipeline"
 export TZ="${PIPELINE_TIMEZONE:-UTC}"
 
-# Which steps a new comment lists before any of them has happened.
+# Which steps a new checklist lists before any of them has happened.
 template() {
   case "$1" in
     crash)    echo '["reported","triage","build","pr","ci","review","merged","released"]' ;;
@@ -37,11 +39,13 @@ template() {
   esac
 }
 
+# Reads the issue or pull request JSON (from the issues API) on stdin.
 kind_of() {
-  local item labels
-  item=$(gh api "repos/$REPO/issues/$1")
+  local item labels number
+  item=$(cat)
   if [ "$(jq -r '.pull_request != null' <<< "$item")" = true ]; then
-    case "$(gh api "repos/$REPO/pulls/$1" --jq .head.ref)" in
+    number=$(jq -r .number <<< "$item")
+    case "$(gh api "repos/$REPO/pulls/$number" --jq .head.ref)" in
       agent/*) echo agent-pr ;;
       *) echo pr ;;
     esac
@@ -54,13 +58,6 @@ kind_of() {
     *" feature "*) echo feature ;;
     *) echo task ;;
   esac
-}
-
-# Prints "<comment id> <base64 state>" for the status comment, or nothing.
-find_comment() {
-  gh api --paginate "repos/$REPO/issues/$1/comments" --jq \
-    ".[] | select(.user.login == \"$BOT\") | select(.body | startswith(\"<!-- $MARKER \"))
-      | \"\(.id) \(.body | capture(\"<!-- $MARKER (?<s>[A-Za-z0-9+/=]+) -->\").s)\"" | awk 'NR == 1'
 }
 
 render() {
@@ -79,7 +76,8 @@ render() {
           + (if $e.at then " · " + ($e.at | strflocaltime("%b %d %H:%M %Z")) else "" end))
     | "<!-- '"$MARKER"' " + ($state | tojson | @base64) + " -->\n"
       + "**Pipeline**\n\n" + join("\n")
-      + "\n\n<sub>Kept up to date by the agent workflows. [How to read this](" + $doc + ")</sub>"
+      + "\n\n<sub>Kept up to date by the agent workflows. [How to read this](" + $doc + ")</sub>\n\n---\n"
+      + "'"$END_MARKER"'"
   '
 }
 
@@ -92,25 +90,26 @@ one_line() {
 }
 
 cmd_set() {
-  local number="$1" step="$2" state="$3" text url found id json body
+  local number="$1" step="$2" state="$3" text url item json block
   text=$(one_line "${4:-}")
   url="${5:-}"
-  found=$(find_comment "$number")
-  if [ -n "$found" ]; then
-    id="${found%% *}"
-    json=$(jq -rn --arg b "${found#* }" '$b | @base64d')
-  else
-    id=""
-    json=$(jq -cn --argjson t "$(template "$(kind_of "$number")")" '{template: $t, steps: {}}')
+  item=$(gh api "repos/$REPO/issues/$number")
+  json=$(jq -r '(.body // "") | capture("<!-- '"$MARKER"' (?<s>[A-Za-z0-9+/=]+) -->").s // empty | @base64d' <<< "$item")
+  if [ -z "$json" ]; then
+    json=$(jq -cn --argjson t "$(template "$(kind_of <<< "$item")")" '{template: $t, steps: {}}')
   fi
   json=$(jq -c --arg step "$step" --arg state "$state" --arg text "$text" --arg url "$url" \
     '.steps[$step] = {state: $state, text: $text, url: $url, at: now}' <<< "$json")
-  body=$(render <<< "$json")
-  if [ -n "$id" ]; then
-    gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
-  else
-    gh api "repos/$REPO/issues/$number/comments" -f body="$body" > /dev/null
-  fi
+  block=$(render <<< "$json")
+  # Replace the block at the top, or put a new one above the description.
+  jq -n --arg block "$block" --arg end "$END_MARKER" --arg start "<!-- $MARKER " \
+    --argjson item "$item" '
+      ($item.body // "") as $body
+      | ($body | split($end)) as $parts
+      | {body: (if ($parts | length) > 1
+          then ($parts[0] | split($start)[0]) + $block + ($parts[1:] | join($end))
+          else $block + "\n\n" + $body end)}' \
+    | gh api -X PATCH "repos/$REPO/issues/$number" --input - > /dev/null
 }
 
 cmd_issues_for_pr() {
