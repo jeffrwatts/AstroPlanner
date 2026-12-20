@@ -20,6 +20,19 @@ merges, and every merge to `main` ships to the Play internal track.
 
 ## Flow
 
+The two most common paths, step by step: who acts, what happens, and which step of the
+[Pipeline checklist](#following-the-pipeline) it updates.
+
+![A crash in the field: phone, Sentry, Crash triage, Builder, CI, Reviewer, you merge, Release](images/pipeline-crash.svg)
+
+![A feature request: you, Planner, you approve the plan, Builder, CI, Reviewer, your approval for architecture, you merge, Release](images/pipeline-feature.svg)
+
+The systems involved, and what starts each step:
+
+![Systems and triggers: phones, Sentry and you around GitHub; Anthropic, Google Play and later Apple on the right](images/pipeline-systems.svg)
+
+Every path, including research and conversations:
+
 ```mermaid
 flowchart TD
     subgraph INPUTS["Input points"]
