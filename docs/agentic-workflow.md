@@ -4,8 +4,9 @@ How work enters AstroPlanner, which agents act on it, where people decide, and h
 reaches testers' phones. The decision behind this design is
 [ADR 0011](adr/0011-agent-roles-and-workflow.md).
 
-> **Status:** the four agents exist (`.github/workflows/agent-*.yml`). The conversation lane
-> lands later; [Build order](#build-order) shows what exists today, and [Setup](#setup) lists
+> **Status:** the four agents exist (`.github/workflows/agent-*.yml`), and each issue and pull
+> request shows its progress in one comment ([Following the pipeline](#following-the-pipeline)).
+> The conversation lane lands later; [Build order](#build-order) shows what exists today, and [Setup](#setup) lists
 > the one-time steps.
 
 ## The idea in one paragraph
@@ -147,6 +148,85 @@ the Claude App's token: a merge made with the workflow's own token would not sta
 so no release would follow. The `main` ruleset requires CI and `agent-review`; no agent can push
 to `main`.
 
+## Following the pipeline
+
+Each issue and pull request that the pipeline touches gets one **Pipeline** comment, near the
+top, that the workflows edit in place as each step starts and ends. Read it there instead of
+switching between the pull request and the Actions tab.
+
+```
+Pipeline
+
+- ✅ Reported: By Sentry · details · Dec 20 14:02 HST
+- ✅ Triage: A NaN correction reaches roundToInt() in Guidance … · details · Dec 20 14:03 HST
+- 🔄 Build: Writing a failing test, then the fix · details · Dec 20 14:04 HST
+- ⏳ Pull request
+- ⏳ CI
+- ⏳ Review
+- ⏳ Merged
+- ⏳ Released to Play internal
+```
+
+| Icon | Meaning |
+|---|---|
+| ⏳ | Not started |
+| 🔄 | Running now |
+| ⏸️ | Waiting for a person: the text says what to do |
+| ✅ | Done |
+| ❌ | Failed: **details** opens the run or review |
+
+**Which steps a comment lists** depends on how the work started:
+
+| Started as | Steps |
+|---|---|
+| `crash` issue | Reported, Triage, Build, Pull request, CI, Review, Merged, Released |
+| `feature` issue | Plan, Build, Pull request, CI, Review, Merged, Released |
+| `research` issue | Plan |
+| `bug` or `chore` issue | Build, Pull request, CI, Review, Merged, Released |
+| Agent pull request | Build, CI, Review, Merged, Released |
+| Any other pull request | CI, Review, Merged, Released |
+
+**Owner approval** appears when the Reviewer marks a change architectural. Steps on a pull
+request are copied to every issue it closes, so the issue shows the whole story from report to
+release. A Builder/Reviewer round shows as the Review step failing with the requested changes and
+the Build step running again.
+
+**Who writes which step:**
+
+| Step | Written by |
+|---|---|
+| Reported, Triage | Crash triage |
+| Plan | Planner |
+| Build, Pull request | Builder; the Reviewer when it sends a pull request back |
+| CI, Review, Owner approval | Reviewer, when CI finishes; owner approval when you approve |
+| Merged, Released | Release workflow, in two small jobs beside the one that holds the signing secrets |
+
+The comment is written by `.github/scripts/pipeline.sh`, always the copy on `main`. It keeps its
+own state as base64 JSON in a hidden HTML comment, so each workflow reads what the others wrote.
+A status update that fails is logged as a warning and never stops the work itself, the
+`agent-review` gate or a hand-off. Two workflows that write the same comment at the same moment
+can lose one update; the next step's update shows the current state again.
+
+**Details.** Each run's Summary page opens with what the agent decided (the triage verdict, the
+review verdict and summary, the pull request the Builder opened), and the **details** links in
+the comment go to those runs. The `agent-review` status's **Details** link opens the Reviewer's
+run, whose Summary shows the full verdict.
+
+**Notifications.** Editing a comment notifies nobody, so the Pipeline comment stays quiet. A
+separate comment that mentions the owner is posted only when a person is needed or something
+reached testers:
+
+| When | Where |
+|---|---|
+| An agent run fails, or returns no verdict | The issue or pull request |
+| Crash triage or the Builder stops and needs a person | The issue |
+| An architectural change waits for approval | A review request on the pull request |
+| A release fails, or CI fails on `main` after a merge | The issues the pull request closes, or the pull request |
+| An issue's change reaches the internal track | The issues the pull request closes |
+
+Watch the repository as "Participating and @mentions", in GitHub Mobile too, and these are the
+notifications that arrive.
+
 ## Where you review
 
 In GitHub: on the web or in the GitHub mobile app. Open the pull request, read the description
@@ -183,6 +263,9 @@ with a spending limit if volume grows.
   default.)
 - The Builder cannot edit `.github/`, `.claude/` or `CLAUDE.md` (tool deny rules), so agent
   pull requests cannot change workflows, agent prompts or project rules.
+- Crash triage and the Reviewer start the Builder with the workflow token, so the Builder accepts
+  `github-actions[bot]` as the one starting it (`allowed_bots`). Only workflows in this
+  repository can act as that account; issue and comment triggers still require the owner.
 - **Known gap:** a pull request's own workflow can still set a commit status, including
   `agent-review`, with its workflow token. Only the owner and the Claude App can push branches,
   and the Builder cannot touch workflows, so this needs a person to add such a workflow. The
@@ -251,6 +334,8 @@ One-time steps, done by the owner:
    `main` ruleset.
 6. **Optional:** repository variable `AGENT_AUTO_MERGE` = `true`, and "Allow auto-merge" in the
    repository settings, once the agents' work has earned it.
+7. **Optional:** repository variable `PIPELINE_TIMEZONE`, a time zone name such as
+   `Pacific/Honolulu`, for the times in Pipeline comments. Without it they are in UTC.
 
 Issue and comment workflows run from `main`, so changes to the agents take effect once merged.
 

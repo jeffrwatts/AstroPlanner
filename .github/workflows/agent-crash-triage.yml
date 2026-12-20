@@ -31,6 +31,8 @@ jobs:
     env:
       ISSUE: ${{ github.event.issue.number }}
       SENTRY_ORG: island-skies-astro
+      PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,6 +40,16 @@ jobs:
           # The agent's git must use the Claude App token the action configures. A persisted
           # workflow token (read-only here) would take precedence and make pushes fail.
           persist-credentials: false
+
+      - name: Pipeline status
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          link=$(gh issue view "$ISSUE" --json body --jq .body \
+            | grep -oE 'https://[^ )]*sentry\.io/[^ )]*issues/[0-9]+/?' | head -1 || true)
+          .github/scripts/pipeline.sh set "$ISSUE" reported done "By Sentry" "$link"
+          .github/scripts/pipeline.sh set "$ISSUE" triage running "Reading the Sentry event and the code" "$RUN_URL"
 
       - name: Fetch the latest Sentry event
         env:
@@ -71,14 +83,46 @@ jobs:
             --json-schema '{"type":"object","properties":{"fixable":{"type":"boolean"},"summary":{"type":"string"}},"required":["fixable","summary"]}'
 
       - name: Hand off
+        id: handoff
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ steps.claude.outputs.structured_output }}
         run: |
+          # Status updates never block the hand-off.
+          pipeline() { .github/scripts/pipeline.sh "$@" || echo "::warning::Pipeline status update failed"; }
           result="${RESULT:-}"; [ -n "$result" ] || result='{}'
-          if [ "$(jq -r '.fixable // false' <<< "$result")" = true ]; then
+          summary=$(jq -r '.summary // ""' <<< "$result")
+          # "true", "false", or empty when there is no verdict (jq's // would also drop false).
+          fixable=$(jq -r 'if has("fixable") then .fixable | tostring else "" end' <<< "$result")
+          {
+            echo "### Crash triage: issue #$ISSUE"
+            echo
+            echo "Fixable in code: ${fixable:-no verdict}"
+            echo
+            echo "$summary"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$fixable" ]; then
+            # The agent run failed or returned nothing (this step runs even when it fails).
+            gh issue edit "$ISSUE" --add-label needs-human
+            pipeline set "$ISSUE" triage failed "The triage agent returned no verdict" "$RUN_URL"
+            pipeline notify "$ISSUE" "Crash triage returned no verdict on this issue." "$RUN_URL"
+          elif [ "$fixable" = true ]; then
             gh workflow run agent-build.yml -f number="$ISSUE" -f mode=fix
+            pipeline set "$ISSUE" triage done "$summary" "$RUN_URL"
+            pipeline set "$ISSUE" build running "Handed to the Builder"
           else
             gh issue edit "$ISSUE" --add-label needs-human
+            pipeline set "$ISSUE" triage done "$summary" "$RUN_URL"
+            pipeline set "$ISSUE" build waiting "Needs a person: not fixable in code by an agent"
+            pipeline notify "$ISSUE" "Crash triage could not hand this crash to the Builder; it needs a person." "$RUN_URL"
           fi
+
+      # The hand-off reports the agent's own failures; this covers the hand-off failing.
+      - name: Pipeline status (failed)
+        if: failure() && steps.handoff.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/pipeline.sh set "$ISSUE" triage failed "The Crash triage run failed" "$RUN_URL"
+          .github/scripts/pipeline.sh notify "$ISSUE" "Crash triage failed on this issue." "$RUN_URL"

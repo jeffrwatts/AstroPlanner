@@ -51,6 +51,7 @@ jobs:
       HEAD_REF: ${{ github.event.workflow_run.head_branch }}
       OWNER: ${{ github.repository_owner }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
     steps:
       - name: Mark review pending
         id: start
@@ -87,6 +88,21 @@ jobs:
           # The agent's git must use the Claude App token the action configures. A persisted
           # workflow token would take precedence over it.
           persist-credentials: false
+
+      # This checkout is main, so the status script is main's copy, never the pull request's.
+      - name: Pipeline status
+        if: steps.start.outputs.skip != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          CI_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          case "$CI_CONCLUSION" in
+            success) .github/scripts/pipeline.sh pr "$PR" ci done "Passed" "$CI_URL" ;;
+            *)       .github/scripts/pipeline.sh pr "$PR" ci failed "CI $CI_CONCLUSION" "$CI_URL" ;;
+          esac
+          .github/scripts/pipeline.sh pr "$PR" review running "The Reviewer agent is reviewing" "$RUN_URL"
 
       - name: Fetch the pull request's commits (not checked out)
         if: steps.start.outputs.skip != 'true'
@@ -133,8 +149,21 @@ jobs:
           architecture=$(jq -r '.architecture // false' <<< "$result")
           summary=$(jq -r '.summary // ""' <<< "$result")
 
+          # Status updates never block the verdict.
+          pipeline() { .github/scripts/pipeline.sh pr "$PR" "$@" || echo "::warning::Pipeline status update failed"; }
+          notify() { .github/scripts/pipeline.sh notify "$PR" "$@" || echo "::warning::Notification failed"; }
+          {
+            echo "### Reviewer: pull request #$PR"
+            echo
+            echo "Verdict: \`${verdict:-none}\` · architectural (Reviewer's judgment): \`$architecture\`"
+            echo
+            echo "$summary"
+          } >> "$GITHUB_STEP_SUMMARY"
+
           if [ -z "$verdict" ]; then
             status error "The Reviewer returned no verdict. Rerun this workflow or review manually."
+            pipeline review failed "The Reviewer returned no verdict" "$RUN_URL"
+            notify "The Reviewer returned no verdict. Rerun it or review manually." "$RUN_URL"
             exit 0
           fi
 
@@ -155,14 +184,17 @@ jobs:
 
           if [ "$verdict" = request_changes ]; then
             status failure "Changes requested: $summary"
+            pipeline review failed "Changes requested: $summary" "$RUN_URL"
             if [[ "$HEAD_REF" == agent/* ]]; then
               rounds=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
                 | jq -s '[add[] | select(.user.login == "github-actions[bot]") | select(.body | contains("\"verdict\":\"request_changes\""))] | length')
               if [ "$rounds" -le 3 ]; then
                 gh workflow run agent-build.yml -f number="$PR" -f mode=revise
+                pipeline build running "Round $((rounds + 1)): sent back to the Builder"
               else
                 gh pr edit "$PR" --add-label needs-human
                 gh pr comment "$PR" --body "Three review rounds without agreement. Over to @$OWNER." > /dev/null
+                pipeline build waiting "Needs a person: three review rounds without agreement"
               fi
             fi
             exit 0
@@ -173,21 +205,35 @@ jobs:
             owner_approved=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" \
               | jq -s --arg o "$OWNER" --arg sha "$SHA" \
                 '[add[] | select(.user.login == $o and .commit_id == $sha)] | last | .state == "APPROVED"')
+            pipeline review done "Approved, architectural change: $summary" "$RUN_URL"
             if [ "$owner_approved" = true ]; then
               status success "Approved by the Reviewer agent and the owner"
+              pipeline approval done "Approved by @$OWNER"
             else
               status pending "Architectural change: waiting for @$OWNER to approve"
+              # Requesting the owner's review is the notification.
               gh pr edit "$PR" --add-reviewer "$OWNER" || true
+              pipeline approval waiting "Waiting for @$OWNER to approve the pull request"
             fi
             exit 0
           fi
 
           status success "Approved by the Reviewer agent"
+          pipeline review done "Approved: $summary" "$RUN_URL"
           if [ "$AUTO_MERGE" = true ] && [[ "$HEAD_REF" == agent/* ]] && [ -n "$APP_TOKEN" ]; then
             # Enabled with the Claude App's token: a merge made with the workflow token would
             # not start CI on main, so no release would follow.
             GH_TOKEN="$APP_TOKEN" gh pr merge "$PR" --auto --squash
           fi
+
+      - name: Pipeline status (failed)
+        if: failure() && steps.start.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -x .github/scripts/pipeline.sh ] || { echo "No status script: the run failed before checkout"; exit 0; }
+          .github/scripts/pipeline.sh pr "$PR" review failed "The Reviewer run failed" "$RUN_URL"
+          .github/scripts/pipeline.sh notify "$PR" "The Reviewer run failed." "$RUN_URL"
 
   owner-approval:
     # Turns agent-review green on an architectural pull request once the owner approves it,
@@ -199,15 +245,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      pull-requests: read
-      issues: read
+      contents: read
+      pull-requests: write # the pipeline status comment
+      issues: write # the pipeline status comment
       statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
     steps:
+      # The status script from main, never from the pull request under review.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Set agent-review status
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
@@ -218,6 +273,8 @@ jobs:
           if [ "$latest" = approve ]; then
             gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context=agent-review \
               -f description="Approved by the Reviewer agent and the owner" > /dev/null
+            .github/scripts/pipeline.sh pr "$PR" approval done "Approved by @$GITHUB_REPOSITORY_OWNER" \
+              || echo "::warning::Pipeline status update failed"
           else
             echo "The Reviewer's latest verdict on this commit is '$latest'; agent-review is unchanged."
           fi
