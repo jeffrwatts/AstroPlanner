@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
-import coil3.toBitmap
 import coil3.request.ImageRequest
 import coil3.size.Size as CoilSize
 import com.jeffrwatts.astroplanner.android.R
@@ -74,8 +73,6 @@ import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.fieldofview.Framing
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImage
 import org.koin.compose.viewmodel.koinViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.koin.core.parameter.parametersOf
 import kotlin.math.roundToInt
 
@@ -173,9 +170,9 @@ private fun SkyView(
     // The sky's grey level in this image, measured once after it loads (off the main thread);
     // the slider then only maps contrast to a black point and never recomputes it.
     var background by remember(request) { mutableStateOf<Double?>(null) }
-    val loadedImage = (painterState as? AsyncImagePainter.State.Success)?.result?.image
-    LaunchedEffect(loadedImage) {
-        if (loadedImage != null) background = withContext(Dispatchers.Default) { measureBackground(loadedImage) }
+    val loaded = painterState is AsyncImagePainter.State.Success
+    LaunchedEffect(request, loaded) {
+        if (loaded) background = SkyBackground.measure(context, image.url)
     }
 
     Box(
@@ -192,8 +189,7 @@ private fun SkyView(
         Canvas(Modifier.fillMaxSize()) {
             viewWidth = size.width
             drawRect(Color.Black)
-            val loaded = painterState as? AsyncImagePainter.State.Success
-            if (loaded != null) drawSkyImage(painter, image, framing, uiState.contrast, background)
+            if (loaded) drawSkyImage(painter, image, framing, uiState.contrast, background)
             uiState.activeSetup?.let { setup ->
                 val scale = framing.pixelsPerDegree(size.width).toFloat()
                 val w = (setup.fieldOfView.widthDegrees * scale).toFloat()
@@ -265,18 +261,6 @@ private fun stretchFilter(contrast: Float, background: Double?): ColorFilter? {
         ),
     )
 }
-
-/** The sky's grey level (0–255) from a downsampled copy of [image]; null if it can't be read. */
-private fun measureBackground(image: coil3.Image): Double? = runCatching {
-    val bitmap = image.toBitmap(width = SAMPLE_SIDE, height = SAMPLE_SIDE)
-    val pixels = IntArray(bitmap.width * bitmap.height)
-    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-    val histogram = IntArray(256)
-    for (p in pixels) histogram[(((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF)) / 3]++
-    ImageStretch.backgroundLevel(histogram)
-}.getOrNull()
-
-private const val SAMPLE_SIDE = 256
 
 /** N and E arms at right angles in the top-left corner, turning and mirroring with the image. */
 private fun DrawScope.drawCompass(framing: Framing, textMeasurer: TextMeasurer, color: Color) {
