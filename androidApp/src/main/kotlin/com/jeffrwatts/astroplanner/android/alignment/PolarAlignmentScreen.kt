@@ -313,7 +313,7 @@ private fun DrawScope.drawMarker(
         drawLine(color, tip, base + normal, strokeWidth = 4.dp.toPx())
         drawLine(color, tip, base - normal, strokeWidth = 4.dp.toPx())
         drawLine(color, tip, tip - Offset(cos(angle), sin(angle)) * (back * 2), strokeWidth = 4.dp.toPx())
-        val text = textMeasurer.measure("$label ${hypot(correction.turnDegrees, correction.raiseDegrees).roundToInt()}°", style)
+        val text = textMeasurer.measure("$label ${hypot(correction.turnDegrees, correction.raiseDegrees).roundOrZero()}°", style)
         val labelAt = tip - Offset(cos(angle), sin(angle)) * (back * 2 + 24.dp.toPx())
         drawText(text, topLeft = labelAt - Offset(text.size.width / 2f, text.size.height / 2f))
     }
@@ -333,8 +333,8 @@ private fun Guidance(uiState: PolarAlignmentUiState, onOpenSettings: () -> Unit)
             color = ON_TARGET,
         )
         else -> uiState.correction?.let { c ->
-            val turn = abs(c.turnDegrees).roundToInt()
-            val raise = abs(c.raiseDegrees).roundToInt()
+            val turn = abs(c.turnDegrees).roundOrZero()
+            val raise = abs(c.raiseDegrees).roundOrZero()
             Column {
                 Text(
                     when {
@@ -392,3 +392,6 @@ private const val POOR_HEADING_DEGREES = 10.0
 private val GUIDE_RED = Color(0xFFFF5252)
 private val ON_TARGET = Color(0xFF69F0AE)
 private val POLARIS_COLOR = Color(0xFFFFE082)
+
+/** Rounds for display; a non-finite value (which the ViewModel already filters out) shows as 0 instead of throwing. */
+private fun Double.roundOrZero(): Int = if (isFinite()) roundToInt() else 0

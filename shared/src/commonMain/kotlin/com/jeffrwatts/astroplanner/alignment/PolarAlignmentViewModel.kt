@@ -114,6 +114,7 @@ class PolarAlignmentViewModel(
         }
         val correction = if (reading != null && pole != null) {
             PointingMath.correction(HorizontalDirection(reading.altitudeDegrees, reading.azimuthDegrees), pole)
+                .takeIf { it.turnDegrees.isFinite() && it.raiseDegrees.isFinite() }
         } else {
             null
         }
