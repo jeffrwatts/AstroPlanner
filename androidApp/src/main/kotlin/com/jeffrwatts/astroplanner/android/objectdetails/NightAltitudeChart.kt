@@ -24,11 +24,13 @@ import com.jeffrwatts.astroplanner.android.theme.SkyColors
 import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.HOUR
 import com.jeffrwatts.astroplanner.android.ui.at
+import com.jeffrwatts.astroplanner.objectdetails.ChartEventKind
 import com.jeffrwatts.astroplanner.objectdetails.ObjectNight
+import com.jeffrwatts.astroplanner.objectdetails.chartEvents
+import com.jeffrwatts.astroplanner.objectdetails.hourTicks
+import kotlinx.datetime.toKotlinTimeZone
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 private const val MIN_ALTITUDE = -90.0
@@ -58,7 +60,7 @@ fun NightAltitudeChart(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val labelStyle = TextStyle(fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
-    val hourTicks = remember(night, zone) { hourTicks(night, zone) }
+    val hourTicks = remember(night, zone) { night.hourTicks(zone.toKotlinTimeZone()) }
     // Margins fit the labels, which grow with the phone's font-size setting.
     val gap = with(density) { 6.dp.toPx() }
     val leftPad = ALTITUDE_GRID.maxOf { textMeasurer.measure("${it.toInt()}°", labelStyle).size.width } + gap
@@ -90,10 +92,10 @@ fun NightAltitudeChart(
         val hourWidth = width / ((night.chartEnd - night.chartStart).inWholeMinutes / 60f)
         val labelWidth = textMeasurer.measure("12 AM", labelStyle).size.width + gap * 2
         val step = listOf(1, 2, 3, 4, 6).firstOrNull { it * hourWidth >= labelWidth } ?: 6
-        hourTicks.filter { it.hour % step == 0 }.forEach { (time, _, text) ->
-            val xx = x(time)
+        hourTicks.filter { it.hour % step == 0 }.forEach { tick ->
+            val xx = x(tick.time)
             drawLine(Color.White.copy(alpha = 0.12f), Offset(xx, top), Offset(xx, bottom), strokeWidth = thin)
-            val label = textMeasurer.measure(text, labelStyle)
+            val label = textMeasurer.measure(tick.time.at(zone).format(HOUR), labelStyle)
             drawText(label, topLeft = Offset((xx - label.size.width / 2f).coerceIn(left, size.width - label.size.width), bottom + (bottomPad - label.size.height) / 2f))
         }
 
@@ -116,8 +118,6 @@ fun NightAltitudeChart(
 
 /** Words for the event labels, from string resources. */
 class EventLabels(val meridian: String, val rising: String, val setting: String, val minimum: String)
-
-private data class ChartEvent(val time: Instant, val altitude: Double, val name: String)
 
 /**
  * The minimum-altitude line, then each event: a dotted line from the object's track down to the
@@ -145,21 +145,20 @@ private fun DrawScope.drawEvents(
     val minimumLabel = textMeasurer.measure(labels.minimum.format(minimum.roundToInt()), labelStyle.copy(color = faint))
     drawText(minimumLabel, topLeft = Offset(left + width - minimumLabel.size.width - 4f, minimumY - minimumLabel.size.height - 2f))
 
-    val events = buildList {
-        night.transitInChart?.let { add(ChartEvent(it, night.transitAltitudeDegrees, labels.meridian)) }
-        night.minimumAltitudeCrossings.forEach {
-            add(ChartEvent(it.time, minimum, (if (it.isRising) labels.rising else labels.setting).format(minimum.roundToInt())))
-        }
-    }.sortedBy { it.time }
     val dotted = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
     var previousRight = Float.NEGATIVE_INFINITY
     var lifted = false
-    events.forEach { event ->
+    night.chartEvents().forEach { event ->
         val xx = x(event.time)
-        val yy = y(event.altitude)
+        val yy = y(event.altitudeDegrees)
         drawLine(Color.White.copy(alpha = 0.55f), Offset(xx, yy), Offset(xx, bottom), strokeWidth = thin * 1.5f, pathEffect = dotted)
         drawCircle(SkyColors.ObjectTrack, radius = thin * 4, center = Offset(xx, yy))
-        val text = textMeasurer.measure("${event.name}\n${event.time.at(zone).format(CLOCK)}", labelStyle)
+        val name = when (event.kind) {
+            ChartEventKind.MERIDIAN -> labels.meridian
+            ChartEventKind.RISES_ABOVE_MINIMUM -> labels.rising.format(minimum.roundToInt())
+            ChartEventKind.SETS_BELOW_MINIMUM -> labels.setting.format(minimum.roundToInt())
+        }
+        val text = textMeasurer.measure("$name\n${event.time.at(zone).format(CLOCK)}", labelStyle)
         val labelLeft = (xx - text.size.width / 2f).coerceIn(left, left + width - text.size.width)
         lifted = labelLeft < previousRight && !lifted
         val lift = if (lifted) text.size.height + 6f else 0f
@@ -176,21 +175,4 @@ private fun DrawScope.track(points: List<Offset>, color: Color, width: Float) {
         points.drop(1).forEach { lineTo(it.x, it.y) }
     }
     drawPath(path, color, style = Stroke(width = width))
-}
-
-private data class HourTick(val time: Instant, val hour: Int, val label: String)
-
-/** Whole hours inside the chart, leaving out those too close to the ends for a label. */
-private fun hourTicks(night: ObjectNight, zone: ZoneId): List<HourTick> {
-    var t = night.chartStart.at(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1)
-    val end = night.chartEnd.at(zone)
-    return buildList {
-        while (!t.isAfter(end)) {
-            val instant = Instant.fromEpochMilliseconds(t.toInstant().toEpochMilli())
-            if (instant - night.chartStart >= 30.minutes && night.chartEnd - instant >= 30.minutes) {
-                add(HourTick(instant, t.hour, instant.at(zone).format(HOUR)))
-            }
-            t = t.plusHours(1)
-        }
-    }
 }

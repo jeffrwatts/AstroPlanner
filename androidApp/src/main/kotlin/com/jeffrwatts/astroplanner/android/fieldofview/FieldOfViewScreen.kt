@@ -67,6 +67,8 @@ import coil3.size.Size as CoilSize
 import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.astro.ImageStretch
 import com.jeffrwatts.astroplanner.core.format.formatDeclination
+import com.jeffrwatts.astroplanner.core.format.formatFieldSize
+import com.jeffrwatts.astroplanner.core.format.formatPixelScale
 import com.jeffrwatts.astroplanner.core.format.formatRightAscension
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewUiState
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
@@ -282,7 +284,7 @@ private fun Controls(uiState: FieldOfViewUiState, framing: Framing, actions: Fie
         SetupChooser(uiState, actions.onSelectSetup)
         uiState.activeSetup?.fieldOfView?.let { fov ->
             Text(
-                stringResource(R.string.fov_frame, "%.2f° × %.2f°".format(fov.widthDegrees, fov.heightDegrees), "%.2f".format(fov.arcsecondsPerPixel)),
+                stringResource(R.string.fov_frame, formatFieldSize(fov), formatPixelScale(fov)),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
