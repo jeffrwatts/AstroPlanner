@@ -11,6 +11,9 @@ import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 import org.koin.core.parameter.parametersOf
@@ -42,7 +45,14 @@ class ScreenViewModels : KoinComponent {
     fun objectDetails(objectId: String, openedAtEpochMillis: Long): ObjectDetailsViewModel =
         provide { get { parametersOf(objectId, Instant.fromEpochMilliseconds(openedAtEpochMillis)) } }
 
-    fun clear() = owner.viewModelStore.clear()
+    /**
+     * Clears the ViewModels on the main thread, where they run. Swift calls this from `deinit`,
+     * which SwiftUI doesn't promise to run on the main thread, and `ViewModelStore` is not
+     * thread-safe.
+     */
+    fun clear() {
+        MainScope().launch(Dispatchers.Main.immediate) { owner.viewModelStore.clear() }
+    }
 
     private inline fun <reified T : ViewModel> provide(crossinline create: () -> T): T =
         ViewModelProvider.create(owner, viewModelFactory { initializer { create() } })[T::class]
