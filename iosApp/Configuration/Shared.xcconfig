@@ -13,3 +13,6 @@ CURRENT_PROJECT_VERSION = 1
 
 // :shared builds iosSimulatorArm64 only (no Intel simulator target), so Intel simulators are left out.
 EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
+
+// Shown in iOS's location permission prompt.
+INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = AstroPlanner uses your location to work out what is in your sky and when it rises and sets.

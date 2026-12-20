@@ -57,7 +57,7 @@ private struct SkyObjectRow: View {
     }
 }
 
-/// Until iOS reads the device location, observing needs a saved site.
+/// With no location fix yet: use the phone's location, or pick a saved site.
 private struct SitePicker: View {
     let scope: ScreenScope
     @State private var sites: [ObservingSite] = []
@@ -65,7 +65,10 @@ private struct SitePicker: View {
     var body: some View {
         let viewModel = scope.viewModels.settings()
         List {
-            Section("Choose an observing site") {
+            Section {
+                Button("Use current location") { viewModel.refreshLocation() }
+            }
+            Section("Or choose an observing site") {
                 ForEach(sites, id: \.id) { site in
                     Button(site.name) { viewModel.selectSite(siteId: site.id) }
                 }
