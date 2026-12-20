@@ -5,7 +5,8 @@ reaches testers' phones. The decision behind this design is
 [ADR 0011](adr/0011-agent-roles-and-workflow.md).
 
 > **Status:** the four agents exist (`.github/workflows/agent-*.yml`), and each issue and pull
-> request shows its progress in one comment ([Following the pipeline](#following-the-pipeline)).
+> request shows its progress in a checklist at the top of its description
+> ([Following the pipeline](#following-the-pipeline)).
 > The conversation lane lands later; [Build order](#build-order) shows what exists today, and [Setup](#setup) lists
 > the one-time steps.
 
@@ -150,9 +151,13 @@ to `main`.
 
 ## Following the pipeline
 
-Each issue and pull request that the pipeline touches gets one **Pipeline** comment, near the
-top, that the workflows edit in place as each step starts and ends. Read it there instead of
-switching between the pull request and the Actions tab.
+Each issue and pull request that the pipeline touches gets a **Pipeline** checklist at the top
+of its description, which the workflows update as each step starts and ends. It is the first
+thing on the page; read it there instead of switching between the pull request and the Actions
+tab. The rest of the description stays as written.
+
+A step updates when a workflow starts or finishes it; nothing polls. 🔄 means "started and not
+reported back yet"; the **details** link opens the live run.
 
 ```
 Pipeline
@@ -171,11 +176,12 @@ Pipeline
 |---|---|
 | ⏳ | Not started |
 | 🔄 | Running now |
-| ⏸️ | Waiting for a person: the text says what to do |
+| ⏸️ | Waiting for a person: the text says what to do (for example "Ready: waiting for you to merge") |
+| ➖ | Skipped (for example, closed without merging) |
 | ✅ | Done |
 | ❌ | Failed: **details** opens the run or review |
 
-**Which steps a comment lists** depends on how the work started:
+**Which steps a checklist lists** depends on how the work started:
 
 | Started as | Steps |
 |---|---|
@@ -199,23 +205,26 @@ the Build step running again.
 | Plan | Planner |
 | Build, Pull request | Builder; the Reviewer when it sends a pull request back |
 | CI, Review, Owner approval | Reviewer, when CI finishes; owner approval when you approve |
-| Merged, Released | Release workflow, in two small jobs beside the one that holds the signing secrets |
+| Merged | The Reviewer marks it ⏸️ "waiting to merge" (or 🔄 when auto-merge is on); `pipeline-merged.yml` marks it ✅ the moment the pull request merges |
+| Released | `pipeline-merged.yml` marks it 🔄 while CI runs on `main`; the release workflow, in two small jobs beside the one that holds the signing secrets, marks the result |
 
-The comment is written by `.github/scripts/pipeline.sh`, always the copy on `main`. It keeps its
-own state as base64 JSON in a hidden HTML comment, so each workflow reads what the others wrote.
+The checklist is written by `.github/scripts/pipeline.sh`, always the copy on `main`. It sits
+between two hidden HTML-comment markers and keeps its own state as base64 JSON in the opening
+one, so each workflow reads what the others wrote.
 A status update that fails is logged as a warning and never stops the work itself, the
-`agent-review` gate or a hand-off. Two workflows that write the same comment at the same moment
-can lose one update; the next step's update shows the current state again.
+`agent-review` gate or a hand-off. Two writes to the same description at the same moment (two
+workflows, or a workflow and a person editing it) can lose one of them; the next step's update
+shows the current state again, and a person's edit outside the markers may need redoing.
 
 **Details.** Each run's Summary page opens with what the agent decided (the triage verdict, the
 review verdict and summary, the pull request the Builder opened), followed by the agent's full
 report: every turn, tool call and result, including calls its tool rules denied
-(`display_report`). The **details** links in the comment go to those runs. The repository is
+(`display_report`). The **details** links in the checklist go to those runs. The repository is
 public, so the report is too; it holds the same code and issue text that already are, and
 GitHub masks secrets in it as in any log. The `agent-review` status's **Details** link opens the Reviewer's
 run, whose Summary shows the full verdict.
 
-**Notifications.** Editing a comment notifies nobody, so the Pipeline comment stays quiet. A
+**Notifications.** Editing a description notifies nobody, so the checklist stays quiet. A
 separate comment that mentions the owner is posted only when a person is needed or something
 reached testers:
 
@@ -338,7 +347,7 @@ One-time steps, done by the owner:
 6. **Optional:** repository variable `AGENT_AUTO_MERGE` = `true`, and "Allow auto-merge" in the
    repository settings, once the agents' work has earned it.
 7. **Optional:** repository variable `PIPELINE_TIMEZONE`, a time zone name such as
-   `Pacific/Honolulu`, for the times in Pipeline comments. Without it they are in UTC.
+   `Pacific/Honolulu`, for the times in Pipeline checklists. Without it they are in UTC.
 
 Issue and comment workflows run from `main`, so changes to the agents take effect once merged.
 
