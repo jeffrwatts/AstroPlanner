@@ -64,6 +64,7 @@ import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
 import com.jeffrwatts.astroplanner.alignment.AlignmentTab
 import com.jeffrwatts.astroplanner.alignment.model.SensorReliability
 import com.jeffrwatts.astroplanner.android.R
+import com.jeffrwatts.astroplanner.core.format.formatDecimal
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -361,17 +362,17 @@ private fun Guidance(uiState: PolarAlignmentUiState, onOpenSettings: () -> Unit)
 private fun Readouts(uiState: PolarAlignmentUiState) {
     val style = MaterialTheme.typography.bodyLarge
     uiState.pointing?.let {
-        Text(stringResource(R.string.align_pointing, "%.1f".format(it.altitudeDegrees), "%.1f".format(it.azimuthDegrees)), style = style)
+        Text(stringResource(R.string.align_pointing, formatDecimal(it.altitudeDegrees, 1), formatDecimal(it.azimuthDegrees, 1)), style = style)
     }
     uiState.pole?.let {
-        Text(stringResource(R.string.align_pole, "%.1f".format(it.altitudeDegrees), "%.0f".format(it.azimuthDegrees)), style = style)
+        Text(stringResource(R.string.align_pole, formatDecimal(it.altitudeDegrees, 1), formatDecimal(it.azimuthDegrees, 0)), style = style)
     }
     uiState.polaris?.let {
-        Text(stringResource(R.string.align_polaris, "%.1f".format(it.altitudeDegrees), "%.1f".format(it.azimuthDegrees)), style = style)
+        Text(stringResource(R.string.align_polaris, formatDecimal(it.altitudeDegrees, 1), formatDecimal(it.azimuthDegrees, 1)), style = style)
     }
     uiState.pointing?.let { p ->
         val accuracy = p.headingAccuracyDegrees?.takeIf { it >= 0.5 }?.let { stringResource(R.string.align_heading_accuracy, it.roundToInt()) }
-        val declination = stringResource(R.string.align_declination, "%+.1f".format(p.magneticDeclinationDegrees))
+        val declination = stringResource(R.string.align_declination, formatDecimal(p.magneticDeclinationDegrees, 1, showPlus = true))
         Text(listOfNotNull(accuracy, declination).joinToString(" · "), style = style)
         val poor = p.reliability <= SensorReliability.LOW || (p.headingAccuracyDegrees ?: 0.0) > POOR_HEADING_DEGREES
         if (poor) {
