@@ -116,9 +116,11 @@ jobs:
             Repository: ${{ github.repository }}
             Mode: ${{ steps.task.outputs.mode }}
             Number: ${{ steps.task.outputs.number }}
+          # File tools are allowed everywhere except the paths in --disallowedTools: deny rules
+          # take precedence over allow rules.
           claude_args: |
             --max-turns 100
-            --allowedTools "Bash(./gradlew:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git merge:*),Bash(git pull:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh pr checkout:*),Bash(gh pr comment:*)"
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(./gradlew:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git merge:*),Bash(git pull:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh pr checkout:*),Bash(gh pr comment:*)"
             --disallowedTools "Edit(.github/**),Write(.github/**),Edit(.claude/**),Write(.claude/**),Edit(CLAUDE.md),Write(CLAUDE.md)"
 
       - name: Pipeline status
