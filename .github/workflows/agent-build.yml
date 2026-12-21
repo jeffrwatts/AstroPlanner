@@ -116,11 +116,14 @@ jobs:
             Repository: ${{ github.repository }}
             Mode: ${{ steps.task.outputs.mode }}
             Number: ${{ steps.task.outputs.number }}
+            Auto-merge: ${{ vars.AGENT_AUTO_MERGE == 'true' && 'on' || 'off' }}
           # File tools are allowed everywhere except the paths in --disallowedTools: deny rules
-          # take precedence over allow rules.
+          # take precedence over allow rules. The one merge command queues GitHub auto-merge as the
+          # pull request's author; the main ruleset (no bypass actors) still requires CI and
+          # agent-review before anything merges (ADR 0023).
           claude_args: |
-            --max-turns 100
-            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(./gradlew:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git merge:*),Bash(git pull:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh pr checkout:*),Bash(gh pr comment:*)"
+            --max-turns 150
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(./gradlew:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git merge:*),Bash(git pull:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh pr checkout:*),Bash(gh pr comment:*),Bash(gh pr merge --auto --squash:*)"
             --disallowedTools "Edit(.github/**),Write(.github/**),Edit(.claude/**),Write(.claude/**),Edit(CLAUDE.md),Write(CLAUDE.md)"
 
       - name: Pipeline status
@@ -129,6 +132,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ steps.task.outputs.number }}
           MODE: ${{ steps.task.outputs.mode }}
+          AUTO_MERGE: ${{ vars.AGENT_AUTO_MERGE }}
         run: |
           status="$RUNNER_TEMP/pipeline.sh"
           if [ "$MODE" = revise ]; then
@@ -142,6 +146,13 @@ jobs:
             "$status" set "$NUMBER" pr done "#$pr" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$pr"
             "$status" set "$pr" build done "From issue #$NUMBER" "$RUN_URL"
             echo "Issue #$NUMBER ($MODE): opened pull request #$pr." >> "$GITHUB_STEP_SUMMARY"
+            # The Builder queues auto-merge itself, while its Claude App token is valid; check it did.
+            if [ "$AUTO_MERGE" = true ] &&
+               [ "$(gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest != null')" != true ]; then
+              "$status" set "$pr" merged waiting "Auto-merge was not turned on: merge by hand once checks pass" "$RUN_URL"
+              "$status" notify "$pr" "The Builder did not turn on auto-merge; this pull request needs a manual merge." "$RUN_URL"
+              echo "Auto-merge was not turned on for #$pr." >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
             # The Builder stops without a pull request when it needs a person (builder.md).
             "$status" set "$NUMBER" build waiting "Stopped without a pull request; the run's Summary shows why" "$RUN_URL"

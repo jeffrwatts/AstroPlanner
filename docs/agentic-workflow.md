@@ -70,11 +70,11 @@ flowchart TD
     PR --> REVIEWER["Reviewer agent<br/>read-only, posts agent-review"]
     REVIEWER -->|"changes requested,<br/>at most 3 rounds"| BUILDER
 
-    CI --> GATE{"New architectural<br/>element?"}
+    CI --> GATE{"Tier 1?<br/>always-human path or<br/>new architectural element"}
     REVIEWER --> GATE
     GATE -->|"yes"| YOU_REVIEW{{"You: review and approve"}}
     YOU_REVIEW --> MERGE
-    GATE -->|"no: iteration or fix"| MERGE["Auto-merge to main"]
+    GATE -->|"no: tier 0"| MERGE["GitHub auto-merge to main"]
 
     MERGE --> RELEASE["Release workflow<br/>signed bundle, mapping upload"]
     RELEASE --> PLAY["Play internal track"]
@@ -140,12 +140,14 @@ workflow sets that status:
 |---|---|---|
 | No verdict (run failed) | any | error: rerun or review manually |
 | Request changes | any | failure. On an agent's PR the Builder is sent back, at most 3 rounds, then `needs-human` |
-| Approve | not architectural, or the owner opened the PR | success |
-| Approve | architectural, opened by an agent | pending until the owner approves the PR, then success |
+| Approve | tier 0, or the owner opened the PR | success |
+| Approve | tier 1, opened by an agent | pending until the owner approves the PR, then success |
 
-**Architectural** means the Reviewer judged that the change adds a new architectural element,
-or the change touches a path that always counts: build files, `gradle/`, `.github/`, `.claude/`,
-`CLAUDE.md`, DI modules, database schemas or ADRs. The approval itself is enforced through
+Tiers follow Claude Ship's model (ADR 0023). **Tier 1** (the owner approves) is a change that
+touches an always-human path: build files, `gradle/`, `.github/`, `.claude/`, `CLAUDE.md`,
+database schemas or ADRs; or one the Reviewer judges to add the first element of its kind in
+the app. The Reviewer's judgment can only add to the path list. **Tier 0** (nobody) is
+everything else. The approval itself is enforced through
 `agent-review`, not a code-owner rule, because GitHub does not let the owner approve pull requests
 they opened (the owner merging their own PR is their approval).
 
@@ -156,11 +158,15 @@ and @mentions", bot comments and passing CI do not notify. Outside contributors'
 cannot trigger agents, and their workflows wait for the owner's approval (Settings → Actions →
 "Require approval for all outside collaborators").
 
-**Auto-merge** is off until the repository variable `AGENT_AUTO_MERGE` is `true`. Then the
-Reviewer's workflow enables auto-merge on agent PRs that pass without architecture changes, using
-the Claude App's token: a merge made with the workflow's own token would not start CI on `main`,
-so no release would follow. The `main` ruleset requires CI and `agent-review`; no agent can push
-to `main`.
+**Merging** is GitHub's job, never an agent's (ADR 0023). When the repository variable
+`AGENT_AUTO_MERGE` is `true`, the Builder queues GitHub auto-merge (`gh pr merge --auto
+--squash`) on the pull request it opens, as its author, with the Claude App token it holds
+during its run. GitHub then merges once the `main` ruleset's required checks, CI and
+`agent-review`, pass: straight away in tier 0, after the owner's approval in tier 1. Because the
+merge is made by an app rather than the workflow's own token, CI and the release run on `main`.
+If the Builder did not queue auto-merge, its workflow marks the Merged step and notifies the
+owner. With the variable unset, tiers are still shown and the owner merges, like Claude
+Approvals' observe mode. No agent can push to `main`, and the ruleset has no bypass actors.
 
 ## Following the pipeline
 
@@ -218,7 +224,7 @@ the Build step running again.
 | Plan | Planner |
 | Build, Pull request | Builder; the Reviewer when it sends a pull request back |
 | CI, Review, Owner approval | Reviewer, when CI finishes; owner approval when you approve |
-| Merged | The Reviewer marks it ⏸️ "waiting to merge" (or 🔄 when auto-merge is on); `pipeline-merged.yml` marks it ✅ the moment the pull request merges |
+| Merged | The Reviewer marks it 🔄 when auto-merge is queued, or ⏸️ "waiting to merge"; the Builder marks it ⏸️ if it failed to queue auto-merge; `pipeline-merged.yml` marks it ✅ the moment the pull request merges |
 | Released | `pipeline-merged.yml` marks it 🔄 while CI runs on `main`; the release workflow, in two small jobs beside the one that holds the signing secrets, marks the result |
 
 The checklist is written by `.github/scripts/pipeline.sh`, always the copy on `main`. It sits
@@ -358,7 +364,8 @@ One-time steps, done by the owner:
 5. **After the first Reviewer run:** add `agent-review` to the required status checks of the
    `main` ruleset.
 6. **Optional:** repository variable `AGENT_AUTO_MERGE` = `true`, and "Allow auto-merge" in the
-   repository settings, once the agents' work has earned it.
+   repository settings, once the agents' work has earned it. Agent pull requests in tier 0
+   then reach the Play internal track with no person involved.
 7. **Optional:** repository variable `PIPELINE_TIMEZONE`, a time zone name such as
    `Pacific/Honolulu`, for the times in Pipeline checklists. Without it they are in UTC.
 
