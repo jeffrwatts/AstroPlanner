@@ -45,15 +45,20 @@ employment, portfolios, or study material as motivation.
 
 ## Review policy
 
-- **Human review required:** any PR that introduces a *new architectural element* —
-  the first instance of a repository, data source, ViewModel, DI module, navigation
-  setup, database schema, network client, build/CI pipeline, or a new Gradle module.
-- **No human review required:** iterations, refactors, bug fixes and tests inside an
-  already-approved element; dependency bumps; docs fixes.
+- Review is tiered by the change's risk, following Claude Ship's model (ADR 0023).
+- **Tier 1, human review required:** any PR that introduces a *new architectural
+  element* — the first in the whole app of a repository, data source, ViewModel, DI
+  module, navigation setup, database, network client, build/CI pipeline, or Gradle
+  module — or touches an always-human path: `.github/`, `.claude/`, `CLAUDE.md`, build
+  files, `gradle/`, database schemas, `docs/adr/`.
+- **Tier 0, no human review required:** iterations, refactors, bug fixes and tests inside
+  already-approved elements; dependency bumps; docs fixes. Agent PRs in this tier merge
+  through GitHub auto-merge once CI and `agent-review` pass.
 - Every architecture PR includes a **Best-practice mapping** section that ties each new
   class to the principle it implements (see `.github/pull_request_template.md`).
 - Significant decisions get a short ADR in `docs/adr/NNNN-title.md`.
-- Agents never push to `main` directly; all changes land via PR.
+- Agents never push to `main` directly or merge; all changes land via PR, merged by GitHub
+  auto-merge or by the owner.
 
 ## Delivery
 

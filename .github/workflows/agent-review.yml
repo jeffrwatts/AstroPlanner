@@ -6,7 +6,8 @@ name: Agent - Reviewer
 # agent-review is green when the Reviewer approves and either the change is not
 # architectural, the owner opened the pull request, or the owner has approved it.
 # Owner approval is enforced here rather than by a code-owner rule, because GitHub does not
-# let the owner approve pull requests they opened themselves.
+# let the owner approve pull requests they opened themselves. This workflow never merges:
+# GitHub does, through auto-merge, once CI and agent-review pass (ADR 0023).
 #
 # The review starts when CI finishes on a pull request (workflow_run). Such runs use this file
 # as it is on main, never a pull request's own copy, so a pull request cannot change how it is
@@ -137,9 +138,7 @@ jobs:
         if: ${{ !cancelled() && steps.start.outputs.skip != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          APP_TOKEN: ${{ steps.claude.outputs.github_token }}
           RESULT: ${{ steps.claude.outputs.structured_output }}
-          AUTO_MERGE: ${{ vars.AGENT_AUTO_MERGE }}
         run: |
           set -euo pipefail
           status() {
@@ -154,6 +153,15 @@ jobs:
           # Status updates never block the verdict.
           pipeline() { .github/scripts/pipeline.sh pr "$PR" "$@" || echo "::warning::Pipeline status update failed"; }
           notify() { .github/scripts/pipeline.sh notify "$PR" "$@" || echo "::warning::Notification failed"; }
+          # GitHub merges, never this workflow (ADR 0023): the Builder queues auto-merge on its
+          # pull requests, and a green agent-review lets it go ahead.
+          ready() {
+            if [ "$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
+              pipeline merged running "Auto-merge is on: GitHub merges once every required check passes"
+            else
+              pipeline merged waiting "Ready: waiting for @$OWNER to merge"
+            fi
+          }
           {
             echo "### Reviewer: pull request #$PR"
             echo
@@ -169,13 +177,13 @@ jobs:
             exit 0
           fi
 
-          # Paths that always count as architecture, whatever the Reviewer judged. If the file
-          # list cannot be read, fail closed.
+          # Always-human paths (ADR 0023): they need the owner whatever the Reviewer judged, and
+          # the Reviewer's flag can only add to them. If the file list cannot be read, fail closed.
           if ! files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename'); then
             status error "Could not read the changed files. Rerun this workflow."
             exit 0
           fi
-          if grep -Eq '(^|/)build\.gradle\.kts$|^settings\.gradle\.kts$|^gradle/|^\.github/|^\.claude/|^CLAUDE\.md$|/di/|/schemas/|^docs/adr/' <<< "$files"; then
+          if grep -Eq '(^|/)build\.gradle\.kts$|^settings\.gradle\.kts$|^gradle/|^\.github/|^\.claude/|^CLAUDE\.md$|/schemas/|^docs/adr/' <<< "$files"; then
             architecture=true
           fi
 
@@ -211,7 +219,7 @@ jobs:
             if [ "$owner_approved" = true ]; then
               status success "Approved by the Reviewer agent and the owner"
               pipeline approval done "Approved by @$OWNER"
-              pipeline merged waiting "Ready: waiting for @$OWNER to merge"
+              ready
             else
               status pending "Architectural change: waiting for @$OWNER to approve"
               # Requesting the owner's review is the notification.
@@ -223,14 +231,7 @@ jobs:
 
           status success "Approved by the Reviewer agent"
           pipeline review done "Approved: $summary" "$RUN_URL"
-          if [ "$AUTO_MERGE" = true ] && [[ "$HEAD_REF" == agent/* ]] && [ -n "$APP_TOKEN" ]; then
-            # Enabled with the Claude App's token: a merge made with the workflow token would
-            # not start CI on main, so no release would follow.
-            GH_TOKEN="$APP_TOKEN" gh pr merge "$PR" --auto --squash
-            pipeline merged running "Auto-merge is on: merges once every required check passes"
-          else
-            pipeline merged waiting "Ready: waiting for @$OWNER to merge"
-          fi
+          ready
 
       - name: Pipeline status (failed)
         if: failure() && steps.start.outputs.skip != 'true'
@@ -279,8 +280,13 @@ jobs:
           if [ "$latest" = approve ]; then
             gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context=agent-review \
               -f description="Approved by the Reviewer agent and the owner" > /dev/null
+            if [ "$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
+              merged=(running "Auto-merge is on: GitHub merges once every required check passes")
+            else
+              merged=(waiting "Ready: waiting for @$GITHUB_REPOSITORY_OWNER to merge")
+            fi
             { .github/scripts/pipeline.sh pr "$PR" approval done "Approved by @$GITHUB_REPOSITORY_OWNER" &&
-              .github/scripts/pipeline.sh pr "$PR" merged waiting "Ready: waiting for @$GITHUB_REPOSITORY_OWNER to merge"; } \
+              .github/scripts/pipeline.sh pr "$PR" merged "${merged[@]}"; } \
               || echo "::warning::Pipeline status update failed"
           else
             echo "The Reviewer's latest verdict on this commit is '$latest'; agent-review is unchanged."

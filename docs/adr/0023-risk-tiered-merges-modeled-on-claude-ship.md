@@ -131,8 +131,9 @@ review workflow, not by either model.
   Renovate, which CI gates on its own (ADR 0011).
 - The Builder's tools grow by one command, `gh pr merge --auto --squash`; its safety rests on
   the ruleset, not on the model.
-- `CLAUDE.md`'s review policy and `docs/agentic-workflow.md` are updated to describe tiers in
-  these terms when this is implemented.
+- `CLAUDE.md`'s review policy and `docs/agentic-workflow.md` describe tiers in these terms.
+- The Builder's turn limit rises from 100 to 150: a feature the size of the Jupiter planner
+  used about 120 turns, and running out marks a finished run as failed.
 
 ## References
 
