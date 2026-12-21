@@ -74,7 +74,7 @@ internal class CdnSkyImageSource(
 
 /**
  * The image's path, written exactly as the backend writes it (`specs/sky-images.md`, whose test
- * vectors SkyImagePathTest repeats): `dss2red/5deg/<ra>_<dec>.jpg`, right ascension in degrees in
+ * vectors CdnSkyImageSourceTest repeats): `dss2red/5deg/<ra>_<dec>.jpg`, right ascension in degrees in
  * [0, 360), each with four decimals rounded half away from zero.
  */
 internal fun skyImagePath(center: EquatorialPosition): String {

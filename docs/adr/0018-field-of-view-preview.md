@@ -65,6 +65,8 @@ The work is split in two phases (#34):
 - Every user's phone calls SkyView. That is acceptable while the app is in testing; phase 2's
   backend precomputes the images once per object instead.
 
+- Gestures update the ViewModel's state synchronously, without coroutines, so drags stay smooth.
+
 ## Phase 2 begun: precomputed images (2026-12-21)
 
 - `CdnSkyImageSource` replaces `SkyViewImageSource` in DI. It builds the URL of a precomputed
@@ -80,4 +82,3 @@ The work is split in two phases (#34):
   covered yet still load.
 - Credits for DSS (CC BY-NC-SA 4.0), hips2fits and SkyView are in Settings → About; the preview's
   credit line points there.
-- Gestures update the ViewModel's state synchronously, without coroutines, so drags stay smooth.
