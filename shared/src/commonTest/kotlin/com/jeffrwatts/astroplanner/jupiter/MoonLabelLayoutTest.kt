@@ -12,7 +12,7 @@ class MoonLabelLayoutTest {
 
     private fun moon(which: JupiterMoon, x: Float, y: Float, hasDot: Boolean = true) = MoonLabelInput(
         moon = which, x = x, y = y, hasDot = hasDot, dotRadius = 6f,
-        labelWidth = 80f, labelHeight = 24f, markerWidth = 100f, markerHeight = 24f,
+        labelWidth = 80f, labelHeight = 24f, markerSizes = Edge.values().associateWith { MarkerSize(100f, 24f) },
     )
 
     private fun place(vararg moons: MoonLabelInput, shadows: List<Dot> = emptyList()) =
@@ -116,6 +116,42 @@ class MoonLabelLayoutTest {
         assertEquals(Edge.RIGHT, right.edge)
         assertEquals("▶", right.arrow)
         assertEquals(400f, right.box.right)
+    }
+
+    private fun assertMarkersDoNotOverlap(result: MoonLabelResult) {
+        val view = Box(0f, 0f, 400f, 400f)
+        for (m in result.markers) assertTrue(view.encloses(m.box), "${m.moon} outside the view")
+        for (i in result.markers.indices) for (j in i + 1 until result.markers.size) {
+            assertFalse(result.markers[i].box.overlaps(result.markers[j].box), "${result.markers[i].moon} overlaps ${result.markers[j].moon}")
+        }
+    }
+
+    @Test
+    fun markersOnTwoEdgesNearTheBottomLeftCornerDoNotOverlap() {
+        val result = place(moon(JupiterMoon.IO, -300f, 395f), moon(JupiterMoon.EUROPA, 5f, 800f))
+        assertEquals(setOf(Edge.LEFT, Edge.BOTTOM), result.markers.map { it.edge }.toSet())
+        assertMarkersDoNotOverlap(result)
+    }
+
+    @Test
+    fun markersOnTwoEdgesNearTheTopRightCornerDoNotOverlap() {
+        val result = place(moon(JupiterMoon.IO, 800f, 5f), moon(JupiterMoon.EUROPA, 395f, -300f))
+        assertEquals(setOf(Edge.RIGHT, Edge.TOP), result.markers.map { it.edge }.toSet())
+        assertMarkersDoNotOverlap(result)
+    }
+
+    @Test
+    fun aMarkerIsSizedForItsOwnArrow() {
+        val sizes = mapOf(
+            Edge.LEFT to MarkerSize(90f, 24f), Edge.RIGHT to MarkerSize(95f, 24f),
+            Edge.TOP to MarkerSize(100f, 24f), Edge.BOTTOM to MarkerSize(110f, 24f),
+        )
+        val result = place(
+            moon(JupiterMoon.IO, -300f, 200f).copy(markerSizes = sizes),
+            moon(JupiterMoon.EUROPA, 200f, 900f).copy(markerSizes = sizes),
+        )
+        assertEquals(90f, result.markers.first { it.edge == Edge.LEFT }.box.width)
+        assertEquals(110f, result.markers.first { it.edge == Edge.BOTTOM }.box.width)
     }
 
     @Test

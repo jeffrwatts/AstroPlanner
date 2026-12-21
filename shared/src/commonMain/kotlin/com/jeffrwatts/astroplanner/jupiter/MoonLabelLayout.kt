@@ -103,29 +103,48 @@ object MoonLabelLayout {
     private fun edgeMarkers(moons: List<MoonLabelInput>, view: Box, cx: Float, cy: Float, gap: Float): List<EdgeMarker> {
         val result = mutableListOf<EdgeMarker>()
         val byEdge = moons.map { edgeOf(it, view, cx, cy) }.groupBy { it.edge }
-        for ((edge, entries) in byEdge) {
+        // Left and right first: top and bottom then keep clear of them, so corners never collide.
+        for (edge in listOf(Edge.LEFT, Edge.RIGHT, Edge.TOP, Edge.BOTTOM)) {
+            val entries = byEdge[edge] ?: continue
             val vertical = edge == Edge.LEFT || edge == Edge.RIGHT
             val ordered = entries.sortedBy { if (vertical) it.hitY else it.hitX }
-            val sizes = ordered.map { if (vertical) it.moon.markerHeight else it.moon.markerWidth }
-            val limit = if (vertical) view.height else view.width
+            val sizes = ordered.map { e -> e.moon.markerSize(edge).let { if (vertical) it.height else it.width } }
+            // The stretch of the edge that is free of markers already placed on other edges.
+            var low = 0f
+            var high = if (vertical) view.height else view.width
+            if (!vertical) {
+                val band = ordered.maxOf { it.moon.markerSize(edge).height }
+                val strip = Box(0f, if (edge == Edge.TOP) 0f else view.height - band, view.width, band)
+                for (other in result) {
+                    if (!other.box.overlaps(strip, gap)) continue
+                    // Move away from the corner the other marker sits in.
+                    if (other.box.left + other.box.width / 2 < view.width / 2) {
+                        low = maxOf(low, other.box.right + gap)
+                    } else {
+                        high = minOf(high, other.box.left - gap)
+                    }
+                }
+                high = maxOf(high, low)
+            }
             // Wanted start of each marker along the edge, centred where the line meets the edge.
             val starts = ordered.mapIndexed { i, e -> (if (vertical) e.hitY else e.hitX) - sizes[i] / 2 }.toMutableList()
             for (i in starts.indices) {
-                starts[i] = starts[i].coerceAtLeast(if (i == 0) 0f else starts[i - 1] + sizes[i - 1] + gap)
+                starts[i] = starts[i].coerceAtLeast(if (i == 0) low else starts[i - 1] + sizes[i - 1] + gap)
             }
             // Pull back from the far end if the last ones ran off it, keeping order and spacing.
             for (i in starts.indices.reversed()) {
-                val end = if (i == starts.lastIndex) limit else starts[i + 1] - gap
+                val end = if (i == starts.lastIndex) high else starts[i + 1] - gap
                 starts[i] = minOf(starts[i], end - sizes[i])
             }
             for (i in starts.indices) {
                 val m = ordered[i].moon
-                val start = starts[i].coerceAtLeast(0f)
+                val size = m.markerSize(edge)
+                val start = starts[i].coerceAtLeast(low)
                 val box = when (edge) {
-                    Edge.LEFT -> Box(0f, start, m.markerWidth, m.markerHeight)
-                    Edge.RIGHT -> Box(view.width - m.markerWidth, start, m.markerWidth, m.markerHeight)
-                    Edge.TOP -> Box(start, 0f, m.markerWidth, m.markerHeight)
-                    Edge.BOTTOM -> Box(start, view.height - m.markerHeight, m.markerWidth, m.markerHeight)
+                    Edge.LEFT -> Box(0f, start, size.width, size.height)
+                    Edge.RIGHT -> Box(view.width - size.width, start, size.width, size.height)
+                    Edge.TOP -> Box(start, 0f, size.width, size.height)
+                    Edge.BOTTOM -> Box(start, view.height - size.height, size.width, size.height)
                 }
                 result += EdgeMarker(m.moon, edge, box)
             }
@@ -164,9 +183,13 @@ data class MoonLabelInput(
     val dotRadius: Float,
     val labelWidth: Float,
     val labelHeight: Float,
-    val markerWidth: Float,
-    val markerHeight: Float,
-)
+    /** Size of the marker on each edge: the arrow differs per edge, so the width can too. */
+    val markerSizes: Map<Edge, MarkerSize>,
+) {
+    fun markerSize(edge: Edge): MarkerSize = markerSizes.getValue(edge)
+}
+
+data class MarkerSize(val width: Float, val height: Float)
 
 data class Dot(val x: Float, val y: Float, val radius: Float)
 
@@ -201,13 +224,16 @@ enum class Edge { LEFT, RIGHT, TOP, BOTTOM }
 
 /** The marker for a moon beyond [edge]; the arrow points towards the moon. */
 data class EdgeMarker(val moon: JupiterMoon, val edge: Edge, val box: Box) {
-    val arrow: String
-        get() = when (edge) {
-            Edge.LEFT -> "◀"
-            Edge.RIGHT -> "▶"
-            Edge.TOP -> "▲"
-            Edge.BOTTOM -> "▼"
-        }
+    val arrow: String get() = edge.arrow
 }
+
+/** The arrow character that points towards a moon beyond this edge. */
+val Edge.arrow: String
+    get() = when (this) {
+        Edge.LEFT -> "◀"
+        Edge.RIGHT -> "▶"
+        Edge.TOP -> "▲"
+        Edge.BOTTOM -> "▼"
+    }
 
 data class MoonLabelResult(val labels: List<PlacedLabel>, val markers: List<EdgeMarker>)

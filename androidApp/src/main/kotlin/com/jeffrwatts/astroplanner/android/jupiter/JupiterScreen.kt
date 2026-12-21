@@ -79,7 +79,10 @@ import com.jeffrwatts.astroplanner.jupiter.JupiterNightEvent
 import com.jeffrwatts.astroplanner.jupiter.JupiterUiState
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
 import com.jeffrwatts.astroplanner.jupiter.MoonLabelInput
+import com.jeffrwatts.astroplanner.jupiter.Edge
+import com.jeffrwatts.astroplanner.jupiter.MarkerSize
 import com.jeffrwatts.astroplanner.jupiter.MoonLabelLayout
+import com.jeffrwatts.astroplanner.jupiter.arrow
 import com.jeffrwatts.astroplanner.jupiter.MoonStatus
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -336,8 +339,8 @@ private fun DrawScope.drawMoons(
             status,
             textStyle,
             measurer.measure(name, textStyle),
-            // The widest arrow stands in for all four when measuring.
-            measurer.measure("◀ $name", textStyle),
+            // Each edge has its own arrow; the layout reserves that size and the draw reuses the text.
+            Edge.values().associateWith { measurer.measure("${it.arrow} $name", textStyle) },
         )
     }
     val layout = MoonLabelLayout.place(
@@ -350,8 +353,9 @@ private fun DrawScope.drawMoons(
                 dotRadius = dot + ring,
                 labelWidth = it.label.size.width.toFloat(),
                 labelHeight = it.label.size.height.toFloat(),
-                markerWidth = it.marker.size.width.toFloat(),
-                markerHeight = it.marker.size.height.toFloat(),
+                markerSizes = it.markers.mapValues { (_, text) ->
+                    MarkerSize(text.size.width.toFloat(), text.size.height.toFloat())
+                },
             )
         },
         shadows = shadowDots,
@@ -380,7 +384,7 @@ private fun DrawScope.drawMoons(
     }
     for (marker in layout.markers) {
         val m = byMoon.getValue(marker.moon)
-        val text = measurer.measure("${marker.arrow} ${labels.getValue(marker.moon)}", m.textStyle)
+        val text = m.markers.getValue(marker.edge)
         val topLeft = Offset(marker.box.left, marker.box.top)
         drawRect(plate, topLeft = topLeft, size = Size(marker.box.width, marker.box.height))
         drawText(text, topLeft = topLeft)
@@ -393,7 +397,7 @@ private class MeasuredMoon(
     val status: MoonStatus,
     val textStyle: TextStyle,
     val label: TextLayoutResult,
-    val marker: TextLayoutResult,
+    val markers: Map<Edge, TextLayoutResult>,
 )
 
 /** "N" at the top and "E" on the left: north is up and east is on the left. */
