@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -70,11 +71,15 @@ import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.astro.Jupiter
 import com.jeffrwatts.astroplanner.astro.JupiterEvent
 import com.jeffrwatts.astroplanner.astro.JupiterEventKind
+import com.jeffrwatts.astroplanner.astro.JupiterMoon
 import com.jeffrwatts.astroplanner.astro.JupiterView
+import com.jeffrwatts.astroplanner.jupiter.Dot
 import com.jeffrwatts.astroplanner.jupiter.JupiterDisplay
 import com.jeffrwatts.astroplanner.jupiter.JupiterNightEvent
 import com.jeffrwatts.astroplanner.jupiter.JupiterUiState
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
+import com.jeffrwatts.astroplanner.jupiter.MoonLabelInput
+import com.jeffrwatts.astroplanner.jupiter.MoonLabelLayout
 import com.jeffrwatts.astroplanner.jupiter.MoonStatus
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -310,29 +315,86 @@ private fun DrawScope.drawMoons(
     pixelsPerRadius: Float,
     measurer: TextMeasurer,
     style: TextStyle,
-    labels: Map<com.jeffrwatts.astroplanner.astro.JupiterMoon, String>,
+    labels: Map<JupiterMoon, String>,
     minimumDot: Float,
 ) {
-    for (moon in view.moons) {
-        val at = skyPoint(centre, pixelsPerRadius, moon.eastRadii, moon.northRadii)
+    val dot = max(minimumDot, 0.04f * pixelsPerRadius)
+    val ring = 1.5.dp.toPx()
+    val plate = Color.Black.copy(alpha = 0.55f)
+    val shadowDots = view.moons.mapNotNull { it.shadow }.map {
+        val at = skyPoint(centre, pixelsPerRadius, it.eastRadii, it.northRadii)
+        Dot(at.x, at.y, max(0.05f * pixelsPerRadius, 4.dp.toPx()))
+    }
+    // Measure everything first: the placement is shared with iOS and works on sizes and positions.
+    val measured = view.moons.map { moon ->
         val status = JupiterDisplay.moonStatus(moon)
-        if (status == MoonStatus.VISIBLE) {
-            val dot = max(minimumDot, 0.04f * pixelsPerRadius)
-            // A dark ring keeps a moon visible against the pale disk.
-            drawCircle(Color.Black, radius = dot + 1.5.dp.toPx(), center = at)
-            drawCircle(Color.White, radius = dot, center = at)
-        }
-        val text = labels.getValue(moon.moon)
-        val layout = measurer.measure(text, style.copy(color = if (status == MoonStatus.VISIBLE) Color.White else Color(0xFFFFB066)))
-        // Beside the dot, on a dark plate so it reads over the planet.
-        val topLeft = Offset(
-            (at.x + minimumDot * 2).coerceIn(0f, max(0f, size.width - layout.size.width)),
-            (at.y - layout.size.height / 2f).coerceIn(0f, max(0f, size.height - layout.size.height)),
+        val textStyle = style.copy(color = if (status == MoonStatus.VISIBLE) Color.White else Color(0xFFFFB066))
+        val name = labels.getValue(moon.moon)
+        MeasuredMoon(
+            moon.moon,
+            skyPoint(centre, pixelsPerRadius, moon.eastRadii, moon.northRadii),
+            status,
+            textStyle,
+            measurer.measure(name, textStyle),
+            // The widest arrow stands in for all four when measuring.
+            measurer.measure("◀ $name", textStyle),
         )
-        drawRect(Color.Black.copy(alpha = 0.55f), topLeft = topLeft, size = Size(layout.size.width.toFloat(), layout.size.height.toFloat()))
-        drawText(layout, topLeft = topLeft)
+    }
+    val layout = MoonLabelLayout.place(
+        moons = measured.map {
+            MoonLabelInput(
+                moon = it.moon,
+                x = it.at.x,
+                y = it.at.y,
+                hasDot = it.status == MoonStatus.VISIBLE,
+                dotRadius = dot + ring,
+                labelWidth = it.label.size.width.toFloat(),
+                labelHeight = it.label.size.height.toFloat(),
+                markerWidth = it.marker.size.width.toFloat(),
+                markerHeight = it.marker.size.height.toFloat(),
+            )
+        },
+        shadows = shadowDots,
+        viewWidth = size.width,
+        viewHeight = size.height,
+        centreX = centre.x,
+        centreY = centre.y,
+        gap = 4.dp.toPx(),
+    )
+    val byMoon = measured.associateBy { it.moon }
+
+    for (m in measured) {
+        if (m.status == MoonStatus.VISIBLE) {
+            // A dark ring keeps a moon visible against the pale disk.
+            drawCircle(Color.Black, radius = dot + ring, center = m.at)
+            drawCircle(Color.White, radius = dot, center = m.at)
+        }
+    }
+    for (placed in layout.labels) {
+        val m = byMoon.getValue(placed.moon)
+        placed.leader?.let {
+            drawLine(Color.White.copy(alpha = 0.8f), Offset(it.fromX, it.fromY), Offset(it.toX, it.toY), strokeWidth = 1.dp.toPx())
+        }
+        drawRect(plate, topLeft = Offset(placed.box.left, placed.box.top), size = Size(placed.box.width, placed.box.height))
+        drawText(m.label, topLeft = Offset(placed.box.left, placed.box.top))
+    }
+    for (marker in layout.markers) {
+        val m = byMoon.getValue(marker.moon)
+        val text = measurer.measure("${marker.arrow} ${labels.getValue(marker.moon)}", m.textStyle)
+        val topLeft = Offset(marker.box.left, marker.box.top)
+        drawRect(plate, topLeft = topLeft, size = Size(marker.box.width, marker.box.height))
+        drawText(text, topLeft = topLeft)
     }
 }
+
+private class MeasuredMoon(
+    val moon: JupiterMoon,
+    val at: Offset,
+    val status: MoonStatus,
+    val textStyle: TextStyle,
+    val label: TextLayoutResult,
+    val marker: TextLayoutResult,
+)
 
 /** "N" at the top and "E" on the left: north is up and east is on the left. */
 private fun DrawScope.drawCompass(measurer: TextMeasurer) {
