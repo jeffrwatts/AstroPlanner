@@ -28,6 +28,7 @@ keys saved across process death.
 | `SkyTonightKey` | Start screen |
 | `ObjectDetailsKey(objectId, timeEpochMillis)` | Details of one object, for the time Sky Tonight showed |
 | `FieldOfViewKey(objectId)` | Camera framing over a survey image |
+| `JupiterKey(timeEpochMillis)` | Jupiter's moons, shadows and Red Spot through a night (from Jupiter's details screen) |
 | `PolarAlignmentKey` | Rough polar alignment and the Polaris clock |
 | `SettingsKey` | Sites, equipment and observing preferences |
 
@@ -47,6 +48,7 @@ previewed and tested with any state.
 | Sky Tonight | `SkyTonightViewModel` | DeepSkyObject, ObjectImage and Site repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers; date steps, Tonight/Live chip, the Moon, the dusk-to-dawn slider; pull to refresh |
 | Object Details | `ObjectDetailsViewModel` | DeepSkyObject, ObjectImage, Site and ObservingPreferences repositories; `ComputeObjectNightUseCase` | Photo (or a drawn picture by type), coordinates, the night, the Moon, the transit, the altitude chart; `FullscreenChart` in landscape marks the meridian and minimum-altitude crossings |
 | Field of View | `FieldOfViewViewModel` | DeepSkyObject and Equipment repositories; `SkyImageSource` | A survey image under the active setup's camera frame, with pan, pinch, twist, flips and contrast (ADR 0018) |
+| Jupiter | `JupiterViewModel` | Site, ObservingPreferences and RedSpot repositories; `ComputeJupiterNightUseCase` | Jupiter drawn north up, east left, with moons, shadows and the Red Spot at the time shown; dusk-to-dawn slider; the night's events, tap to jump to one (ADR 0022) |
 | Polar Alignment | `PolarAlignmentViewModel` | Site and Pointing repositories | Point north: camera preview, pole and Polaris markers, turn/raise guidance. Polaris clock: Polaris's position on a 12-hour dial (ADR 0019) |
 | Settings | `SettingsViewModel` | Site, Equipment and ObservingPreferences repositories | Sites with the add-site form, equipment setups with their field of view, the minimum-altitude stepper |
 
@@ -119,6 +121,8 @@ and formulas are explained in [astronomy.md](astronomy.md).
 | `Sky.hourAngle(target, at, location)` | Local hour angle, 0–24 h, from the position of date (Polaris's clock position) |
 | `FieldOfViewMath.fieldOfView(optics)` | A telescope and camera's field width and height in degrees, and arcseconds per pixel |
 | `FieldOfViewMath.offsetOf` / `positionAt` / `rotate` | Offsets from a centre on the tangent plane (gnomonic, as survey images are projected) and back; a frame turned by a position angle |
+| `Jupiter.view(at)` | The four Galilean moons' sky-plane positions in Jupiter radii (north up, east positive), whether each is transiting, occulted or eclipsed, where its shadow falls, the pole's position angle, the sub-Earth latitude and the System II central meridian (ADR 0022) |
+| `Jupiter.events(start, end, redSpotLongitude)` | Red Spot transits and each moon's transit, shadow transit, occultation and eclipse start and end, by sampling and bisection |
 | `SkyTarget.Fixed` / `SkyTarget.SolarSystem` | Catalog targets (J2000, precessed to the date internally) and computed Solar System bodies |
 
 The API works in absolute time (`kotlin.time.Instant`) and has no notion of time zones. Choosing
@@ -139,6 +143,7 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 |---|---|---|---|
 | `DeepSkyObjectRepository` (`OfflineFirst…`) | `deep_sky_objects` table | `KtorDeepSkyObjectNetworkDataSource` → `dso.json` | `refresh()` writes the feed into the table and returns a `RefreshResult` |
 | `ObjectImageRepository` (`OfflineFirst…`) | `object_images` table | `KtorImageManifestNetworkDataSource` → `images.json` | Picks one photo per object; stores photo and thumbnail URLs only |
+| `RedSpotRepository` (`OfflineFirst…`) | `red_spot` table (one row) | `KtorJupiterFeedNetworkDataSource` → `jupiter.json` | The Great Red Spot's System II longitude, epoch and drift; the built-in default until the first fetch, the stored value kept on a failed one (ADR 0022) |
 | `SiteRepository` | `observing_sites` and `site_settings` tables | `FusedDeviceLocationDataSource` | The active site is a saved site or the device location; the last fix is stored with the device's time zone (ADR 0013) |
 | `EquipmentRepository` | `equipment_setups` and `equipment_settings` tables | none | Preset setups inserted on install; the active setup is the selected one, else the first (ADR 0017) |
 | `ObservingPreferencesRepository` | `observing_preferences` table | none | The minimum imaging altitude, 30° until changed, kept within 0–80° |
@@ -161,6 +166,7 @@ observe the database, so the app works offline with whatever it last fetched.
 | 3 | Object photos (automatic migration) |
 | 4 | Equipment setups and the selection, with the preset setups (automatic migration) |
 | 5 | Observing preferences: one row, absent until the user changes a preference (automatic migration) |
+| 6 | The Great Red Spot's position: one row, absent until the first fetch (automatic migration) |
 
 Schemas are exported to `shared/schemas`, and `DatabaseMigrationTest` upgrades a database from each
 earlier version. Single-value settings use single-row tables (`id = 0`) rather than a second
@@ -168,9 +174,9 @@ storage mechanism. Images are cached by Coil on disk, never in the database.
 
 ### Remote data sources
 
-Both network data sources share one Ktor `HttpClient` (`createHttpClient`, ADR 0004) on the OkHttp
+All three network data sources (catalog, photo manifest, Jupiter feed) share one Ktor `HttpClient` (`createHttpClient`, ADR 0004) on the OkHttp
 engine: JSON via kotlinx.serialization, `expectSuccess`, and a 30-second request timeout. Both
-feeds are public, read-only static files, so there is no authentication, and failed requests are
+sources read public, read-only static files, so there is no authentication, and failed requests are
 not retried automatically: the user retries with pull to refresh. The repository maps failures to
 `RefreshError.NETWORK` or `INVALID_DATA`, and the screen shows them as state.
 

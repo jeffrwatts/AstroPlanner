@@ -46,6 +46,8 @@ data class ObjectDetailsUiState(
     val needsLocation: Boolean = false,
     /** The object is no longer in the catalog (removed by a refresh). */
     val notFound: Boolean = false,
+    /** The object is Jupiter, which has a moons and Red Spot planner. */
+    val isJupiter: Boolean = false,
 )
 
 data class Coordinates(val rightAscensionHours: Double, val declinationDegrees: Double, val isJ2000: Boolean)
@@ -106,6 +108,7 @@ class ObjectDetailsViewModel(
             time = time,
             night = night,
             needsLocation = location == null,
+            isJupiter = body?.first == SolarSystemBody.JUPITER,
         )
     }.flowOn(computeDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())
