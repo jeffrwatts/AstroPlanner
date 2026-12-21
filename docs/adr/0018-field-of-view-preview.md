@@ -64,7 +64,6 @@ The work is split in two phases (#34):
   frame's diagonal (5.39°) is larger than the image. Mosaics in phase 2 lift this.
 - Every user's phone calls SkyView. That is acceptable while the app is in testing; phase 2's
   backend precomputes the images once per object instead.
-
 - Gestures update the ViewModel's state synchronously, without coroutines, so drags stay smooth.
 
 ## Phase 2 begun: precomputed images (2026-12-21)
