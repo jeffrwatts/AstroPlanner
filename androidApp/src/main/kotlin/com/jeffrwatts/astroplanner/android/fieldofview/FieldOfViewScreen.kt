@@ -153,17 +153,24 @@ private fun SkyView(
 ) {
     // Bumped by "Try again" to restart a failed request (the URL alone would hit the same failure).
     var attempt by remember { mutableIntStateOf(0) }
+    // Set when the primary image fails (for example, no image at this position yet), so the same
+    // field is fetched from the fallback service instead.
+    var useFallback by remember(image) { mutableStateOf(false) }
+    val url = if (useFallback) image.fallbackUrl ?: image.url else image.url
     val context = LocalContext.current
-    val request = remember(image.url, attempt) {
+    val request = remember(url, attempt) {
         ImageRequest.Builder(context)
-            .data(image.url)
+            .data(url)
             // The full 3000 pixels, not the view's size: zooming in needs them.
             .size(CoilSize.ORIGINAL)
-            .memoryCacheKey("${image.url}#$attempt")
+            .memoryCacheKey("$url#$attempt")
             .build()
     }
     val painter = rememberAsyncImagePainter(request)
     val painterState by painter.state.collectAsStateWithLifecycle()
+    LaunchedEffect(painterState) {
+        if (painterState is AsyncImagePainter.State.Error && !useFallback && image.fallbackUrl != null) useFallback = true
+    }
     val textMeasurer = rememberTextMeasurer()
     val frameColor = MaterialTheme.colorScheme.primary
     val markerColor = MaterialTheme.colorScheme.tertiary
@@ -174,7 +181,7 @@ private fun SkyView(
     var background by remember(request) { mutableStateOf<Double?>(null) }
     val loaded = painterState is AsyncImagePainter.State.Success
     LaunchedEffect(request, loaded) {
-        if (loaded) background = SkyBackground.measure(context, image.url)
+        if (loaded) background = SkyBackground.measure(context, url)
     }
 
     Box(
@@ -213,7 +220,10 @@ private fun SkyView(
                 CircularProgressIndicator()
                 Text(stringResource(R.string.fov_loading), color = Color.White, style = MaterialTheme.typography.bodyLarge)
             }
-            is AsyncImagePainter.State.Error -> Column(
+            is AsyncImagePainter.State.Error -> if (!useFallback && image.fallbackUrl != null) {
+                // Switching to the fallback on the next frame: keep showing progress meanwhile.
+                CircularProgressIndicator()
+            } else Column(
                 Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),

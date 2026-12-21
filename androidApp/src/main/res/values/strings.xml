@@ -76,7 +76,7 @@
     <string name="fov_reset">Reset</string>
     <string name="fov_contrast">Contrast</string>
     <string name="fov_no_setup">No equipment setup</string>
-    <string name="fov_credit">Digitized Sky Survey image via NASA SkyView.</string>
+    <string name="fov_credit">Digitized Sky Survey image (STScI), CC BY-NC-SA 4.0. Full credits in Settings.</string>
     <string name="details_chart_expand">Show the chart full screen</string>
     <string name="details_chart_close">Close full-screen chart</string>
     <string name="details_object">Object</string>
@@ -87,6 +87,8 @@
     <string name="settings_observing_header">Observing</string>
     <string name="settings_about_header">About</string>
     <string name="settings_version">Version</string>
+    <string name="settings_sky_images">Sky images</string>
+    <string name="settings_sky_images_credit">Field-of-view images are from the Digitized Sky Survey. The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. The images of these surveys are based on photographic data obtained using the Oschin Schmidt Telescope on Palomar Mountain and the UK Schmidt Telescope. The plates were processed into the present compressed digital form with the permission of these institutions. Plate copyrights: POSS-I © AURA; POSS-II © California Institute of Technology; southern second-epoch survey © Anglo-Australian Observatory Board; UK Schmidt © STFC/ROE. DSS data and derived products are licensed CC BY-NC-SA 4.0; the images shown here are offered under the same licence, for non-commercial use. Cut-outs made with hips2fits, a service provided by CDS, Strasbourg, and NASA\'s SkyView facility, located at NASA Goddard Space Flight Center.</string>
     <string name="settings_minimum_altitude">Minimum altitude</string>
     <string name="settings_minimum_altitude_hint">The altitude you don\'t image below. The full-screen night chart marks when objects cross it.</string>
     <string name="settings_minimum_altitude_value">%1$d°</string>

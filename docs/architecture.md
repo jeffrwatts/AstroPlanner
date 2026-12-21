@@ -60,7 +60,8 @@ heavy calculation on a background dispatcher (`flowOn`), and expose the result w
 
 - **Image loader:** Coil, configured once in `AstroPlannerApplication` with memory and disk caches,
   an OkHttp client that allows a minute to read, and a User-Agent naming the app. It loads object
-  photos from Cloudinary and survey images from NASA SkyView straight into the screens. No image
+  photos from Cloudinary and survey images from the sky image bucket (NASA SkyView as the
+  fallback) straight into the screens. No image
   bytes pass through the data layer: repositories hand the UI URLs.
 - **Camera preview:** a CameraX `PreviewView`, bound to the screen's lifecycle, under the polar
   alignment overlay. It is UI only; the pointing direction comes from the motion sensors through
@@ -148,7 +149,7 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 | `EquipmentRepository` | `equipment_setups` and `equipment_settings` tables | none | Preset setups inserted on install; the active setup is the selected one, else the first (ADR 0017) |
 | `ObservingPreferencesRepository` | `observing_preferences` table | none | The minimum imaging altitude, 30° until changed, kept within 0–80° |
 | `PointingRepository` | none (a live stream) | `AndroidDeviceOrientationDataSource`, `AndroidMagneticDeclinationDataSource` | Rotation matrix → camera direction → smoothing → true azimuth via the site's magnetic declination (ADR 0019) |
-| `SkyImageSource` | none | none | Builds the NASA SkyView URL for a 5° survey image around a position; Coil fetches it (ADR 0018) |
+| `SkyImageSource` | none | none | Builds the URL of the precomputed 5° survey image around a position in the sky image bucket, with NASA SkyView's URL as the fallback; Coil fetches it (ADR 0018) |
 
 Models are mapped at each boundary (`NetworkDeepSkyObject → DeepSkyObjectEntity →
 DeepSkyObject`), so a wire-format or schema change stays inside the data layer.
@@ -198,7 +199,8 @@ Bound per platform in `platformModule`; iOS has placeholders until its Core Loca
 |---|---|
 | AstroPlannerData (GitHub Pages) | The deep-sky catalog feed `mobile/dso.json`, built and published from the `AstroPlannerData` repository; its format is specified there in `specs/dso_json_spec.md` |
 | Cloudinary | The photo manifest `images.json`, and the photos and thumbnails themselves (served by its CDN) |
-| NASA SkyView | DSS survey cut-outs for the field-of-view preview |
+| Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images for the field-of-view preview, made by AstroPlannerBackend's image job; paths specified there in `specs/sky-images.md` |
+| NASA SkyView | DSS survey cut-outs for positions the bucket has no image for yet |
 | Sentry | Crash reports. `initCrashReporting` starts the SDK first in `AstroPlannerApplication`; debug builds pass a blank DSN, which turns reporting off; release builds upload their R8 mapping file from CI (ADR 0010) |
 | Google Play | Delivery. CI signs release bundles and uploads them to the internal testing track (ADR 0009, [release.md](release.md)) |
 

@@ -64,4 +64,20 @@ The work is split in two phases (#34):
   frame's diagonal (5.39°) is larger than the image. Mosaics in phase 2 lift this.
 - Every user's phone calls SkyView. That is acceptable while the app is in testing; phase 2's
   backend precomputes the images once per object instead.
+
+## Phase 2 begun: precomputed images (2026-12-21)
+
+- `CdnSkyImageSource` replaces `SkyViewImageSource` in DI. It builds the URL of a precomputed
+  image in the public bucket `astroplanner-sky-images`, which AstroPlannerBackend's image job fills
+  (that repository's ADR 0002 and `specs/sky-images.md`). The path is the position written in
+  degrees to four decimals; `CdnSkyImageSourceTest` repeats the spec's test vectors so app and job
+  always agree.
+- The images are DSS2 red from CDS hips2fits with an asinh stretch: same size, field and
+  orientation as SkyView's, with a darker sky. The contrast control measures each image's own
+  sky level, so it needs no change.
+- `SkyImage` gains `fallbackUrl`, SkyView's URL for the same field. The preview tries it when the
+  bucket has no image at that position (404) or the request fails, so objects the job has not
+  covered yet still load.
+- Credits for DSS (CC BY-NC-SA 4.0), hips2fits and SkyView are in Settings → About; the preview's
+  credit line points there.
 - Gestures update the ViewModel's state synchronously, without coroutines, so drags stay smooth.
