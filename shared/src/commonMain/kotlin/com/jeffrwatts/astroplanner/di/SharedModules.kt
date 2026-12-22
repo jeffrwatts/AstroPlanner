@@ -12,7 +12,7 @@ import com.jeffrwatts.astroplanner.alignment.data.DefaultPointingRepository
 import com.jeffrwatts.astroplanner.alignment.data.PointingRepository
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
-import com.jeffrwatts.astroplanner.skyimage.data.SkyViewImageSource
+import com.jeffrwatts.astroplanner.skyimage.data.CdnSkyImageSource
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.OfflineFirstDeepSkyObjectRepository
@@ -90,7 +90,7 @@ internal val alignmentModule = module {
 }
 
 internal val skyImageModule = module {
-    single<SkyImageSource> { SkyViewImageSource() }
+    single<SkyImageSource> { CdnSkyImageSource() }
 }
 
 internal val skyTonightModule = module {

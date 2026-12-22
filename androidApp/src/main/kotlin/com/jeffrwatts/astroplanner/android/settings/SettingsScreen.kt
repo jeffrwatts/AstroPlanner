@@ -230,6 +230,17 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
                     Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     Text(appVersion, style = MaterialTheme.typography.titleMedium)
                 }
+                Text(
+                    stringResource(R.string.settings_sky_images),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                )
+                Text(
+                    stringResource(R.string.settings_sky_images_credit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                )
             }
         }
     }
