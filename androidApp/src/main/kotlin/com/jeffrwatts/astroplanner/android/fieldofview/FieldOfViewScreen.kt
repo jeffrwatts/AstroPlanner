@@ -255,7 +255,8 @@ private fun DrawScope.drawSkyImage(painter: AsyncImagePainter, image: SkyImage, 
  * Darkens the sky by raising the black point to just under the image's measured background
  * ([ImageStretch]), then stretches what is left back to full range, so faint detail stands out
  * and stars stay white. SkyView's log scaling puts the background at a different grey in each
- * field, so it is measured per image; [contrast] 0 leaves the image as served.
+ * field, so it is measured per image; [contrast] 0 leaves the image as served. Dark images (the
+ * bucket's asinh stretch) also get a lowered white point, which brightens faint nebulosity.
  */
 private fun stretchFilter(contrast: Float, background: Double?): ColorFilter? {
     if (contrast <= 0f || background == null) return null
