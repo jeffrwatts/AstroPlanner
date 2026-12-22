@@ -4,6 +4,8 @@ plugins {
     // Navigation keys are @Serializable so the back stack survives process death.
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.sentry.android.gradle)
+    // Reads google-services.json (Firebase project astroplanner-backend) for App Check (ADR 0025).
+    alias(libs.plugins.google.services)
 }
 
 // Release signing and the version code come from the environment. CI sets them from secrets in
@@ -110,6 +112,12 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
+
+    // App Check: Play Integrity proves a Play-installed copy; debug builds use debug tokens (ADR 0025).
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.appcheck)
+    releaseImplementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)

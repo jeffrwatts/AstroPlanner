@@ -26,6 +26,8 @@ androidx-test-core = "1.7.0"
 atomicfu = "0.33.0"
 kotlinx-datetime = "0.9.0"
 play-services-location = "21.4.0"
+firebase-bom = "35.3.0"
+google-services = "4.6.0"
 navigation3 = "1.2.2"
 
 [libraries]
@@ -70,6 +72,10 @@ koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose" }
 koin-test = { module = "io.insert-koin:koin-test" }
 atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
+firebase-appcheck = { module = "com.google.firebase:firebase-appcheck" }
+firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
+firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug" }
 kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
 sentry-kotlin-multiplatform = { module = "io.sentry:sentry-kotlin-multiplatform", version.ref = "sentry-kmp" }
@@ -83,5 +89,6 @@ android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 sentry-kmp = { id = "io.sentry.kotlin.multiplatform.gradle", version.ref = "sentry-kmp" }
+google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }
 sentry-android-gradle = { id = "io.sentry.android.gradle", version.ref = "sentry-android-gradle" }
 skie = { id = "co.touchlab.skie", version.ref = "skie" }

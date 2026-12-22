@@ -50,6 +50,8 @@ kotlin {
             implementation(libs.koin.android)
             implementation(libs.play.services.location)
             implementation(libs.kotlinx.coroutines.play.services)
+            implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.firebase.appcheck)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

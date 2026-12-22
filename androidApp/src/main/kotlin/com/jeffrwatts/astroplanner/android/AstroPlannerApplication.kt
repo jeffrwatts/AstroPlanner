@@ -5,6 +5,8 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
 import com.jeffrwatts.astroplanner.skyimage.data.SKY_IMAGE_USER_AGENT
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -22,6 +24,13 @@ class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
             environment = if (BuildConfig.DEBUG) "debug" else "release",
             release = "${BuildConfig.APPLICATION_ID}@${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}",
         )
+        // Before anything asks for an App Check token. Auto-refresh is off so tokens are fetched
+        // only when a lookup needs one, not on every launch (each Play Integrity call counts
+        // against a daily quota). FirebaseApp is null when the Firebase config resources are
+        // missing, as in some host tests; lookups then go without a token.
+        FirebaseApp.initializeApp(this)?.let { app ->
+            FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(appCheckProviderFactory(), false)
+        }
         startKoin {
             androidContext(this@AstroPlannerApplication)
             modules(sharedModules())

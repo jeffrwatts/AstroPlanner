@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.lookup.data.network
 
+import com.jeffrwatts.astroplanner.core.appcheck.AppCheckTokenSource
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -7,6 +8,9 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+
+internal const val INSTALL_ID_HEADER = "X-Install-Id"
+internal const val APP_CHECK_HEADER = "X-Firebase-AppCheck"
 
 internal const val LOOKUP_SERVICE_URL = "https://lookup-662528039437.us-west1.run.app"
 
@@ -19,17 +23,22 @@ internal interface ObjectLookupNetworkDataSource {
 /**
  * Sends `X-Install-Id`, the service's key for its per-install limit. The id is random and new
  * each time the app starts, so it can't follow a person across launches; the service stores
- * nothing about it.
+ * nothing about it. Also sends an App Check token in `X-Firebase-AppCheck` when one can be had
+ * (ADR 0025); without one the request still goes, and the service decides.
  */
 @OptIn(ExperimentalUuidApi::class)
 internal class KtorObjectLookupNetworkDataSource(
     private val client: HttpClient,
+    private val appCheck: AppCheckTokenSource,
     private val baseUrl: String = LOOKUP_SERVICE_URL,
     private val installId: String = Uuid.random().toString(),
 ) : ObjectLookupNetworkDataSource {
-    override suspend fun resolve(name: String): NetworkResolveResponse =
-        client.get("$baseUrl/v1/objects/resolve") {
+    override suspend fun resolve(name: String): NetworkResolveResponse {
+        val token = appCheck.token()
+        return client.get("$baseUrl/v1/objects/resolve") {
             parameter("name", name)
-            header("X-Install-Id", installId)
+            header(INSTALL_ID_HEADER, installId)
+            if (token != null) header(APP_CHECK_HEADER, token)
         }.body()
+    }
 }

@@ -8,5 +8,6 @@ plugins {
     alias(libs.plugins.room) apply false
     alias(libs.plugins.sentry.kmp) apply false
     alias(libs.plugins.sentry.android.gradle) apply false
+    alias(libs.plugins.google.services) apply false
     alias(libs.plugins.skie) apply false
 }

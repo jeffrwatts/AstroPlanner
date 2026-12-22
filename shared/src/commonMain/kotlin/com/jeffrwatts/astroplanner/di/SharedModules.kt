@@ -64,7 +64,7 @@ internal val deepSkyModule = module {
 }
 
 internal val lookupModule = module {
-    single<ObjectLookupNetworkDataSource> { KtorObjectLookupNetworkDataSource(client = get()) }
+    single<ObjectLookupNetworkDataSource> { KtorObjectLookupNetworkDataSource(client = get(), appCheck = get()) }
     single<ObjectLookupRepository> { DefaultObjectLookupRepository(network = get()) }
 }
 
