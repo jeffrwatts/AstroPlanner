@@ -81,6 +81,7 @@ Repository **Settings → Environments → New environment** → `play-internal`
 | `UPLOAD_KEY_PASSWORD` | Key password |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Full contents of the service account's JSON key |
 | `SENTRY_AUTH_TOKEN` | A Sentry organization auth token (Sentry → Settings → Developer Settings → Organization Tokens). Organization tokens are limited to CI tasks such as uploading mapping files and creating releases. |
+| `GOOGLE_SERVICES_JSON` | Full contents of `google-services.json` from the Firebase console (project `astroplanner-backend` → Project settings → Your apps). Enables App Check in release builds (ADR 0025). |
 
 - **Environment variables:** `UPLOAD_KEY_ALIAS` = the key alias. The alias is not sensitive, and
   as a variable it is not masked in logs (as a secret, every occurrence of its value is masked).

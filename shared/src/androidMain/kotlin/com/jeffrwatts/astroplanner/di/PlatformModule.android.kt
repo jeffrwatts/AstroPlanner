@@ -4,6 +4,8 @@ import com.jeffrwatts.astroplanner.alignment.data.device.AndroidDeviceOrientatio
 import com.jeffrwatts.astroplanner.alignment.data.device.AndroidMagneticDeclinationDataSource
 import com.jeffrwatts.astroplanner.alignment.data.device.DeviceOrientationDataSource
 import com.jeffrwatts.astroplanner.alignment.data.device.MagneticDeclinationDataSource
+import com.jeffrwatts.astroplanner.core.appcheck.AppCheckTokenSource
+import com.jeffrwatts.astroplanner.core.appcheck.FirebaseAppCheckTokenSource
 import com.jeffrwatts.astroplanner.core.database.databaseBuilder
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
 import com.jeffrwatts.astroplanner.site.data.device.FusedDeviceLocationDataSource
@@ -15,6 +17,7 @@ import org.koin.dsl.module
 
 internal actual val platformModule: Module = module {
     single<HttpClientEngine> { OkHttp.create() }
+    single<AppCheckTokenSource> { FirebaseAppCheckTokenSource() }
     single { databaseBuilder(androidContext()) }
     single<DeviceLocationDataSource> { FusedDeviceLocationDataSource(androidContext()) }
     single<DeviceOrientationDataSource> { AndroidDeviceOrientationDataSource(androidContext()) }

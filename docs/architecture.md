@@ -143,7 +143,7 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 | Repository | Source of truth | Fed by | Notes |
 |---|---|---|---|
 | `DeepSkyObjectRepository` (`OfflineFirst…`) | `deep_sky_objects` and `custom_objects` tables | `KtorDeepSkyObjectNetworkDataSource` → `dso.json` | `refresh()` writes the feed into the catalog table and returns a `RefreshResult`; reads join the catalog with the user's saved objects, which a refresh never touches (ADR 0024) |
-| `ObjectLookupRepository` | none (asks each time) | `KtorObjectLookupNetworkDataSource` → lookup service | Looks up a name outside the catalog; maps every reply and failure to a `LookupResult`. The service caches for everyone, so the phone doesn't (ADR 0024) |
+| `ObjectLookupRepository` | none (asks each time) | `KtorObjectLookupNetworkDataSource` → lookup service, with a token from `AppCheckTokenSource` | Looks up a name outside the catalog; maps every reply and failure to a `LookupResult`. The service caches for everyone, so the phone doesn't (ADR 0024). Each request carries an App Check token when one can be had (ADR 0025) |
 | `ObjectImageRepository` (`OfflineFirst…`) | `object_images` table | `KtorImageManifestNetworkDataSource` → `images.json` | Picks one photo per object; stores photo and thumbnail URLs only |
 | `RedSpotRepository` (`OfflineFirst…`) | `red_spot` table (one row) | `KtorJupiterFeedNetworkDataSource` → `jupiter.json` | The Great Red Spot's System II longitude, epoch and drift; the built-in default until the first fetch, the stored value kept on a failed one (ADR 0022) |
 | `SiteRepository` | `observing_sites` and `site_settings` tables | `FusedDeviceLocationDataSource` | The active site is a saved site or the device location; the last fix is stored with the device's time zone (ADR 0013) |
@@ -193,6 +193,7 @@ Bound per platform in `platformModule`; iOS has placeholders until its Core Loca
 | `DeviceLocationDataSource` | `FusedDeviceLocationDataSource`: one fix, precise when granted, else approximate |
 | `DeviceOrientationDataSource` | `AndroidDeviceOrientationDataSource`: the rotation vector sensor, registered only while collected |
 | `MagneticDeclinationDataSource` | `AndroidMagneticDeclinationDataSource`: Android's World Magnetic Model |
+| `AppCheckTokenSource` | `FirebaseAppCheckTokenSource`: Firebase App Check, with Play Integrity in release builds and debug tokens in debug builds (ADR 0025) |
 
 ## Outside the app
 
@@ -203,6 +204,7 @@ Bound per platform in `platformModule`; iOS has placeholders until its Core Loca
 | Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images for the field-of-view preview, made by AstroPlannerBackend's image job; paths specified there in `specs/sky-images.md` |
 | NASA SkyView | DSS survey cut-outs for positions the bucket has no image for yet |
 | Lookup service (Cloud Run) | Finding objects outside the catalog by name: AstroPlannerBackend's `GET /v1/objects/resolve`, which asks the catalog, its cache, then CDS Sesame and NED; API in its `specs/openapi.yaml` (ADR 0024) |
+| Firebase App Check | Tokens that prove a lookup comes from a genuine copy of the app: Play Integrity in release builds, debug tokens in debug builds; project `astroplanner-backend` (ADR 0025) |
 | Sentry | Crash reports. `initCrashReporting` starts the SDK first in `AstroPlannerApplication`; debug builds pass a blank DSN, which turns reporting off; release builds upload their R8 mapping file from CI (ADR 0010) |
 | Google Play | Delivery. CI signs release bundles and uploads them to the internal testing track (ADR 0009, [release.md](release.md)) |
 

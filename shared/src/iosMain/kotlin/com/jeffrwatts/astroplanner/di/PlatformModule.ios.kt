@@ -4,6 +4,8 @@ import com.jeffrwatts.astroplanner.alignment.data.device.DeviceOrientationDataSo
 import com.jeffrwatts.astroplanner.alignment.data.device.MagneticDeclinationDataSource
 import com.jeffrwatts.astroplanner.alignment.data.device.CoreMotionDeviceOrientationDataSource
 import com.jeffrwatts.astroplanner.alignment.data.device.TrueNorthMagneticDeclinationDataSource
+import com.jeffrwatts.astroplanner.core.appcheck.AppCheckTokenSource
+import com.jeffrwatts.astroplanner.core.appcheck.NoAppCheckTokenSource
 import com.jeffrwatts.astroplanner.core.database.databaseBuilder
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
 import com.jeffrwatts.astroplanner.site.data.device.CoreLocationDeviceLocationDataSource
@@ -14,6 +16,7 @@ import org.koin.dsl.module
 
 internal actual val platformModule: Module = module {
     single<HttpClientEngine> { Darwin.create() }
+    single<AppCheckTokenSource> { NoAppCheckTokenSource }
     single { databaseBuilder() }
     single<DeviceLocationDataSource> { CoreLocationDeviceLocationDataSource() }
     single<DeviceOrientationDataSource> { CoreMotionDeviceOrientationDataSource() }

@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.sentry.android.gradle)
 }
 
+// Firebase config for App Check (ADR 0025). google-services.json is not committed: the release
+// workflow writes it from the play-internal environment, and developers copy it from the Firebase
+// console. Without it the app still builds; it just sends lookups without an App Check token.
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
+}
+
 // Release signing and the version code come from the environment. CI sets them from secrets in
 // the protected "play-internal" GitHub Environment (docs/adr/0009); locally they are usually
 // unset, so release builds are unsigned and debug builds are unaffected.
@@ -110,6 +117,12 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
+
+    // App Check: Play Integrity proves a Play-installed copy; debug builds use debug tokens (ADR 0025).
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.appcheck)
+    releaseImplementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)

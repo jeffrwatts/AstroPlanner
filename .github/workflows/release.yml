@@ -83,11 +83,15 @@ jobs:
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           test -n "$UPLOAD_KEYSTORE_BASE64" || { echo "::error::UPLOAD_KEYSTORE_BASE64 is not set in the play-internal environment"; exit 1; }
           # Without the mapping upload, release crash reports in Sentry are unreadable.
           test -n "$SENTRY_AUTH_TOKEN" || { echo "::error::SENTRY_AUTH_TOKEN is not set in the play-internal environment"; exit 1; }
+          # Without the Firebase config, release lookups carry no App Check token (ADR 0025).
+          test -n "$GOOGLE_SERVICES_JSON" || { echo "::error::GOOGLE_SERVICES_JSON is not set in the play-internal environment"; exit 1; }
           echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          printf '%s' "$GOOGLE_SERVICES_JSON" > androidApp/google-services.json
           # Monotonic version code, above every build of the previous implementation.
           echo "ASTROPLANNER_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "code=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"

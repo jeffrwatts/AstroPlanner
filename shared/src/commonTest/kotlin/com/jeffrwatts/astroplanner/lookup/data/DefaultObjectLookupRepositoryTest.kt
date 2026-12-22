@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.lookup.data
 
+import com.jeffrwatts.astroplanner.core.appcheck.AppCheckTokenSource
+import com.jeffrwatts.astroplanner.core.appcheck.NoAppCheckTokenSource
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.lookup.data.network.KtorObjectLookupNetworkDataSource
@@ -20,16 +22,25 @@ import kotlin.test.assertNull
 class DefaultObjectLookupRepositoryTest {
     private var requestedUrl: String? = null
     private var installId: String? = null
+    private var appCheckHeader: String? = null
+    private var sentAppCheckHeader = false
 
-    private fun repository(status: HttpStatusCode = HttpStatusCode.OK, body: String = FOUND) = DefaultObjectLookupRepository(
+    private fun repository(
+        status: HttpStatusCode = HttpStatusCode.OK,
+        body: String = FOUND,
+        appCheck: AppCheckTokenSource = NoAppCheckTokenSource,
+    ) = DefaultObjectLookupRepository(
         KtorObjectLookupNetworkDataSource(
             createHttpClient(
                 MockEngine { request ->
                     requestedUrl = request.url.toString()
                     installId = request.headers["X-Install-Id"]
+                    appCheckHeader = request.headers["X-Firebase-AppCheck"]
+                    sentAppCheckHeader = request.headers.contains("X-Firebase-AppCheck")
                     respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
                 },
             ),
+            appCheck = appCheck,
             baseUrl = "https://lookup.test",
             installId = "3f1c2a9e-8b7d-4c6a-9e2f-1a2b3c4d5e6f",
         ),
@@ -52,6 +63,21 @@ class DefaultObjectLookupRepositoryTest {
     }
 
     @Test
+    fun appCheckTokenIsSentWhenThereIsOne() = runTest {
+        val tokens = object : AppCheckTokenSource {
+            override suspend fun token() = "token-from-play-integrity"
+        }
+        repository(appCheck = tokens).lookUp("Arp 273")
+        assertEquals("token-from-play-integrity", appCheckHeader)
+    }
+
+    @Test
+    fun lookupGoesWithoutAppCheckHeaderWhenThereIsNoToken() = runTest {
+        assertIs<LookupResult.Found>(repository().lookUp("Arp 273"))
+        assertEquals(false, sentAppCheckHeader)
+    }
+
+    @Test
     fun statusCodesMapToResults() = runTest {
         assertEquals(LookupResult.NotFound, repository(HttpStatusCode.NotFound, """{"status":"notFound"}""").lookUp("Notreal"))
         assertEquals(LookupResult.InvalidName, repository(HttpStatusCode.BadRequest, """{"error":"x"}""").lookUp("x"))
@@ -64,7 +90,7 @@ class DefaultObjectLookupRepositoryTest {
     @Test
     fun noConnectionIsOffline() = runTest {
         val offline = DefaultObjectLookupRepository(
-            KtorObjectLookupNetworkDataSource(createHttpClient(MockEngine { throw IOException("no route") }), baseUrl = "https://lookup.test"),
+            KtorObjectLookupNetworkDataSource(createHttpClient(MockEngine { throw IOException("no route") }), NoAppCheckTokenSource, baseUrl = "https://lookup.test"),
         )
         assertEquals(LookupResult.Offline, offline.lookUp("M31"))
     }
