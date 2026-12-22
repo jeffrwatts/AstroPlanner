@@ -14,11 +14,13 @@ import com.jeffrwatts.astroplanner.skytonight.SolarSystemObjects
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
 /** Everything the object details screen renders. */
@@ -31,6 +33,10 @@ data class ObjectDetailsUiState(
     val deepSkyType: ObjectType? = null,
     /** Catalog id for deep-sky objects ("ngc6888"); null for the Moon and planets. */
     val catalogId: String? = null,
+    /** True for an object the user saved from a lookup; it can be removed. */
+    val isCustom: Boolean = false,
+    /** For saved objects, the source's name for it ("UGC 1810"), shown in place of [catalogId]. */
+    val designation: String? = null,
     /** "Emission Nebula · Cygnus (Cyg)" for deep-sky objects, "Planet" or "Moon" otherwise. */
     val description: String? = null,
     /**
@@ -59,7 +65,7 @@ data class Coordinates(val rightAscensionHours: Double, val declinationDegrees: 
 class ObjectDetailsViewModel(
     private val objectId: String,
     private val time: Instant,
-    deepSkyObjects: DeepSkyObjectRepository,
+    private val deepSkyObjects: DeepSkyObjectRepository,
     images: ObjectImageRepository,
     sites: SiteRepository,
     preferences: ObservingPreferencesRepository,
@@ -92,6 +98,8 @@ class ObjectDetailsViewModel(
             },
             deepSkyType = dso?.type,
             catalogId = dso?.id,
+            isCustom = dso?.isCustom == true,
+            designation = dso?.designation,
             description = when {
                 dso != null -> listOfNotNull(dso.subType.takeIf { it.isNotBlank() }, constellationLabel(dso.constellation, dso.constellationAbbreviation))
                     .joinToString(" · ").ifEmpty { null }
@@ -112,6 +120,20 @@ class ObjectDetailsViewModel(
         )
     }.flowOn(computeDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())
+
+    private val removed = MutableStateFlow(false)
+
+    /** True once [remove] has finished; the screen closes on it. */
+    val isRemoved: StateFlow<Boolean> = removed
+
+    /** Removes the object if the user saved it. Catalog objects are left alone. */
+    fun remove() {
+        if (!uiState.value.isCustom) return
+        viewModelScope.launch {
+            deepSkyObjects.removeCustomObject(objectId)
+            removed.value = true
+        }
+    }
 
     private fun constellationLabel(name: String?, abbreviation: String?): String? {
         name ?: return null

@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.jeffrwatts.astroplanner.android.addobject.AddObjectRoute
 import com.jeffrwatts.astroplanner.android.alignment.PolarAlignmentRoute
 import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
 import com.jeffrwatts.astroplanner.android.jupiter.JupiterRoute
@@ -30,6 +31,10 @@ data object PolarAlignmentKey : NavKey
 /** One object's details for the night containing [timeEpochMillis] (the time Sky Tonight showed). */
 @Serializable
 data class ObjectDetailsKey(val objectId: String, val timeEpochMillis: Long) : NavKey
+
+/** Look up an object outside the catalog, starting from [query]; opens results for the night of [timeEpochMillis]. */
+@Serializable
+data class AddObjectKey(val query: String, val timeEpochMillis: Long) : NavKey
 
 /** A deep-sky object's survey image under the active equipment's camera frame. */
 @Serializable
@@ -63,6 +68,18 @@ fun AstroPlannerNavigation() {
                     onOpenSettings = { backStack.add(SettingsKey) },
                     onOpenAlignment = { backStack.add(PolarAlignmentKey) },
                     onOpenObject = { id, time -> backStack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
+                    onLookUpOnline = { query, time -> backStack.add(AddObjectKey(query, time.toEpochMilliseconds())) },
+                )
+            }
+            entry<AddObjectKey> { key ->
+                AddObjectRoute(
+                    initialQuery = key.query,
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenObject = { id, replace ->
+                        // Once saved, Back from the details returns to Sky Tonight, not to the lookup.
+                        if (replace) backStack.removeLastOrNull()
+                        backStack.add(ObjectDetailsKey(id, key.timeEpochMillis))
+                    },
                 )
             }
             entry<ObjectDetailsKey> { key ->

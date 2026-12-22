@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
 import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
+import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
@@ -39,6 +40,10 @@ class ObjectDetailsViewModelTest {
         val objects = MutableStateFlow(listOf(DeepSkyObject("m42", "Orion Nebula", 5.5881, -5.3911, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori")))
         override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> = objects
         override suspend fun refresh(): RefreshResult = RefreshResult.Success(1)
+    override suspend fun saveCustomObject(found: FoundObject, name: String): String = error("not used")
+    override suspend fun removeCustomObject(objectId: String) {
+        objects.value = objects.value.filterNot { it.id == objectId }
+    }
     }
     private val at = Instant.parse("2025-01-02T08:00:00Z")
 

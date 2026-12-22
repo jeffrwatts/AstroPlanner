@@ -34,6 +34,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -80,7 +84,12 @@ fun ObjectDetailsRoute(
     viewModel: ObjectDetailsViewModel = koinViewModel { parametersOf(objectId, time) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    ObjectDetailsScreen(uiState, onBack, onOpenFieldOfView, onOpenJupiter = { onOpenJupiter(time) })
+    val removed by viewModel.isRemoved.collectAsStateWithLifecycle()
+    if (removed) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+    ObjectDetailsScreen(uiState, onBack, onOpenFieldOfView, onOpenJupiter = { onOpenJupiter(time) }, onRemove = viewModel::remove)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,7 +99,9 @@ fun ObjectDetailsScreen(
     onBack: () -> Unit,
     onOpenFieldOfView: () -> Unit = {},
     onOpenJupiter: () -> Unit = {},
+    onRemove: () -> Unit = {},
 ) {
+    var confirmingRemove by rememberSaveable { mutableStateOf(false) }
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
     // Saved, so the full-screen chart survives the rotation into landscape.
     var chartFullscreen by rememberSaveable { mutableStateOf(false) }
@@ -108,6 +119,13 @@ fun ObjectDetailsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
+                actions = {
+                    if (uiState.isCustom) {
+                        IconButton(onClick = { confirmingRemove = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.details_remove))
+                        }
+                    }
+                },
             )
         },
     ) { padding ->
@@ -120,6 +138,23 @@ fun ObjectDetailsScreen(
             Details(uiState, zone, onOpenFieldOfView, onOpenJupiter, onExpandChart = { chartFullscreen = true })
         }
     }
+    if (confirmingRemove) {
+        RemoveDialog(
+            uiState.name,
+            onConfirm = { confirmingRemove = false; onRemove() },
+            onDismiss = { confirmingRemove = false },
+        )
+    }
+}
+
+@Composable
+private fun RemoveDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(stringResource(R.string.details_remove_confirm, name), style = MaterialTheme.typography.bodyLarge) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_remove)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable
@@ -128,7 +163,10 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfVi
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        listOfNotNull(uiState.catalogId, uiState.description).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+        if (uiState.isCustom) {
+            Text(stringResource(R.string.details_my_object), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        listOfNotNull(uiState.designation ?: uiState.catalogId, uiState.description).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         uiState.coordinates?.let { CoordinatesText(it) }

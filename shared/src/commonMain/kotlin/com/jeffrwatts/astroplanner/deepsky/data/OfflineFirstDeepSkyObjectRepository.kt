@@ -2,6 +2,8 @@ package com.jeffrwatts.astroplanner.deepsky.data
 
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
+import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectDao
+import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectDao
 import com.jeffrwatts.astroplanner.deepsky.data.network.DeepSkyObjectNetworkDataSource
 import com.jeffrwatts.astroplanner.deepsky.data.network.NetworkDeepSkyObject
@@ -9,9 +11,11 @@ import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import io.ktor.client.plugins.ResponseException
 import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import com.jeffrwatts.astroplanner.lookup.model.FoundObject
+import kotlinx.coroutines.flow.combine
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
+import kotlin.time.Clock
 
 /**
  * Reads always come from the database; [refresh] writes network data into it.
@@ -23,10 +27,37 @@ import kotlinx.serialization.SerializationException
 internal class OfflineFirstDeepSkyObjectRepository(
     private val network: DeepSkyObjectNetworkDataSource,
     private val dao: DeepSkyObjectDao,
+    private val customDao: CustomObjectDao,
+    private val clock: Clock = Clock.System,
 ) : DeepSkyObjectRepository {
 
     override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> =
-        dao.observeAll().map { entities -> entities.map { it.toDomain() } }
+        combine(dao.observeAll(), customDao.observeAll()) { catalog, custom ->
+            (catalog.map { it.toDomain() } + custom.map { it.toDomain() }).sortedBy { it.name.lowercase() }
+        }
+
+    override suspend fun saveCustomObject(found: FoundObject, name: String): String {
+        val id = customObjectId(found.designation)
+        customDao.upsert(
+            CustomObjectEntity(
+                objectId = id,
+                displayName = name.trim().ifEmpty { found.designation },
+                designation = found.designation,
+                raHours = found.rightAscensionHours,
+                decDegrees = found.declinationDegrees,
+                type = found.type.name.lowercase(),
+                subType = found.subType,
+                constellation = found.constellation,
+                source = found.source,
+                addedAtEpochMillis = clock.now().toEpochMilliseconds(),
+            ),
+        )
+        return id
+    }
+
+    override suspend fun removeCustomObject(objectId: String) {
+        if (objectId.startsWith(CUSTOM_ID_PREFIX)) customDao.delete(objectId)
+    }
 
     override suspend fun refresh(): RefreshResult {
         val objects: List<NetworkDeepSkyObject> = try {
@@ -44,3 +75,9 @@ internal class OfflineFirstDeepSkyObjectRepository(
         return RefreshResult.Success(objects.size)
     }
 }
+
+internal const val CUSTOM_ID_PREFIX = "custom-"
+
+/** `custom-` and the designation in lowercase letters and digits: "UGC 1810" → `custom-ugc1810`. */
+internal fun customObjectId(designation: String): String =
+    CUSTOM_ID_PREFIX + designation.lowercase().filter { it.isLetterOrDigit() || it == '+' || it == '-' }

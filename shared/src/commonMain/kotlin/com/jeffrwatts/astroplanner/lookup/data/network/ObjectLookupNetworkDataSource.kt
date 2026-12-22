@@ -1,0 +1,35 @@
+package com.jeffrwatts.astroplanner.lookup.data.network
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+internal const val LOOKUP_SERVICE_URL = "https://lookup-662528039437.us-west1.run.app"
+
+/** Looks up objects by name with AstroPlanner's lookup service. */
+internal interface ObjectLookupNetworkDataSource {
+    /** Throws `ResponseException` for a non-2xx reply; 404 means not found (see the API spec). */
+    suspend fun resolve(name: String): NetworkResolveResponse
+}
+
+/**
+ * Sends `X-Install-Id`, the service's key for its per-install limit. The id is random and new
+ * each time the app starts, so it can't follow a person across launches; the service stores
+ * nothing about it.
+ */
+@OptIn(ExperimentalUuidApi::class)
+internal class KtorObjectLookupNetworkDataSource(
+    private val client: HttpClient,
+    private val baseUrl: String = LOOKUP_SERVICE_URL,
+    private val installId: String = Uuid.random().toString(),
+) : ObjectLookupNetworkDataSource {
+    override suspend fun resolve(name: String): NetworkResolveResponse =
+        client.get("$baseUrl/v1/objects/resolve") {
+            parameter("name", name)
+            header("X-Install-Id", installId)
+        }.body()
+}

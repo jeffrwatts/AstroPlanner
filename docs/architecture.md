@@ -142,7 +142,8 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 
 | Repository | Source of truth | Fed by | Notes |
 |---|---|---|---|
-| `DeepSkyObjectRepository` (`OfflineFirst…`) | `deep_sky_objects` table | `KtorDeepSkyObjectNetworkDataSource` → `dso.json` | `refresh()` writes the feed into the table and returns a `RefreshResult` |
+| `DeepSkyObjectRepository` (`OfflineFirst…`) | `deep_sky_objects` and `custom_objects` tables | `KtorDeepSkyObjectNetworkDataSource` → `dso.json` | `refresh()` writes the feed into the catalog table and returns a `RefreshResult`; reads join the catalog with the user's saved objects, which a refresh never touches (ADR 0024) |
+| `ObjectLookupRepository` | none (asks each time) | `KtorObjectLookupNetworkDataSource` → lookup service | Looks up a name outside the catalog; maps every reply and failure to a `LookupResult`. The service caches for everyone, so the phone doesn't (ADR 0024) |
 | `ObjectImageRepository` (`OfflineFirst…`) | `object_images` table | `KtorImageManifestNetworkDataSource` → `images.json` | Picks one photo per object; stores photo and thumbnail URLs only |
 | `RedSpotRepository` (`OfflineFirst…`) | `red_spot` table (one row) | `KtorJupiterFeedNetworkDataSource` → `jupiter.json` | The Great Red Spot's System II longitude, epoch and drift; the built-in default until the first fetch, the stored value kept on a failed one (ADR 0022) |
 | `SiteRepository` | `observing_sites` and `site_settings` tables | `FusedDeviceLocationDataSource` | The active site is a saved site or the device location; the last fix is stored with the device's time zone (ADR 0013) |
@@ -201,6 +202,7 @@ Bound per platform in `platformModule`; iOS has placeholders until its Core Loca
 | Cloudinary | The photo manifest `images.json`, and the photos and thumbnails themselves (served by its CDN) |
 | Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images for the field-of-view preview, made by AstroPlannerBackend's image job; paths specified there in `specs/sky-images.md` |
 | NASA SkyView | DSS survey cut-outs for positions the bucket has no image for yet |
+| Lookup service (Cloud Run) | Finding objects outside the catalog by name: AstroPlannerBackend's `GET /v1/objects/resolve`, which asks the catalog, its cache, then CDS Sesame and NED; API in its `specs/openapi.yaml` (ADR 0024) |
 | Sentry | Crash reports. `initCrashReporting` starts the SDK first in `AstroPlannerApplication`; debug builds pass a blank DSN, which turns reporting off; release builds upload their R8 mapping file from CI (ADR 0010) |
 | Google Play | Delivery. CI signs release bundles and uploads them to the internal testing track (ADR 0009, [release.md](release.md)) |
 

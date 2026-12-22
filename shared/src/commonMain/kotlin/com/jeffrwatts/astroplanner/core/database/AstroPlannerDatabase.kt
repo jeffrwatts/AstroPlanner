@@ -8,6 +8,8 @@ import androidx.room.RoomDatabaseConstructor
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectDao
+import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectDao
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentDao
@@ -41,20 +43,22 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *    preference; the repository supplies defaults.
  * 6. The Great Red Spot's position (new table; automatic migration). No row until the first
  *    successful fetch; the repository supplies the built-in default.
+ * 7. Objects the user looked up and saved (new table; automatic migration).
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
-        RedSpotEntity::class,
+        RedSpotEntity::class, CustomObjectEntity::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4, spec = Migration3To4::class),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -65,6 +69,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun equipmentDao(): EquipmentDao
     abstract fun observingPreferencesDao(): ObservingPreferencesDao
     abstract fun redSpotDao(): RedSpotDao
+    abstract fun customObjectDao(): CustomObjectDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadDefaults]. */

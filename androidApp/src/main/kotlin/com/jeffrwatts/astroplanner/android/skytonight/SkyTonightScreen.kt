@@ -106,6 +106,7 @@ fun SkyTonightRoute(
     onOpenSettings: () -> Unit,
     onOpenAlignment: () -> Unit,
     onOpenObject: (objectId: String, time: Instant) -> Unit,
+    onLookUpOnline: (query: String, time: Instant) -> Unit,
     viewModel: SkyTonightViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -115,6 +116,7 @@ fun SkyTonightRoute(
             onOpenSettings = onOpenSettings,
             onOpenAlignment = onOpenAlignment,
             onOpenObject = { id -> uiState.time?.let { onOpenObject(id, it) } },
+            onLookUpOnline = { query -> uiState.time?.let { onLookUpOnline(query, it) } },
             onRefresh = viewModel::refresh,
             onRefreshErrorShown = viewModel::refreshErrorShown,
             onSearchQueryChange = viewModel::setSearchQuery,
@@ -132,6 +134,8 @@ data class SkyTonightActions(
     val onOpenSettings: () -> Unit = {},
     val onOpenAlignment: () -> Unit = {},
     val onOpenObject: (objectId: String) -> Unit = {},
+    /** Opens Add Object with the search text, for objects that aren't in the catalog. */
+    val onLookUpOnline: (query: String) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onRefreshErrorShown: () -> Unit = {},
     val onSearchQueryChange: (String) -> Unit = {},
@@ -226,6 +230,17 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                                         hasCatalog -> EmptyText(stringResource(R.string.sky_none_up))
                                         uiState.isRefreshing -> CenteredProgress()
                                         else -> Message(errorText ?: stringResource(R.string.sky_empty), stringResource(R.string.action_retry), actions.onRefresh)
+                                    }
+                                }
+                            }
+                            // Searching: offer a lookup outside the catalog, below any matches.
+                            if (uiState.searchQuery.isNotBlank()) {
+                                item {
+                                    TextButton(
+                                        onClick = { actions.onLookUpOnline(uiState.searchQuery.trim()) },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp),
+                                    ) {
+                                        Text(stringResource(R.string.sky_look_up_online, uiState.searchQuery.trim()), style = MaterialTheme.typography.titleMedium)
                                     }
                                 }
                             }

@@ -1,0 +1,72 @@
+package com.jeffrwatts.astroplanner.lookup.data
+
+import com.jeffrwatts.astroplanner.astro.Constellations
+import com.jeffrwatts.astroplanner.deepsky.data.objectTypeOf
+import com.jeffrwatts.astroplanner.lookup.data.network.NetworkResolvedObject
+import com.jeffrwatts.astroplanner.lookup.data.network.ObjectLookupNetworkDataSource
+import com.jeffrwatts.astroplanner.lookup.model.FoundObject
+import com.jeffrwatts.astroplanner.lookup.model.LookupResult
+import io.ktor.client.plugins.ResponseException
+import io.ktor.serialization.ContentConvertException
+import io.ktor.http.HttpStatusCode
+import kotlinx.io.IOException
+import kotlinx.serialization.SerializationException
+
+/** Finds objects outside the catalog by name. */
+interface ObjectLookupRepository {
+    suspend fun lookUp(name: String): LookupResult
+}
+
+/**
+ * Maps the service's replies and every expected failure to [LookupResult] at this boundary.
+ * Nothing is cached on the phone: the service caches for everyone, and a saved object is stored
+ * by [com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository].
+ */
+internal class DefaultObjectLookupRepository(
+    private val network: ObjectLookupNetworkDataSource,
+) : ObjectLookupRepository {
+
+    override suspend fun lookUp(name: String): LookupResult {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed.length > MAX_NAME_LENGTH) return LookupResult.InvalidName
+        return try {
+            val response = network.resolve(trimmed)
+            response.obj?.takeIf { response.status == "found" }?.let { LookupResult.Found(it.toFoundObject()) }
+                ?: LookupResult.NotFound
+        } catch (e: ResponseException) {
+            when (e.response.status) {
+                HttpStatusCode.NotFound -> LookupResult.NotFound
+                HttpStatusCode.BadRequest -> LookupResult.InvalidName
+                HttpStatusCode.TooManyRequests -> LookupResult.TooManyLookups
+                else -> LookupResult.Unavailable
+            }
+        } catch (e: IOException) {
+            LookupResult.Offline
+        } catch (e: ContentConvertException) {
+            LookupResult.Unavailable
+        } catch (e: SerializationException) {
+            LookupResult.Unavailable
+        }
+    }
+
+    private companion object {
+        /** The service's limit (AstroPlannerBackend ADR 0003). */
+        const val MAX_NAME_LENGTH = 64
+    }
+}
+
+internal fun NetworkResolvedObject.toFoundObject(): FoundObject {
+    val raHours = ((raDegrees % 360 + 360) % 360) / 15.0
+    val valid = decDegrees in -90.0..90.0
+    return FoundObject(
+        designation = mainId,
+        otherNames = names.filter { it != mainId },
+        rightAscensionHours = raHours,
+        declinationDegrees = decDegrees,
+        type = objectTypeOf(type),
+        subType = subType,
+        constellation = if (valid) Constellations.at(raHours, decDegrees).name else null,
+        source = source,
+        catalogId = catalogId,
+    )
+}

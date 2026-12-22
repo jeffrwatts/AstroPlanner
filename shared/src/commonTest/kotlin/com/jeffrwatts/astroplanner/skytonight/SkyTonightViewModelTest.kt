@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.skytonight
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
@@ -264,6 +265,10 @@ private class FakeDeepSkyObjectRepository : DeepSkyObjectRepository {
     }
 
     override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> = objects
+    override suspend fun saveCustomObject(found: FoundObject, name: String): String = error("not used")
+    override suspend fun removeCustomObject(objectId: String) {
+        objects.value = objects.value.filterNot { it.id == objectId }
+    }
 
     override suspend fun refresh(): RefreshResult {
         pending = CompletableDeferred()
