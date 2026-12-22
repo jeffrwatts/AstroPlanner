@@ -17,6 +17,17 @@ object ImageStretch {
      */
     const val TARGET_BACKGROUND = 27.5
 
+    /** Backgrounds at or above this are "bright sky" (SkyView, Carina): the black point alone is enough. */
+    const val BRIGHT_BACKGROUND = 100.0
+
+    /**
+     * How far full contrast pulls the white point down on the darkest skies. Dark images (the
+     * image bucket's asinh stretch, background about 34) have almost no black point to lift, so
+     * the white point comes down instead, brightening faint nebulosity. A colour matrix is
+     * linear, so the brightest cores clip at the lowered white point.
+     */
+    const val MAX_WHITE_DROP = 90.0
+
     /**
      * The sky background level: the most common grey in a 256-bin [histogram], since most pixels
      * of a survey field are sky. The histogram is smoothed over ±2 bins so noise doesn't pick a
@@ -40,13 +51,17 @@ object ImageStretch {
     /**
      * The stretch for [contrast] (0–1) given the measured [background]: black point at
      * `contrast ×` the value that sends the background to [TARGET_BACKGROUND], gain putting white
-     * back at 255. Contrast 0 (or no measurement) is the identity.
+     * back at 255. On dark skies the white point also drops, in proportion to how dark the
+     * background is, so the slider still has a visible effect. Contrast 0 (or no measurement)
+     * is the identity.
      */
     fun stretch(background: Double?, contrast: Double): Stretch {
         if (background == null || contrast <= 0.0) return Stretch(0.0, 1.0)
         val full = (255.0 * (background - TARGET_BACKGROUND) / (255.0 - TARGET_BACKGROUND)).coerceAtLeast(0.0)
         val black = contrast.coerceAtMost(1.0) * full
-        return Stretch(black, 255.0 / (255.0 - black))
+        val darkness = ((BRIGHT_BACKGROUND - background) / (BRIGHT_BACKGROUND - TARGET_BACKGROUND)).coerceIn(0.0, 1.0)
+        val white = 255.0 - contrast.coerceAtMost(1.0) * darkness * MAX_WHITE_DROP
+        return Stretch(black, 255.0 / (white - black))
     }
 
     private const val LEVELS = 256

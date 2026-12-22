@@ -49,6 +49,24 @@ class ImageStretchTest {
         assertEquals(Stretch(0.0, 1.0), ImageStretch.stretch(null, 1.0))
     }
 
+    @Test fun darkSkyContrastBrightensFaintDetail() {
+        val s = ImageStretch.stretch(34.0, 1.0)
+        assertTrue(s.apply(60.0) > 80.0, "faint nebulosity lifted: ${s.apply(60.0)}")
+        assertTrue(s.gain > 1.4, "gain ${s.gain}")
+        assertEquals(255.0, s.apply(255.0), 1e-9)
+    }
+
+    @Test fun darkSkyEffectGrowsWithContrast() {
+        val half = ImageStretch.stretch(34.0, 0.5).apply(60.0)
+        val full = ImageStretch.stretch(34.0, 1.0).apply(60.0)
+        assertTrue(half > 60.0 && full > half, "$half $full")
+    }
+
+    @Test fun brightSkyKeepsWhitePointAt255() {
+        val s = ImageStretch.stretch(148.0, 1.0)
+        assertEquals(255.0 / (255.0 - s.blackPoint), s.gain, 1e-9)
+    }
+
     @Test fun starsStayWhite() {
         assertEquals(255.0, ImageStretch.stretch(195.0, 1.0).apply(255.0), 1e-9)
     }
