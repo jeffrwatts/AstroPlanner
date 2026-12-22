@@ -10,7 +10,12 @@ import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesReposito
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
 import com.jeffrwatts.astroplanner.alignment.data.DefaultPointingRepository
 import com.jeffrwatts.astroplanner.alignment.data.PointingRepository
+import com.jeffrwatts.astroplanner.addobject.AddObjectViewModel
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
+import com.jeffrwatts.astroplanner.lookup.data.DefaultObjectLookupRepository
+import com.jeffrwatts.astroplanner.lookup.data.ObjectLookupRepository
+import com.jeffrwatts.astroplanner.lookup.data.network.KtorObjectLookupNetworkDataSource
+import com.jeffrwatts.astroplanner.lookup.data.network.ObjectLookupNetworkDataSource
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
 import com.jeffrwatts.astroplanner.skyimage.data.CdnSkyImageSource
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
@@ -54,7 +59,13 @@ internal val coreModule = module {
 internal val deepSkyModule = module {
     single<DeepSkyObjectNetworkDataSource> { KtorDeepSkyObjectNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().deepSkyObjectDao() }
-    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get()) }
+    single { get<AstroPlannerDatabase>().customObjectDao() }
+    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get(), customDao = get()) }
+}
+
+internal val lookupModule = module {
+    single<ObjectLookupNetworkDataSource> { KtorObjectLookupNetworkDataSource(client = get()) }
+    single<ObjectLookupRepository> { DefaultObjectLookupRepository(network = get()) }
 }
 
 internal val imageModule = module {
@@ -113,10 +124,12 @@ internal val viewModelModule = module {
     viewModel { (objectId: String, time: Instant) ->
         ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), preferences = get(), computeObjectNight = get())
     }
+    // Created per visit: the screen passes what was typed in the Sky Tonight search.
+    viewModel { (query: String) -> AddObjectViewModel(query, lookup = get(), deepSkyObjects = get()) }
 }
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
 fun sharedModules(): List<Module> = listOf(
-    platformModule, coreModule, deepSkyModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, alignmentModule,
+    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, alignmentModule,
     skyImageModule, skyTonightModule, viewModelModule,
 )

@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.fieldofview
 
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
+import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
@@ -132,6 +133,10 @@ private class FakeCatalog(objects: List<DeepSkyObject>) : DeepSkyObjectRepositor
     private val flow = MutableStateFlow(objects)
     override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> = flow
     override suspend fun refresh(): RefreshResult = RefreshResult.Success(flow.value.size)
+    override suspend fun saveCustomObject(found: FoundObject, name: String): String = error("not used")
+    override suspend fun removeCustomObject(objectId: String) {
+        flow.value = flow.value.filterNot { it.id == objectId }
+    }
 }
 
 private class CountingImageSource : SkyImageSource {

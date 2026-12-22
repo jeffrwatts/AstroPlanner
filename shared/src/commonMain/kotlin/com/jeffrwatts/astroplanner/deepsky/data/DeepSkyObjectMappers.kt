@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.deepsky.data
 
+import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.network.NetworkDeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
@@ -25,6 +26,19 @@ internal fun DeepSkyObjectEntity.toDomain() = DeepSkyObject(
     subType = subType,
     constellation = constellation,
     constellationAbbreviation = constellation?.let { IauConstellations.abbreviation(it) },
+)
+
+internal fun CustomObjectEntity.toDomain() = DeepSkyObject(
+    id = objectId,
+    name = displayName,
+    rightAscensionHours = raHours,
+    declinationDegrees = decDegrees,
+    type = objectTypeOf(type),
+    subType = subType,
+    constellation = constellation,
+    constellationAbbreviation = constellation?.let { IauConstellations.abbreviation(it) },
+    isCustom = true,
+    designation = designation,
 )
 
 /** Unknown categories map to [ObjectType.OTHER] so a new feed value never breaks installed apps. */

@@ -32,3 +32,4 @@ next free number, and link it from the PR that implements it.
 | [0021](0021-swift-interop-with-skie.md) | Swift interop with SKIE | Proposed |
 | [0022](0022-jupiter-planner.md) | Jupiter planner | Proposed |
 | [0023](0023-risk-tiered-merges-modeled-on-claude-ship.md) | Risk-tiered merges for agent pull requests, modeled on Claude Ship | Proposed |
+| [0024](0024-custom-objects.md) | Objects outside the catalog: lookup and saved objects | Proposed |
