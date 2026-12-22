@@ -14,8 +14,11 @@ has to send them before the service can go public.
 ## Decision
 
 - **Firebase App Check in the Android app**, on Firebase project `astroplanner-backend` (the same
-  Google Cloud project as the backend). `google-services.json` is committed: it names the
-  project and apps and holds no secret; it carries no OAuth clients.
+  Google Cloud project as the backend). `google-services.json` stays out of git, as the repo has
+  kept it since Stage 0: the release workflow writes it from the `GOOGLE_SERVICES_JSON` secret in
+  the `play-internal` environment and fails without it; developers copy it from the Firebase
+  console. The `google-services` plugin is applied only when the file is present, so PR CI and
+  agent builds work without it; their lookups simply carry no token.
 - **Provider by build type.** Release builds use Play Integrity, which vouches for an unmodified
   copy installed from Google Play (signing key SHA-256 registered in App Check). Debug builds,
   installed from Android Studio, use the debug provider; each install logs a debug token that the

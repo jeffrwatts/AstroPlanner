@@ -4,8 +4,13 @@ plugins {
     // Navigation keys are @Serializable so the back stack survives process death.
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.sentry.android.gradle)
-    // Reads google-services.json (Firebase project astroplanner-backend) for App Check (ADR 0025).
-    alias(libs.plugins.google.services)
+}
+
+// Firebase config for App Check (ADR 0025). google-services.json is not committed: the release
+// workflow writes it from the play-internal environment, and developers copy it from the Firebase
+// console. Without it the app still builds; it just sends lookups without an App Check token.
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
 }
 
 // Release signing and the version code come from the environment. CI sets them from secrets in
