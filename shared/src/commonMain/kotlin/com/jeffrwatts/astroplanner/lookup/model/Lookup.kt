@@ -14,7 +14,7 @@ data class FoundObject(
     val subType: String,
     /** Computed on the phone from the position; null only if the position is invalid. */
     val constellation: String?,
-    /** Which source answered: "catalog", "sesame" or "ned". */
+    /** Which source answered: "catalog", "openngc", "simbad" or "ned" ("sesame" on older answers). */
     val source: String,
     /** Set when the object is already in the app's catalog: its catalog id. */
     val catalogId: String?,
