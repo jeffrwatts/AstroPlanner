@@ -38,6 +38,6 @@ internal object IauConstellations {
     )
 
     private val names: Map<String, String> by lazy {
-        buildMap { abbreviations.forEach { (name, abbreviation) -> putIfAbsent(abbreviation, name) } }
+        buildMap { abbreviations.forEach { (name, abbreviation) -> if (abbreviation !in this) put(abbreviation, name) } }
     }
 }
