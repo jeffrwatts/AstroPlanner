@@ -32,6 +32,11 @@ data class AddObjectUiState(
     val isSaving: Boolean = false,
     /** Set once saved: the screen opens the object and reports it with [savedHandled]. */
     val savedId: String? = null,
+    /**
+     * True from the moment Save is pressed until a new lookup. The object being saved appears in
+     * the list as it is written, and must not read as "already saved" while the screen closes.
+     */
+    val hasSaved: Boolean = false,
 )
 
 /**
@@ -47,14 +52,15 @@ class AddObjectViewModel(
     private val form = MutableStateFlow(AddObjectUiState(query = initialQuery.trim(), name = initialQuery.trim()))
 
     val uiState: StateFlow<AddObjectUiState> = combine(form, deepSkyObjects.observeDeepSkyObjects()) { state, objects ->
-        val found = (state.result as? LookupResult.Found)?.obj ?: return@combine state.copy(existingId = null, existingIsCatalog = false)
+        val found = (state.result as? LookupResult.Found)?.obj?.takeUnless { state.hasSaved }
+            ?: return@combine state.copy(existingId = null, existingIsCatalog = false)
         val catalogId = found.catalogId?.takeIf { id -> objects.any { it.id == id && !it.isCustom } }
         val savedId = customObjectId(found.designation).takeIf { id -> objects.any { it.id == id } }
         state.copy(existingId = catalogId ?: savedId, existingIsCatalog = catalogId != null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value)
 
     fun setQuery(query: String) {
-        form.value = form.value.copy(query = query, result = null, name = query.trim())
+        form.value = form.value.copy(query = query, result = null, name = query.trim(), hasSaved = false)
     }
 
     fun setName(name: String) {
@@ -64,7 +70,7 @@ class AddObjectViewModel(
     fun lookUp() {
         val state = form.value
         if (state.isLooking || state.query.isBlank()) return
-        form.value = state.copy(isLooking = true, result = null)
+        form.value = state.copy(isLooking = true, result = null, hasSaved = false)
         viewModelScope.launch {
             val result = lookup.lookUp(state.query)
             form.value = form.value.copy(isLooking = false, result = result)
@@ -75,7 +81,7 @@ class AddObjectViewModel(
         val state = form.value
         val found: FoundObject = (state.result as? LookupResult.Found)?.obj ?: return
         if (state.isSaving) return
-        form.value = state.copy(isSaving = true)
+        form.value = state.copy(isSaving = true, hasSaved = true)
         viewModelScope.launch {
             val id = deepSkyObjects.saveCustomObject(found, state.name)
             form.value = form.value.copy(isSaving = false, savedId = id)

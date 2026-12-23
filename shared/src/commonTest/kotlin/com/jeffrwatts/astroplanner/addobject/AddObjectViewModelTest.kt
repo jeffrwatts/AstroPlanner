@@ -71,6 +71,9 @@ class AddObjectViewModelTest {
         assertEquals("Rose Galaxy", objects.savedNames.single())
         vm.savedHandled()
         assertNull(vm.uiState.value.savedId)
+        // The object just saved is now in the list, but the closing screen doesn't call it "already saved".
+        assertTrue(objects.flow.value.any { it.id == "custom-ugc1810" })
+        assertNull(vm.uiState.value.existingId)
     }
 
     @Test
@@ -119,7 +122,9 @@ private class FakeObjects : DeepSkyObjectRepository {
     override suspend fun refresh(): RefreshResult = RefreshResult.Success(0)
     override suspend fun saveCustomObject(found: FoundObject, name: String): String {
         savedNames += name
-        return customObjectId(found.designation)
+        val id = customObjectId(found.designation)
+        flow.value += DeepSkyObject(id, name, found.rightAscensionHours, found.declinationDegrees, found.type, found.subType, found.constellation.orEmpty(), isCustom = true)
+        return id
     }
     override suspend fun removeCustomObject(objectId: String) = Unit
 }
