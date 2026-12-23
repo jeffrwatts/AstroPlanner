@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.di
 
 import androidx.room.RoomDatabase
+import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
 import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
@@ -65,7 +66,7 @@ internal val deepSkyModule = module {
 
 internal val lookupModule = module {
     single<ObjectLookupNetworkDataSource> { KtorObjectLookupNetworkDataSource(client = get(), appCheck = get()) }
-    single<ObjectLookupRepository> { DefaultObjectLookupRepository(network = get()) }
+    single<ObjectLookupRepository> { DefaultObjectLookupRepository(network = get(), errors = SentryErrorReporter) }
 }
 
 internal val imageModule = module {

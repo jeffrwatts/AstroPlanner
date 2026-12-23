@@ -1,11 +1,14 @@
 package com.jeffrwatts.astroplanner.lookup.data
 
 import com.jeffrwatts.astroplanner.astro.Constellations
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.deepsky.data.objectTypeOf
 import com.jeffrwatts.astroplanner.lookup.data.network.NetworkResolvedObject
 import com.jeffrwatts.astroplanner.lookup.data.network.ObjectLookupNetworkDataSource
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.lookup.model.LookupResult
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ResponseException
 import io.ktor.serialization.ContentConvertException
 import io.ktor.http.HttpStatusCode
@@ -21,16 +24,21 @@ interface ObjectLookupRepository {
  * Maps the service's replies and every expected failure to [LookupResult] at this boundary.
  * Nothing is cached on the phone: the service caches for everyone, and a saved object is stored
  * by [com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository].
+ *
+ * A dropped connection is tried once more before the lookup counts as offline; a timeout is
+ * not, since the service was reached and is slow. Both are reported to [errors], so their
+ * causes show in crash reporting instead of only as a message on the phone.
  */
 internal class DefaultObjectLookupRepository(
     private val network: ObjectLookupNetworkDataSource,
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : ObjectLookupRepository {
 
     override suspend fun lookUp(name: String): LookupResult {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || trimmed.length > MAX_NAME_LENGTH) return LookupResult.InvalidName
         return try {
-            val response = network.resolve(trimmed)
+            val response = resolveRetryingOnce(trimmed)
             response.obj?.takeIf { response.status == "found" }?.let { LookupResult.Found(it.toFoundObject()) }
                 ?: LookupResult.NotFound
         } catch (e: ResponseException) {
@@ -40,13 +48,31 @@ internal class DefaultObjectLookupRepository(
                 HttpStatusCode.TooManyRequests -> LookupResult.TooManyLookups
                 else -> LookupResult.Unavailable
             }
+        } catch (e: HttpRequestTimeoutException) {
+            errors.report(e)
+            LookupResult.Unavailable
+        } catch (e: SocketTimeoutException) {
+            errors.report(e)
+            LookupResult.Unavailable
         } catch (e: IOException) {
+            errors.report(e)
             LookupResult.Offline
         } catch (e: ContentConvertException) {
             LookupResult.Unavailable
         } catch (e: SerializationException) {
             LookupResult.Unavailable
         }
+    }
+
+    private suspend fun resolveRetryingOnce(name: String) = try {
+        network.resolve(name)
+    } catch (e: HttpRequestTimeoutException) {
+        throw e
+    } catch (e: SocketTimeoutException) {
+        throw e
+    } catch (e: IOException) {
+        errors.report(e)
+        network.resolve(name)
     }
 
     private companion object {
