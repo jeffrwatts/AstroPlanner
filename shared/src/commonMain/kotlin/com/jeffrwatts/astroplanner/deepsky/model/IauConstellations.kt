@@ -5,6 +5,9 @@ internal object IauConstellations {
 
     fun abbreviation(name: String): String = abbreviations.getValue(name)
 
+    /** The IAU name for an abbreviation ("Cam" → "Camelopardalis"); "Ser" gives "Serpens". */
+    fun name(abbreviation: String): String = names.getValue(abbreviation)
+
     private val abbreviations = mapOf(
         "Andromeda" to "And", "Antlia" to "Ant", "Apus" to "Aps", "Aquarius" to "Aqr",
         "Aquila" to "Aql", "Ara" to "Ara", "Aries" to "Ari", "Auriga" to "Aur",
@@ -30,5 +33,11 @@ internal object IauConstellations {
         "Triangulum Australe" to "TrA", "Tucana" to "Tuc", "Ursa Major" to "UMa",
         "Ursa Minor" to "UMi", "Vela" to "Vel", "Virgo" to "Vir", "Volans" to "Vol",
         "Vulpecula" to "Vul",
+        // Older app versions saved looked-up objects with Astronomy Engine's spelling.
+        "Camelopardis" to "Cam",
     )
+
+    private val names: Map<String, String> by lazy {
+        buildMap { abbreviations.forEach { (name, abbreviation) -> putIfAbsent(abbreviation, name) } }
+    }
 }

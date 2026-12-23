@@ -3,17 +3,25 @@ package com.jeffrwatts.astroplanner.deepsky.data.network
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import kotlinx.serialization.SerializationException
 
-internal const val DSO_FEED_URL = "https://jeffrwatts.github.io/AstroPlannerData/mobile/dso.json"
+internal const val CATALOG_URL = "https://storage.googleapis.com/astroplanner-sky-images/catalog/v2/catalog.json"
 
-/** Reads deep-sky objects from the network (the `dso.json` feed). */
+/** The catalog format this app reads. A later, incompatible format is published at a new path. */
+internal const val CATALOG_VERSION = 2
+
+/** Reads deep-sky objects from the network (the published catalog). */
 internal interface DeepSkyObjectNetworkDataSource {
     suspend fun fetchDeepSkyObjects(): List<NetworkDeepSkyObject>
 }
 
 internal class KtorDeepSkyObjectNetworkDataSource(
     private val client: HttpClient,
-    private val feedUrl: String = DSO_FEED_URL,
+    private val catalogUrl: String = CATALOG_URL,
 ) : DeepSkyObjectNetworkDataSource {
-    override suspend fun fetchDeepSkyObjects(): List<NetworkDeepSkyObject> = client.get(feedUrl).body()
+    override suspend fun fetchDeepSkyObjects(): List<NetworkDeepSkyObject> {
+        val catalog: NetworkCatalog = client.get(catalogUrl).body()
+        if (catalog.version != CATALOG_VERSION) throw SerializationException("catalog format ${catalog.version}, expected $CATALOG_VERSION")
+        return catalog.objects
+    }
 }

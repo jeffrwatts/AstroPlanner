@@ -180,9 +180,9 @@
 <text x="1136" y="450" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">https</text>
 <path d="M1160,556 L1145,556 L1145,722 L1072,722" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
 <rect x="1160" y="784" width="220" height="66" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
-<text x="1270.0" y="804.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">AstroPlannerData</text>
-<text x="1270.0" y="821.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">GitHub Pages</text>
-<text x="1270.0" y="839.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">mobile/dso.json</text>
+<text x="1270.0" y="804.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Sky-image bucket</text>
+<text x="1270.0" y="821.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">Cloud Storage</text>
+<text x="1270.0" y="839.4" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">catalog/v2/catalog.json</text>
 <path d="M1160,812 L1072,812" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
 <text x="1114" y="804" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">https</text>
 <rect x="1150" y="900" width="240" height="270" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>

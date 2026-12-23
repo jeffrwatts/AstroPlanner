@@ -134,7 +134,7 @@ arrow([(1160, 312), (1082, 312)], "https", 1114, 304)
 box(1160, 510, 220, 66, ["!Cloudinary", "~images.json manifest", "~+ object photos (CDN)"])
 arrow([(1160, 532), (1130, 532), (1130, 340), (1082, 340)], "https", 1136, 450)
 arrow([(1160, 556), (1145, 556), (1145, 722), (1072, 722)])
-box(1160, 784, 220, 66, ["!AstroPlannerData", "~GitHub Pages", "~mobile/dso.json"])
+box(1160, 784, 220, 66, ["!Sky-image bucket", "~Cloud Storage", "~catalog/v2/catalog.json"])
 arrow([(1160, 812), (1072, 812)], "https", 1114, 804)
 
 region(1150, 900, 240, 270, "")
