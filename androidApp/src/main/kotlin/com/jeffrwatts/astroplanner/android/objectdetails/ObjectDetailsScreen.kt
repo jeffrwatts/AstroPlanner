@@ -1,8 +1,10 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -133,9 +135,27 @@ fun ObjectDetailsScreen(
             Message(stringResource(R.string.details_not_found), Modifier.padding(padding))
             return@Scaffold
         }
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-            Details(uiState, zone, onOpenFieldOfView, onOpenJupiter, onExpandChart = { chartFullscreen = true })
+        val onExpandChart = { chartFullscreen = true }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            if (maxWidth > maxHeight && maxWidth >= TWO_PANE_MIN_WIDTH) {
+                // Landscape: the object on the left, its night on the right.
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                        Identity(uiState, onOpenFieldOfView, onOpenJupiter, DetailsPadding)
+                    }
+                    VerticalDivider()
+                    // The chart takes whatever height the summary leaves, so the whole night fits without scrolling.
+                    Night(uiState, zone, onExpandChart, DetailsPadding, Modifier.weight(1f).fillMaxHeight(), fillHeight = true)
+                }
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    Identity(uiState, onOpenFieldOfView, onOpenJupiter, PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp))
+                    if (uiState.night != null) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                    Night(uiState, zone, onExpandChart, PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp))
+                }
+            }
         }
     }
     if (confirmingRemove) {
@@ -157,12 +177,15 @@ private fun RemoveDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> U
     )
 }
 
+/** Below this width a landscape window stays a single column. */
+private val TWO_PANE_MIN_WIDTH = 600.dp
+
+private val DetailsPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+
+/** What the object is and where it is, with the buttons that open its other views. */
 @Composable
-private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfView: () -> Unit, onOpenJupiter: () -> Unit, onExpandChart: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+private fun Identity(uiState: ObjectDetailsUiState, onOpenFieldOfView: () -> Unit, onOpenJupiter: () -> Unit, padding: PaddingValues) {
+    Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (uiState.isCustom) {
             Text(stringResource(R.string.details_my_object), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
@@ -182,7 +205,20 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfVi
                 Text(stringResource(R.string.details_jupiter_moons))
             }
         }
+    }
+}
 
+/** The night: dark hours, Moon, transit, and the altitude chart of the object and the Moon. */
+@Composable
+private fun Night(
+    uiState: ObjectDetailsUiState,
+    zone: ZoneId,
+    onExpandChart: () -> Unit,
+    padding: PaddingValues,
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false,
+) {
+    Column(modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val night = uiState.night
         if (night == null) {
             if (uiState.needsLocation) {
@@ -191,10 +227,9 @@ private fun Details(uiState: ObjectDetailsUiState, zone: ZoneId, onOpenFieldOfVi
             }
             return@Column
         }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
         NightSummary(night, zone)
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(280.dp)) {
+        Box(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.weight(1f) else Modifier.height(280.dp))) {
             NightAltitudeChart(
                 night = night,
                 zone = zone,
@@ -293,6 +328,10 @@ private fun Message(text: String, modifier: Modifier = Modifier) {
         Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     }
 }
+
+@Preview(widthDp = 891, heightDp = 411)
+@Composable
+private fun ObjectDetailsLandscapePreview() = ObjectDetailsPreview()
 
 @Preview
 @Composable
