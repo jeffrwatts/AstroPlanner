@@ -8,53 +8,43 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 
 class KtorDeepSkyObjectNetworkDataSourceTest {
 
     private fun dataSource(body: String, status: HttpStatusCode = HttpStatusCode.OK): KtorDeepSkyObjectNetworkDataSource {
         val engine = MockEngine { request ->
-            assertEquals(DSO_FEED_URL, request.url.toString())
+            assertEquals(CATALOG_URL, request.url.toString())
             respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
         }
         return KtorDeepSkyObjectNetworkDataSource(createHttpClient(engine))
     }
 
     @Test
-    fun parsesFeedEntries() = runTest {
+    fun parsesCatalogObjects() = runTest {
         val result = dataSource(
             """
-            [{"displayName":"Bode's and Cigar Galaxies","objectId":"m81m82","ra":9.9330533,
-              "dec":69.3292,"type":"galaxy","subType":"Galaxy Group","constellation":"Ursa Major"}]
+            {"version":2,"credits":[{"source":"OpenNGC","url":"https://github.com/mattiaverga/OpenNGC"}],"objects":[
+              {"id":"m42","name":"Orion Nebula","designations":["M 42","NGC 1976"],"aliases":["Great Orion Nebula"],
+               "catalogs":["messier"],"raHours":5.5879111,"decDegrees":-5.3896667,"type":"nebula",
+               "subType":"Emission Nebula","sizeArcmin":{"major":90.0,"minor":60.0}}]}
             """,
         ).fetchDeepSkyObjects()
 
         assertEquals(
-            listOf(
-                NetworkDeepSkyObject(
-                    objectId = "m81m82",
-                    displayName = "Bode's and Cigar Galaxies",
-                    ra = 9.9330533,
-                    dec = 69.3292,
-                    type = "galaxy",
-                    subType = "Galaxy Group",
-                    constellation = "Ursa Major",
-                ),
-            ),
+            listOf(NetworkDeepSkyObject("m42", "Orion Nebula", 5.5879111, -5.3896667, "nebula", "Emission Nebula")),
             result,
         )
     }
 
     @Test
-    fun constellationIsOptionalAndUnknownFieldsAreIgnored() = runTest {
-        val result = dataSource(
-            """[{"displayName":"X","objectId":"x","ra":1.0,"dec":2.0,"type":"nebula","subType":"S","addedLater":true}]""",
-        ).fetchDeepSkyObjects()
-
-        assertNull(result.single().constellation)
+    fun anotherFormatVersionIsRefused() = runTest {
+        assertFailsWith<SerializationException> {
+            dataSource("""{"version":3,"objects":[]}""").fetchDeepSkyObjects()
+        }
     }
 
     @Test

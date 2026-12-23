@@ -16,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.errors.IOException
 import kotlinx.coroutines.test.runTest
+import com.jeffrwatts.astroplanner.lookup.data.network.NetworkResolvedObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -62,6 +63,13 @@ class DefaultObjectLookupRepositoryTest {
             assertEquals("Andromeda", constellation)
             assertNull(catalogId)
         }
+    }
+
+    @Test
+    fun constellationUsesTheIauSpelling() {
+        // IC 342, in Camelopardalis, which Astronomy Engine spells "Camelopardis".
+        val found = NetworkResolvedObject("IC 342", emptyList(), 56.702, 68.096, "galaxy", "Spiral Galaxy", source = "openngc").toFoundObject()
+        assertEquals("Camelopardalis", found.constellation)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.deepsky.data
 
+import com.jeffrwatts.astroplanner.astro.Constellations
 import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.network.NetworkDeepSkyObject
@@ -7,14 +8,18 @@ import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.IauConstellations
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 
+/**
+ * The catalog has no constellation; it comes from the position, by the IAU boundaries. The name is
+ * the IAU spelling for the abbreviation (Astronomy Engine spells one the old way, "Camelopardis").
+ */
 internal fun NetworkDeepSkyObject.toEntity() = DeepSkyObjectEntity(
-    objectId = objectId,
-    displayName = displayName,
-    raHours = ra,
-    decDegrees = dec,
+    objectId = id,
+    displayName = name,
+    raHours = raHours,
+    decDegrees = decDegrees,
     type = type,
     subType = subType,
-    constellation = constellation,
+    constellation = IauConstellations.name(Constellations.at(raHours, decDegrees).abbreviation),
 )
 
 internal fun DeepSkyObjectEntity.toDomain() = DeepSkyObject(

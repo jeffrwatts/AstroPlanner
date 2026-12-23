@@ -142,7 +142,7 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 
 | Repository | Source of truth | Fed by | Notes |
 |---|---|---|---|
-| `DeepSkyObjectRepository` (`OfflineFirst…`) | `deep_sky_objects` and `custom_objects` tables | `KtorDeepSkyObjectNetworkDataSource` → `dso.json` | `refresh()` writes the feed into the catalog table and returns a `RefreshResult`; reads join the catalog with the user's saved objects, which a refresh never touches (ADR 0024) |
+| `DeepSkyObjectRepository` (`OfflineFirst…`) | `deep_sky_objects` and `custom_objects` tables | `KtorDeepSkyObjectNetworkDataSource` → `catalog/v2/catalog.json` | `refresh()` writes the feed into the catalog table and returns a `RefreshResult`; reads join the catalog with the user's saved objects, which a refresh never touches (ADR 0024) |
 | `ObjectLookupRepository` | none (asks each time) | `KtorObjectLookupNetworkDataSource` → lookup service, with a token from `AppCheckTokenSource` | Looks up a name outside the catalog; maps every reply and failure to a `LookupResult`. The service caches for everyone, so the phone doesn't (ADR 0024). Each request carries an App Check token when one can be had (ADR 0025) |
 | `ObjectImageRepository` (`OfflineFirst…`) | `object_images` table | `KtorImageManifestNetworkDataSource` → `images.json` | Picks one photo per object; stores photo and thumbnail URLs only |
 | `RedSpotRepository` (`OfflineFirst…`) | `red_spot` table (one row) | `KtorJupiterFeedNetworkDataSource` → `jupiter.json` | The Great Red Spot's System II longitude, epoch and drift; the built-in default until the first fetch, the stored value kept on a failed one (ADR 0022) |
@@ -199,7 +199,7 @@ Bound per platform in `platformModule`; iOS has placeholders until its Core Loca
 
 | Service | Used for |
 |---|---|
-| AstroPlannerData (GitHub Pages) | The deep-sky catalog feed `mobile/dso.json`, built and published from the `AstroPlannerData` repository; its format is specified there in `specs/dso_json_spec.md` |
+| AstroPlanner sky-image bucket (Cloud Storage) | The deep-sky catalog `catalog/v2/catalog.json`, built and published by the `:catalog` job in AstroPlannerBackend; its format is specified there in `specs/catalog-v2.md`. The app computes each object's constellation from its position |
 | Cloudinary | The photo manifest `images.json`, and the photos and thumbnails themselves (served by its CDN) |
 | Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images for the field-of-view preview, made by AstroPlannerBackend's image job; paths specified there in `specs/sky-images.md` |
 | NASA SkyView | DSS survey cut-outs for positions the bucket has no image for yet |
@@ -212,7 +212,7 @@ Bound per platform in `platformModule`; iOS has placeholders until its Core Loca
 
 **Opening the app.** `SkyTonightViewModel` starts by observing the database, so the screen fills
 at once with the last catalog. It then calls `refresh()` on the deep-sky and photo repositories,
-which fetch `dso.json` and `images.json` and write them into the database. The database flows
+which fetch the catalog and `images.json` and write them into the database. The database flows
 emit again and the screen updates. If the active site is the device location, the ViewModel also
 asks for a fresh fix. Offline, the cached catalog stays on screen with a refresh error message.
 

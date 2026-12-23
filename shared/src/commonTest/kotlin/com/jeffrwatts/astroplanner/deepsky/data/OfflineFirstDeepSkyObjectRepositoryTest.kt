@@ -117,13 +117,12 @@ class OfflineFirstDeepSkyObjectRepositoryTest {
     }
 
     private fun feedEntry(id: String, name: String, type: String = "nebula") = NetworkDeepSkyObject(
-        objectId = id,
-        displayName = name,
-        ra = 1.0,
-        dec = 2.0,
+        id = id,
+        name = name,
+        raHours = 5.5,
+        decDegrees = -5.0,
         type = type,
         subType = "Test",
-        constellation = "Orion",
     )
 }
 

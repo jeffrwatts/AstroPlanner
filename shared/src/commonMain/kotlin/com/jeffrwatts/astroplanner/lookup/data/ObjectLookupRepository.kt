@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.lookup.data
 
 import com.jeffrwatts.astroplanner.astro.Constellations
+import com.jeffrwatts.astroplanner.deepsky.model.IauConstellations
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.deepsky.data.objectTypeOf
 import com.jeffrwatts.astroplanner.lookup.data.network.NetworkResolvedObject
@@ -91,7 +92,8 @@ internal fun NetworkResolvedObject.toFoundObject(): FoundObject {
         declinationDegrees = decDegrees,
         type = objectTypeOf(type),
         subType = subType,
-        constellation = if (valid) Constellations.at(raHours, decDegrees).name else null,
+        // The IAU spelling: Astronomy Engine spells one constellation the old way ("Camelopardis").
+        constellation = if (valid) IauConstellations.name(Constellations.at(raHours, decDegrees).abbreviation) else null,
         source = source,
         catalogId = catalogId,
     )
