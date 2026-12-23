@@ -36,6 +36,6 @@ sealed interface LookupResult {
     /** The phone couldn't reach the service. */
     data object Offline : LookupResult
 
-    /** The service or its sources couldn't answer right now. */
+    /** The service or its sources couldn't answer right now, or the reply took too long. */
     data object Unavailable : LookupResult
 }

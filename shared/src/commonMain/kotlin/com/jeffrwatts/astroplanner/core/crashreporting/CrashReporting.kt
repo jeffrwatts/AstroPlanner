@@ -22,3 +22,15 @@ fun initCrashReporting(dsn: String, environment: String, release: String) {
         options.sendDefaultPii = false
     }
 }
+
+/** Reports a failure the app handled, so its cause can be seen in crash reporting. */
+fun interface ErrorReporter {
+    fun report(error: Throwable)
+}
+
+/** Sends handled failures to Sentry; does nothing when reporting is off (debug builds). */
+internal object SentryErrorReporter : ErrorReporter {
+    override fun report(error: Throwable) {
+        Sentry.captureException(error)
+    }
+}

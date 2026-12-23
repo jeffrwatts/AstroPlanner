@@ -7,6 +7,8 @@ import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.lookup.data.network.KtorObjectLookupNetworkDataSource
 import com.jeffrwatts.astroplanner.lookup.model.LookupResult
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpHeaders
@@ -93,6 +95,49 @@ class DefaultObjectLookupRepositoryTest {
             KtorObjectLookupNetworkDataSource(createHttpClient(MockEngine { throw IOException("no route") }), NoAppCheckTokenSource, baseUrl = "https://lookup.test"),
         )
         assertEquals(LookupResult.Offline, offline.lookUp("M31"))
+    }
+
+    private fun failing(vararg failures: Throwable?, reported: MutableList<Throwable>): Pair<DefaultObjectLookupRepository, () -> Int> {
+        var calls = 0
+        val engine = MockEngine { request ->
+            val failure = failures.getOrNull(calls++)
+            if (failure != null) throw failure
+            respond(FOUND, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val repository = DefaultObjectLookupRepository(
+            KtorObjectLookupNetworkDataSource(createHttpClient(engine), NoAppCheckTokenSource, baseUrl = "https://lookup.test"),
+            errors = { reported += it },
+        )
+        return repository to { calls }
+    }
+
+    @Test
+    fun droppedConnectionIsTriedOnceMoreAndReported() = runTest {
+        val reported = mutableListOf<Throwable>()
+        val (repository, calls) = failing(IOException("unexpected end of stream"), null, reported = reported)
+        assertIs<LookupResult.Found>(repository.lookUp("M90"))
+        assertEquals(2, calls())
+        assertEquals(listOf("unexpected end of stream"), reported.map { it.message })
+    }
+
+    @Test
+    fun twoDroppedConnectionsAreOffline() = runTest {
+        val reported = mutableListOf<Throwable>()
+        val (repository, calls) = failing(IOException("reset"), IOException("reset"), reported = reported)
+        assertEquals(LookupResult.Offline, repository.lookUp("M90"))
+        assertEquals(2, calls())
+        assertEquals(2, reported.size)
+    }
+
+    @Test
+    fun timeoutsAreNotRetriedAndCountAsUnavailable() = runTest {
+        for (timeout in listOf(SocketTimeoutException("read timed out"), HttpRequestTimeoutException("https://lookup.test", 30_000))) {
+            val reported = mutableListOf<Throwable>()
+            val (repository, calls) = failing(timeout, reported = reported)
+            assertEquals(LookupResult.Unavailable, repository.lookUp("M90"), timeout.toString())
+            assertEquals(1, calls())
+            assertEquals(1, reported.size)
+        }
     }
 
     @Test
