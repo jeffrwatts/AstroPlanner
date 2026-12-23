@@ -209,6 +209,8 @@ private fun failureText(result: LookupResult): String = stringResource(
 @Composable
 private fun sourceName(source: String): String = when (source) {
     "catalog" -> stringResource(R.string.add_source_catalog)
+    "openngc" -> "OpenNGC"
+    "simbad" -> "SIMBAD (CDS)"
     "sesame" -> "SIMBAD / Sesame (CDS)"
     "ned" -> "NED (IPAC)"
     else -> source

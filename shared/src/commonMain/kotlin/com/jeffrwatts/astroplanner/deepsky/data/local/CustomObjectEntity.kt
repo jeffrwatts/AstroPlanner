@@ -19,7 +19,7 @@ internal data class CustomObjectEntity(
     val type: String,
     val subType: String,
     val constellation: String?,
-    /** Which source answered the lookup: "sesame", "ned" or "catalog". */
+    /** Which source answered the lookup: "catalog", "openngc", "simbad" or "ned" ("sesame" on older answers). */
     val source: String,
     val addedAtEpochMillis: Long,
 )
