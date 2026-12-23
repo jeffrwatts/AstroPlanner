@@ -3,9 +3,11 @@ package com.jeffrwatts.astroplanner.android.addobject
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -107,8 +109,17 @@ fun AddObjectScreen(uiState: AddObjectUiState, actions: AddObjectActions) {
             )
         },
     ) { padding ->
+        // The app draws edge to edge, so the window doesn't shrink for the keyboard: imePadding
+        // makes the scrolling area end above it, so a focused field scrolls into view once
+        // instead of bouncing on every keystroke.
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.add_intro), style = MaterialTheme.typography.bodyLarge)
