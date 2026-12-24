@@ -6,5 +6,9 @@
 	<string>$(SENTRY_DSN)</string>
 	<key>AppEnvironment</key>
 	<string>$(APP_ENVIRONMENT)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your position sets rise, set and twilight times, what is above the horizon, and where the celestial pole is.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Polar alignment shows the camera picture behind the guide, so you can see where the phone points. Nothing is recorded.</string>
 </dict>
 </plist>

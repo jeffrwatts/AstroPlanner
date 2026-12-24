@@ -34,6 +34,7 @@ enum Route: Hashable {
     case objectDetails(objectId: String, openedAtMillis: Int64)
     case fieldOfView(objectId: String)
     case settings
+    case polarAlignment
 }
 
 struct RootView: View {
@@ -50,6 +51,8 @@ struct RootView: View {
                         FieldOfViewView(objectId: objectId)
                     case .settings:
                         SettingsView()
+                    case .polarAlignment:
+                        PolarAlignmentView(openSettings: { path.append(.settings) })
                     }
                 }
         }
@@ -64,6 +67,7 @@ struct RootView: View {
                 if environment["AP_OPEN_FIELD_OF_VIEW"] != nil { path.append(.fieldOfView(objectId: id)) }
             }
             if environment["AP_OPEN_SETTINGS"] != nil, path.isEmpty { path.append(.settings) }
+            if environment["AP_OPEN_ALIGNMENT"] != nil, path.isEmpty { path.append(.polarAlignment) }
         }
         #endif
     }
