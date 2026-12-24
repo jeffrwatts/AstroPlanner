@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jeffrwatts.astroplanner.addobject.AddObjectViewModel
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
+import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
@@ -45,6 +46,10 @@ class ScreenViewModels : KoinComponent {
     /** [openedAtEpochMillis]: the time the screen was opened for (now, or the time being planned). */
     fun objectDetails(objectId: String, openedAtEpochMillis: Long): ObjectDetailsViewModel =
         provide { get { parametersOf(objectId, Instant.fromEpochMilliseconds(openedAtEpochMillis)) } }
+
+    /** [openedAtEpochMillis]: the time the details screen was showing. */
+    fun jupiter(openedAtEpochMillis: Long): JupiterViewModel =
+        provide { get { parametersOf(Instant.fromEpochMilliseconds(openedAtEpochMillis)) } }
 
     /** [query]: what was typed in the Sky Tonight search. */
     fun addObject(query: String): AddObjectViewModel = provide { get { parametersOf(query) } }
