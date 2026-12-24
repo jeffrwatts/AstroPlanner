@@ -132,6 +132,19 @@ class DatabaseMigrationTest {
         assertEquals(emptyList(), migrated.hiddenObjectDao().observeAll().first())
     }
 
+    @Test
+    fun version9To10KeepsHiddenObjectsAndAddsAnEmptyMyList() = runTest {
+        createDatabaseAtVersion(9) { db ->
+            db.execSQL("INSERT INTO hidden_objects (objectId, hiddenAtEpochMillis) VALUES ('m40', 1)")
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
+        assertEquals(emptyList(), migrated.myListDao().observeAll().first())
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),

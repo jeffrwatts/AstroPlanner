@@ -23,6 +23,8 @@ import com.jeffrwatts.astroplanner.image.data.local.ObjectImageDao
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageEntity
 import com.jeffrwatts.astroplanner.jupiter.data.local.RedSpotDao
 import com.jeffrwatts.astroplanner.jupiter.data.local.RedSpotEntity
+import com.jeffrwatts.astroplanner.mylist.data.local.MyListDao
+import com.jeffrwatts.astroplanner.mylist.data.local.MyListItemEntity
 import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesDao
 import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesEntity
 import com.jeffrwatts.astroplanner.site.data.local.SiteDao
@@ -50,14 +52,16 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *    columns; automatic migration). Empty until the next catalog refresh fills them.
  * 9. Objects the user hid from their lists (new table; automatic migration). Empty until the
  *    user hides one.
+ * 10. My list: saved objects and framings (new table; automatic migration). Empty until the user
+ *     saves one.
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
-        RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class,
+        RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class, MyListItemEntity::class,
     ],
-    version = 9,
+    version = 10,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -67,6 +71,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -79,6 +84,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun redSpotDao(): RedSpotDao
     abstract fun customObjectDao(): CustomObjectDao
     abstract fun hiddenObjectDao(): HiddenObjectDao
+    abstract fun myListDao(): MyListDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadDefaults]. */
