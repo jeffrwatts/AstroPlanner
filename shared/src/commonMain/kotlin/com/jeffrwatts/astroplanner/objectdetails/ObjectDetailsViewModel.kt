@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
+import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
+import com.jeffrwatts.astroplanner.skyimage.data.FramedPicture
+import com.jeffrwatts.astroplanner.skyimage.data.framedPictureUrl
 import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
@@ -26,8 +29,10 @@ import kotlin.time.Instant
 /** Everything the object details screen renders. */
 data class ObjectDetailsUiState(
     val name: String = "",
-    /** A photo of the object, if there is one. */
+    /** The owner's photo of the object, else its survey picture; null for neither. */
     val imageUrl: String? = null,
+    /** [imageUrl] is a survey picture (Digitized Sky Survey), which the screen credits. */
+    val imageIsSurvey: Boolean = false,
     /** What kind of object it is, for the drawn picture shown when there is no photo. */
     val kind: SkyObjectKind? = null,
     val deepSkyType: ObjectType? = null,
@@ -88,9 +93,15 @@ class ObjectDetailsViewModel(
         }
         val location = site.location
         val night = location?.let { computeObjectNight(target, it, time, minimumAltitude) }
+        val surveyPicture = if (imageUrl == null && dso != null) {
+            framedPictureUrl(EquatorialPosition(dso.rightAscensionHours, dso.declinationDegrees), dso.frameArcmin, FramedPicture.HERO)
+        } else {
+            null
+        }
         ObjectDetailsUiState(
             name = body?.second ?: dso!!.name,
-            imageUrl = imageUrl,
+            imageUrl = imageUrl ?: surveyPicture,
+            imageIsSurvey = surveyPicture != null,
             kind = when {
                 dso != null -> SkyObjectKind.DEEP_SKY
                 body?.first == SolarSystemBody.MOON -> SkyObjectKind.MOON

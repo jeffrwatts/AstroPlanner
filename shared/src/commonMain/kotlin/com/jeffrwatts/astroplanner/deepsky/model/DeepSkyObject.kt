@@ -18,6 +18,19 @@ data class DeepSkyObject(
     val isCustom: Boolean = false,
     /** For saved objects, the name the lookup source uses, e.g. "UGC 1810". Null for catalog objects. */
     val designation: String? = null,
+    /** Catalog designations, best first (`M 42`, `NGC 1976`). Empty for saved objects. */
+    val designations: List<String> = emptyList(),
+    /** Other common names, besides [name]. */
+    val aliases: List<String> = emptyList(),
+    /** Catalogs it is listed in: `messier`, `caldwell`, `sharpless`, … */
+    val catalogs: List<String> = emptyList(),
+    /** Angular size in arcminutes, where the catalog has one. */
+    val size: AngularSize? = null,
+    /** The field of its thumbnail and hero image, in whole arcminutes; null for saved objects. */
+    val frameArcmin: Int? = null,
 )
+
+/** Major axis, and minor axis when known, in arcminutes. */
+data class AngularSize(val majorArcmin: Double, val minorArcmin: Double? = null)
 
 enum class ObjectType { GALAXY, NEBULA, CLUSTER, STAR, OTHER }

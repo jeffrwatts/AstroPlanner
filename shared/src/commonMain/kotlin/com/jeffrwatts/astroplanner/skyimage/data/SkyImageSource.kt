@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.skyimage.data
 
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
+import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.core.format.formatDecimal
 import kotlin.math.roundToLong
 
@@ -77,10 +78,51 @@ internal class CdnSkyImageSource(
  * vectors CdnSkyImageSourceTest repeats): `dss2color/5deg/<ra>_<dec>.jpg`, right ascension in degrees in
  * [0, 360), each with four decimals rounded half away from zero.
  */
-internal fun skyImagePath(center: EquatorialPosition): String {
+internal fun skyImagePath(center: EquatorialPosition): String = "$SKY_IMAGE_SURVEY/5deg/${positionPart(center)}.jpg"
+
+/** The survey folder the app reads: DSS2 colour. */
+internal const val SKY_IMAGE_SURVEY = "dss2color"
+
+/** The two framed pictures the backend makes per catalog object (`specs/sky-images.md`). */
+enum class FramedPicture(internal val folder: String) {
+    /** 16:9, up to 1200 × 675 pixels, for the details screen. */
+    HERO("hero16x9"),
+
+    /** Square, up to 400 pixels, for the list. */
+    THUMB("thumb"),
+}
+
+/**
+ * A framed picture's path, written exactly as the backend writes it: `dss2color/hero16x9/24arcmin/202.4696_47.1952.jpg`,
+ * the survey, the kind, the catalog's `frameArcmin`, then the position as in [skyImagePath].
+ */
+internal fun framedPicturePath(center: EquatorialPosition, frameArcmin: Int, picture: FramedPicture): String =
+    "$SKY_IMAGE_SURVEY/${picture.folder}/${frameArcmin}arcmin/${positionPart(center)}.jpg"
+
+/**
+ * The URL of an object's survey picture, framed to its size, or null for an object without a
+ * frame (saved lookups, or a catalog cached before frames were published). An object the backend
+ * has not made one for yet answers 404, and the image loader shows its drawn picture instead.
+ */
+fun framedPictureUrl(center: EquatorialPosition, frameArcmin: Int?, picture: FramedPicture, baseUrl: String = SKY_IMAGE_BASE_URL): String? =
+    frameArcmin?.takeIf { it > 0 }?.let { "$baseUrl/${framedPicturePath(center, it, picture)}" }
+
+/** `<ra>_<dec>`: right ascension in degrees in [0, 360) and declination, four decimals, rounded half away from zero. */
+private fun positionPart(center: EquatorialPosition): String {
     val raDegrees = center.rightAscensionHours * 15.0
     // Wrapped only when outside the range, so an in-range value is rounded exactly as given.
     val wrapped = if (raDegrees >= 0.0 && raDegrees < 360.0) raDegrees else ((raDegrees % 360.0) + 360.0) % 360.0
     val ra = formatDecimal(wrapped, 4).let { if (it == "360.0000") "0.0000" else it }
-    return "dss2color/5deg/${ra}_${formatDecimal(center.declinationDegrees, 4)}.jpg"
+    return "${ra}_${formatDecimal(center.declinationDegrees, 4)}"
 }
+
+/**
+ * Object id → list thumbnail: the owner's photo where [photos] has one, otherwise the object's survey
+ * thumbnail where the catalog gives it a frame. Ids in [photos] that are not deep-sky objects (the
+ * Moon, the planets) keep their photo.
+ */
+fun thumbnailsWithSurveyPictures(objects: List<DeepSkyObject>, photos: Map<String, String>): Map<String, String> =
+    objects.mapNotNull { o ->
+        if (o.id in photos) return@mapNotNull null
+        framedPictureUrl(EquatorialPosition(o.rightAscensionHours, o.declinationDegrees), o.frameArcmin, FramedPicture.THUMB)?.let { o.id to it }
+    }.toMap() + photos

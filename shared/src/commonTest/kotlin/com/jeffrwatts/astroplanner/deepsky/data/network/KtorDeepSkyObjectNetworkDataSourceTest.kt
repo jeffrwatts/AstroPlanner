@@ -30,12 +30,21 @@ class KtorDeepSkyObjectNetworkDataSourceTest {
             {"version":2,"credits":[{"source":"OpenNGC","url":"https://github.com/mattiaverga/OpenNGC"}],"objects":[
               {"id":"m42","name":"Orion Nebula","designations":["M 42","NGC 1976"],"aliases":["Great Orion Nebula"],
                "catalogs":["messier"],"raHours":5.5879111,"decDegrees":-5.3896667,"type":"nebula",
-               "subType":"Emission Nebula","sizeArcmin":{"major":90.0,"minor":60.0}}]}
+               "subType":"Emission Nebula","sizeArcmin":{"major":90.0,"minor":60.0},"frameArcmin":123}]}
             """,
         ).fetchDeepSkyObjects()
 
         assertEquals(
-            listOf(NetworkDeepSkyObject("m42", "Orion Nebula", 5.5879111, -5.3896667, "nebula", "Emission Nebula")),
+            listOf(
+                NetworkDeepSkyObject(
+                    "m42", "Orion Nebula", 5.5879111, -5.3896667, "nebula", "Emission Nebula",
+                    designations = listOf("M 42", "NGC 1976"),
+                    aliases = listOf("Great Orion Nebula"),
+                    catalogs = listOf("messier"),
+                    sizeArcmin = NetworkSize(90.0, 60.0),
+                    frameArcmin = 123,
+                ),
+            ),
             result,
         )
     }

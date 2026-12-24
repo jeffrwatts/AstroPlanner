@@ -9,7 +9,7 @@ internal data class NetworkCatalog(
     val objects: List<NetworkDeepSkyObject>,
 )
 
-/** One object of the catalog, with the fields the app reads today; others are ignored. */
+/** One object of the catalog; fields the app does not read are ignored. */
 @Serializable
 internal data class NetworkDeepSkyObject(
     val id: String,
@@ -20,4 +20,14 @@ internal data class NetworkDeepSkyObject(
     val decDegrees: Double,
     val type: String,
     val subType: String,
+    val designations: List<String> = emptyList(),
+    val aliases: List<String> = emptyList(),
+    val catalogs: List<String> = emptyList(),
+    val sizeArcmin: NetworkSize? = null,
+    /** Added within v2; absent from catalogs published before it. */
+    val frameArcmin: Int? = null,
 )
+
+/** Angular size in arcminutes; `minor` is absent for round objects. */
+@Serializable
+internal data class NetworkSize(val major: Double, val minor: Double? = null)

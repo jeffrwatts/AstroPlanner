@@ -104,6 +104,21 @@ class DatabaseMigrationTest {
         assertNull(migrated.redSpotDao().observe().first())
     }
 
+    @Test
+    fun version7To8KeepsCatalogObjectsWithEmptyNewColumns() = runTest {
+        createDatabaseAtVersion(7) { db ->
+            db.execSQL("INSERT INTO deep_sky_objects VALUES ('m31', 'Andromeda Galaxy', 0.712, 41.27, 'galaxy', 'Spiral', 'Andromeda')")
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        val m31 = migrated.deepSkyObjectDao().observeAll().first().single()
+        assertEquals("Andromeda Galaxy", m31.displayName)
+        assertEquals("", m31.designations)
+        assertNull(m31.frameArcmin, "filled by the next catalog refresh")
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),
