@@ -107,14 +107,14 @@ internal const val SKY_IMAGE_SURVEY = "dss2color"
 /** The two framed pictures the backend makes per catalog object (`specs/sky-images.md`). */
 enum class FramedPicture(internal val folder: String) {
     /** 16:9, up to 1200 × 675 pixels, for the details screen. */
-    HERO("hero16x9"),
+    HERO("hero"),
 
     /** Square, up to 400 pixels, for the list. */
     THUMB("thumb"),
 }
 
 /**
- * A framed picture's path, written exactly as the backend writes it: `dss2color/hero16x9/24arcmin/202.4696_47.1952.jpg`,
+ * A framed picture's path, written exactly as the backend writes it: `dss2color/hero/24arcmin/202.4696_47.1952.jpg`,
  * the survey, the kind, the catalog's `frameArcmin`, then the position as in [skyImagePath].
  */
 internal fun framedPicturePath(center: EquatorialPosition, frameArcmin: Int, picture: FramedPicture): String =
