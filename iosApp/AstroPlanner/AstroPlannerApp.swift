@@ -35,6 +35,8 @@ enum Route: Hashable {
     case fieldOfView(objectId: String)
     case settings
     case polarAlignment
+    /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
+    case addObject(query: String, openedAtMillis: Int64)
 }
 
 struct RootView: View {
@@ -53,6 +55,16 @@ struct RootView: View {
                         SettingsView()
                     case .polarAlignment:
                         PolarAlignmentView(openSettings: { path.append(.settings) })
+                    case let .addObject(query, openedAtMillis):
+                        AddObjectView(
+                            query: query,
+                            onSaved: { id in
+                                // Replace the lookup with the details, so Back returns to Sky Tonight.
+                                path.removeLast()
+                                path.append(.objectDetails(objectId: id, openedAtMillis: openedAtMillis))
+                            },
+                            onOpenExisting: { id in path.append(.objectDetails(objectId: id, openedAtMillis: openedAtMillis)) }
+                        )
                     }
                 }
         }
@@ -68,6 +80,9 @@ struct RootView: View {
             }
             if environment["AP_OPEN_SETTINGS"] != nil, path.isEmpty { path.append(.settings) }
             if environment["AP_OPEN_ALIGNMENT"] != nil, path.isEmpty { path.append(.polarAlignment) }
+            if let query = environment["AP_OPEN_ADD_OBJECT"], path.isEmpty {
+                path.append(.addObject(query: query, openedAtMillis: Int64(Date().timeIntervalSince1970 * 1000)))
+            }
         }
         #endif
     }

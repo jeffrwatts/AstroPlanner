@@ -74,6 +74,15 @@ struct SkyTonightView: View {
                         .buttonStyle(.plain)
                     }
                     if objects.isEmpty { EmptyListText(state: state) }
+                    // Searching: offer a lookup outside the catalog, below any matches.
+                    let query = state.searchQuery.trimmingCharacters(in: .whitespaces)
+                    if !query.isEmpty, let time = state.time {
+                        Button("Look up “\(query)” online") {
+                            open(.addObject(query: query, openedAtMillis: time.toEpochMilliseconds()))
+                        }
+                        .font(.headline)
+                        .frame(minHeight: 44)
+                    }
                 }
                 .listStyle(.plain)
                 .refreshable { viewModel.refresh() }
