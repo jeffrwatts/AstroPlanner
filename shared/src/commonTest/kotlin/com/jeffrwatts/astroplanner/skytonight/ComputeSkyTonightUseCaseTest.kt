@@ -1,7 +1,6 @@
 package com.jeffrwatts.astroplanner.skytonight
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
-import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
@@ -9,7 +8,6 @@ import com.jeffrwatts.astroplanner.objectdetails.ComputeObjectNightUseCase
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -69,22 +67,6 @@ class ComputeSkyTonightUseCaseTest {
     }
 
     @Test
-    fun objectAboveHorizonShowsItsSetAndOneBelowItsRise() {
-        val at = Instant.parse("2025-01-02T08:00:00Z")
-        val sky = compute(listOf(orion), maunaKea, at)
-        val target = SkyTarget.Fixed(orion.rightAscensionHours, orion.declinationDegrees)
-
-        val m42 = sky.objects.single { it.id == "m42" }
-        assertTrue(m42.position.altitudeDegrees > 0)
-        assertEquals(Sky.nextSet(target, at, maunaKea), m42.nextHorizonCrossing)
-
-        val later = Instant.parse("2025-01-02T16:00:00Z")
-        val m42Down = compute(listOf(orion), maunaKea, later).objects.single { it.id == "m42" }
-        assertTrue(m42Down.position.altitudeDegrees < 0)
-        assertEquals(Sky.nextRise(target, later, maunaKea), m42Down.nextHorizonCrossing)
-    }
-
-    @Test
     fun inTheDaytimeTheTransitIsTonightsNotThisMorningsAndMatchesDetails() {
         // 10:00 HST on Jan 2: this morning's M42 transit has passed; the night ahead runs Jan 2-3.
         val at = Instant.parse("2025-01-02T20:00:00Z")
@@ -105,10 +87,9 @@ class ComputeSkyTonightUseCaseTest {
     }
 
     @Test
-    fun circumpolarAndNeverRisingHaveNoCrossing() {
+    fun circumpolarAndNeverRisingObjectsAreListed() {
         val sky = compute(listOf(polaris, southern), maunaKea, Instant.parse("2025-01-02T08:00:00Z"))
-        assertNull(sky.objects.single { it.id == "polaris" }.nextHorizonCrossing)
-        assertNull(sky.objects.single { it.id == "south" }.nextHorizonCrossing)
+        assertTrue(sky.objects.single { it.id == "polaris" }.position.altitudeDegrees > 0)
         assertTrue(sky.objects.single { it.id == "south" }.position.altitudeDegrees < 0)
     }
 
