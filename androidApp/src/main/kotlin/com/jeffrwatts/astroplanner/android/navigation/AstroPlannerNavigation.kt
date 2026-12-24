@@ -1,16 +1,36 @@
 package com.jeffrwatts.astroplanner.android.navigation
 
+import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.addobject.AddObjectRoute
+import com.jeffrwatts.astroplanner.android.alignment.CompassIcon
 import com.jeffrwatts.astroplanner.android.alignment.PolarAlignmentRoute
 import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
 import com.jeffrwatts.astroplanner.android.jupiter.JupiterRoute
+import com.jeffrwatts.astroplanner.android.mylist.MyListRoute
 import com.jeffrwatts.astroplanner.android.objectdetails.ObjectDetailsRoute
 import com.jeffrwatts.astroplanner.android.settings.SettingsRoute
 import com.jeffrwatts.astroplanner.android.skytonight.SkyTonightRoute
@@ -20,6 +40,10 @@ import kotlin.time.Instant
 /** The app's destinations. Each key is one screen; arguments, when needed, are its fields. */
 @Serializable
 data object SkyTonightKey : NavKey
+
+/** The user's saved objects and framings. */
+@Serializable
+data object MyListKey : NavKey
 
 @Serializable
 data object SettingsKey : NavKey
@@ -45,70 +69,132 @@ data class FieldOfViewKey(val objectId: String) : NavKey
 data class JupiterKey(val timeEpochMillis: Long) : NavKey
 
 /**
- * The app's navigation (ADR 0014). The back stack is a list the app owns: navigating adds or
- * removes keys, and [NavDisplay] shows the last one. It is saved across configuration changes
- * and process death.
+ * The tabs, in bar order. Each has its own back stack, starting at [root]. Settings is not a tab:
+ * each tab's top bar opens it on that tab's stack.
+ */
+enum class TopLevel(val root: NavKey, @StringRes val label: Int) {
+    TONIGHT(SkyTonightKey, R.string.tab_tonight),
+    MY_LIST(MyListKey, R.string.tab_my_list),
+    ALIGNMENT(PolarAlignmentKey, R.string.tab_alignment),
+}
+
+/**
+ * The app's navigation (ADRs 0014 and 0028). Each tab's back stack is a list the app owns:
+ * navigating adds or removes keys on the selected tab's stack. All stacks are saved across
+ * configuration changes and process death, so a tab keeps its place while another is shown.
  *
- * Decorators give each entry its own saved UI state and its own `ViewModelStore`, so a screen's
- * ViewModel lives while the screen is on the stack and is cleared when it is popped.
+ * [NavDisplay] shows Tonight's entries, followed by the selected tab's when that is another tab.
+ * So Back pops within the tab, then returns to Tonight from another tab's first screen, then
+ * leaves the app. Selecting the tab already shown returns it to its first screen.
+ *
+ * Decorators, one set per tab, give each entry its own saved UI state and its own
+ * `ViewModelStore`, so a screen's ViewModel lives while the screen is on its tab's stack, also
+ * while that tab is hidden, and is cleared when it is popped.
  */
 @Composable
 fun AstroPlannerNavigation() {
-    val backStack = rememberNavBackStack(SkyTonightKey)
-    NavDisplay(
-        backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
-        ),
-        entryProvider = entryProvider {
-            entry<SkyTonightKey> {
-                SkyTonightRoute(
-                    onOpenSettings = { backStack.add(SettingsKey) },
-                    onOpenAlignment = { backStack.add(PolarAlignmentKey) },
-                    onOpenObject = { id, time -> backStack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
-                    onLookUpOnline = { query, time -> backStack.add(AddObjectKey(query, time.toEpochMilliseconds())) },
-                )
-            }
-            entry<AddObjectKey> { key ->
-                AddObjectRoute(
-                    initialQuery = key.query,
-                    onBack = { backStack.removeLastOrNull() },
-                    onOpenObject = { id, replace ->
-                        // Once saved, Back from the details returns to Sky Tonight, not to the lookup.
-                        if (replace) backStack.removeLastOrNull()
-                        backStack.add(ObjectDetailsKey(id, key.timeEpochMillis))
+    var selected by rememberSaveable { mutableStateOf(TopLevel.TONIGHT) }
+    val stacks: Map<TopLevel, NavBackStack<NavKey>> = mapOf(
+        TopLevel.TONIGHT to rememberNavBackStack(SkyTonightKey),
+        TopLevel.MY_LIST to rememberNavBackStack(MyListKey),
+        TopLevel.ALIGNMENT to rememberNavBackStack(PolarAlignmentKey),
+    )
+    val entries: Map<TopLevel, List<NavEntry<NavKey>>> = TopLevel.entries.associateWith { tab ->
+        val stack = stacks.getValue(tab)
+        rememberDecoratedNavEntries(
+            stack,
+            listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+            destinations(stack),
+        )
+    }
+    val shown = entries.getValue(TopLevel.TONIGHT) +
+        if (selected == TopLevel.TONIGHT) emptyList() else entries.getValue(selected)
+
+    // A side rail once the window is wide, as in a phone's landscape, where a bottom bar would take a
+    // quarter of the height; the bar otherwise.
+    val wide = LocalConfiguration.current.screenWidthDp >= RAIL_MIN_WIDTH_DP
+    NavigationSuiteScaffold(
+        layoutType = if (wide) NavigationSuiteType.NavigationRail else NavigationSuiteType.NavigationBar,
+        navigationSuiteItems = {
+            TopLevel.entries.forEach { tab ->
+                item(
+                    selected = tab == selected,
+                    onClick = {
+                        if (tab == selected) stacks.getValue(tab).popToRoot() else selected = tab
                     },
+                    icon = { Icon(tab.icon, contentDescription = null) },
+                    label = { Text(stringResource(tab.label)) },
                 )
-            }
-            entry<ObjectDetailsKey> { key ->
-                ObjectDetailsRoute(
-                    objectId = key.objectId,
-                    time = Instant.fromEpochMilliseconds(key.timeEpochMillis),
-                    onBack = { backStack.removeLastOrNull() },
-                    onOpenFieldOfView = { backStack.add(FieldOfViewKey(key.objectId)) },
-                    onOpenJupiter = { time -> backStack.add(JupiterKey(time.toEpochMilliseconds())) },
-                )
-            }
-            entry<JupiterKey> { key ->
-                JupiterRoute(
-                    time = Instant.fromEpochMilliseconds(key.timeEpochMillis),
-                    onBack = { backStack.removeLastOrNull() },
-                )
-            }
-            entry<FieldOfViewKey> { key ->
-                FieldOfViewRoute(objectId = key.objectId, onBack = { backStack.removeLastOrNull() })
-            }
-            entry<PolarAlignmentKey> {
-                PolarAlignmentRoute(
-                    onBack = { backStack.removeLastOrNull() },
-                    onOpenSettings = { backStack.add(SettingsKey) },
-                )
-            }
-            entry<SettingsKey> {
-                SettingsRoute(onBack = { backStack.removeLastOrNull() })
             }
         },
-    )
+    ) {
+        NavDisplay(
+            entries = shown,
+            onBack = {
+                val stack = stacks.getValue(selected)
+                if (stack.size > 1) stack.removeLastOrNull() else selected = TopLevel.TONIGHT
+            },
+        )
+    }
+}
+
+private const val RAIL_MIN_WIDTH_DP = 600
+
+private val TopLevel.icon: ImageVector
+    get() = when (this) {
+        TopLevel.TONIGHT -> NightIcon
+        TopLevel.MY_LIST -> Icons.AutoMirrored.Filled.List
+        TopLevel.ALIGNMENT -> CompassIcon
+    }
+
+private fun NavBackStack<NavKey>.popToRoot() {
+    while (size > 1) removeLastOrNull()
+}
+
+/** Every screen, as it opens on [stack]: the tab it was reached from. */
+private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
+    val openSettings: () -> Unit = { stack.add(SettingsKey) }
+    val back: () -> Unit = { stack.removeLastOrNull() }
+    entry<SkyTonightKey> {
+        SkyTonightRoute(
+            onOpenSettings = openSettings,
+            onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
+            onLookUpOnline = { query, time -> stack.add(AddObjectKey(query, time.toEpochMilliseconds())) },
+        )
+    }
+    entry<MyListKey> {
+        MyListRoute(onOpenSettings = openSettings)
+    }
+    entry<PolarAlignmentKey> {
+        PolarAlignmentRoute(onOpenSettings = openSettings)
+    }
+    entry<AddObjectKey> { key ->
+        AddObjectRoute(
+            initialQuery = key.query,
+            onBack = back,
+            onOpenObject = { id, replace ->
+                // Once saved, Back from the details returns to where the lookup started, not to it.
+                if (replace) stack.removeLastOrNull()
+                stack.add(ObjectDetailsKey(id, key.timeEpochMillis))
+            },
+        )
+    }
+    entry<ObjectDetailsKey> { key ->
+        ObjectDetailsRoute(
+            objectId = key.objectId,
+            time = Instant.fromEpochMilliseconds(key.timeEpochMillis),
+            onBack = back,
+            onOpenFieldOfView = { stack.add(FieldOfViewKey(key.objectId)) },
+            onOpenJupiter = { time -> stack.add(JupiterKey(time.toEpochMilliseconds())) },
+        )
+    }
+    entry<JupiterKey> { key ->
+        JupiterRoute(time = Instant.fromEpochMilliseconds(key.timeEpochMillis), onBack = back)
+    }
+    entry<FieldOfViewKey> { key ->
+        FieldOfViewRoute(objectId = key.objectId, onBack = back)
+    }
+    entry<SettingsKey> {
+        SettingsRoute(onBack = back)
+    }
 }

@@ -1,0 +1,58 @@
+# 0028. Tabs, each with its own back stack
+
+- **Status:** Proposed
+- **Date:** 2026-12-24
+
+## Context
+
+Until now the app had one back stack with Sky Tonight at its root. Settings and Polar alignment
+were icons in Sky Tonight's top bar; every other screen was pushed from there (ADRs 0014, 0020).
+
+My list (saved objects and framings, ADR to follow) is a second main screen, not a step down from
+Sky Tonight, and photometry is planned as another. A single stack would make them detours from
+Sky Tonight and lose their place each time the user went back.
+
+## Decision
+
+- **Top-level tabs:** Tonight · My list · Alignment, in a bottom bar with labels. Photometry is
+  expected to become the fourth tab. Four labelled tabs stay readable at 200 % text; five is the
+  most either platform supports and is tight at large text.
+- **Settings is not a tab.** It is opened from a gear in each tab's top bar and pushed on that
+  tab's stack. It is used rarely and that is where people look for it.
+- **Alignment is a tab** because it is used at the mount every session. If more field tools
+  arrive, it can become a Tools tab without changing this structure.
+- **Each tab has its own back stack.** Opening details from My list, switching to Tonight and
+  back returns to those details. Selecting the tab already shown returns it to its first screen.
+- **Pushed screens** (details, field of view, Jupiter, add object, settings) open on the stack of
+  the tab they were reached from. The bar stays visible on them, as on iOS.
+- **Android** (Navigation 3, ADR 0014):
+  - One `NavBackStack` per tab from `rememberNavBackStack`, all saved across configuration
+    changes and process death; the selected tab is saved too.
+  - Each stack is turned into entries with `rememberDecoratedNavEntries`, with its own saveable
+    state and `ViewModelStore` decorators, so a hidden tab keeps its screens' state and
+    ViewModels. `NavDisplay` is given Tonight's entries followed by the selected tab's.
+  - Back pops within the tab; from another tab's first screen it returns to Tonight; from
+    Tonight's first screen it leaves the app (Material's guidance for bottom navigation).
+  - `NavigationSuiteScaffold` (`material3-adaptive-navigation-suite`, in the Compose BOM) draws
+    the bar, and a side rail when the window is at least 600 dp wide (phone landscape, tablets),
+    where a bottom bar would take a quarter of the height.
+- **iOS** (SwiftUI, ADR 0020): a `TabView` with a `NavigationStack` and its own path per tab.
+  Selecting the shown tab clears its path.
+- **Shared code is unchanged.** Navigation stays platform UI; ViewModels do not know about tabs.
+- **Not chosen:**
+  - **A single stack with My list pushed from Sky Tonight:** My list would lose its place on
+    every Back, and photometry would make the top bar crowded.
+  - **Five tabs including Settings:** the bar's limit, with photometry still to come.
+  - **One shared back stack across tabs** (the bar only replaces the root): simpler, but
+    switching tabs would throw away the screen the user was on.
+
+## Consequences
+
+- Adding a top-level screen is a `TopLevel` entry on Android and an `AppTab` case on iOS, plus
+  its root screen.
+- A screen pushed from two tabs can be open in both at once with separate state; each tab's
+  decorators keep them apart.
+- Polar alignment's one-time camera prompt is remembered across tab switches, since its screen
+  now leaves and re-enters composition without being popped.
+- Navigation is checked on a device or simulator, as before: back behaviour, tab re-selection and
+  state kept across tab switches.

@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -77,7 +78,6 @@ import kotlin.math.tan
 
 @Composable
 fun PolarAlignmentRoute(
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: PolarAlignmentViewModel = koinViewModel(),
 ) {
@@ -87,8 +87,9 @@ fun PolarAlignmentRoute(
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
-    // Ask once, when the camera is first wanted; the guide works without it.
-    var asked by remember { mutableStateOf(false) }
+    // Ask once, when the camera is first wanted; the guide works without it. Saved, so switching
+    // tabs and back does not ask again.
+    var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.tab) {
         if (uiState.tab == AlignmentTab.POINT && !cameraGranted && !asked) {
             asked = true
@@ -99,7 +100,6 @@ fun PolarAlignmentRoute(
     PolarAlignmentScreen(
         uiState = uiState,
         cameraGranted = cameraGranted,
-        onBack = onBack,
         actions = PolarAlignmentActions(
             onSelectTab = viewModel::selectTab,
             onFlipHorizontal = viewModel::flipHorizontal,
@@ -131,7 +131,6 @@ private fun KeepScreenOn() {
 fun PolarAlignmentScreen(
     uiState: PolarAlignmentUiState,
     cameraGranted: Boolean,
-    onBack: () -> Unit,
     actions: PolarAlignmentActions,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -142,9 +141,9 @@ fun PolarAlignmentScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.align_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                actions = {
+                    IconButton(onClick = actions.onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
                     }
                 },
             )
