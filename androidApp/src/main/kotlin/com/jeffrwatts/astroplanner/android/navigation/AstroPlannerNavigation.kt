@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.android.navigation
 
+import kotlin.time.Clock
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -163,7 +164,11 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         )
     }
     entry<MyListKey> {
-        MyListRoute(onOpenSettings = openSettings)
+        // Opened for now: the list has no night or time of its own.
+        MyListRoute(
+            onOpenSettings = openSettings,
+            onOpenObject = { id -> stack.add(ObjectDetailsKey(id, Clock.System.now().toEpochMilliseconds())) },
+        )
     }
     entry<PolarAlignmentKey> {
         PolarAlignmentRoute(onOpenSettings = openSettings)

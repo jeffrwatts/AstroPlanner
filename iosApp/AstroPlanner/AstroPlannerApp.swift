@@ -69,7 +69,7 @@ struct RootView: View {
             .tag(AppTab.tonight)
 
             NavigationStack(path: $myListPath) {
-                MyListView(openSettings: { myListPath.append(.settings) })
+                MyListView(open: { myListPath.append($0) }, openSettings: { myListPath.append(.settings) })
                     .navigationDestination(for: Route.self) { destination($0, path: $myListPath) }
             }
             .tabItem { Label("My list", systemImage: "list.bullet") }

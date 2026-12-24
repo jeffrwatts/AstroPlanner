@@ -110,4 +110,17 @@ class MyListRepositoryTest {
         repository.remove(item.id)
         assertEquals(emptyList(), repository.observeItems().first())
     }
+
+    @Test
+    fun restorePutsAnItemBackAsItWas() = runTest {
+        val setupId = database.equipmentDao().insertSetup(testSetup)
+        val saved = assertIs<MyListSave.Saved>(repository.addFraming("ngc5367", "NGC 5367 + CG 12", framing, setupId))
+        val item = repository.observeItems().first().single()
+        repository.remove(saved.id)
+
+        clock.now = Instant.parse("2026-12-25T08:00:00Z")
+        assertIs<MyListSave.Saved>(repository.restore(item))
+
+        assertEquals(item.copy(id = 0), repository.observeItems().first().single().copy(id = 0))
+    }
 }

@@ -68,6 +68,12 @@ interface MyListRepository {
     suspend fun setEquipment(id: Long, setupId: Long?)
 
     suspend fun remove(id: Long)
+
+    /**
+     * Puts back an item that [remove] took away, as it was (name, setup, framing and when it was
+     * added), for Undo. Fails with [MyListSave.NameTaken] if the name was reused meanwhile.
+     */
+    suspend fun restore(item: MyListItem): MyListSave
 }
 
 internal class DefaultMyListRepository(
@@ -99,7 +105,16 @@ internal class DefaultMyListRepository(
 
     override suspend fun remove(id: Long) = dao.delete(id)
 
-    private suspend fun insert(objectId: String, name: String, framing: FramingColumns?, equipmentSetupId: Long?): MyListSave {
+    override suspend fun restore(item: MyListItem): MyListSave =
+        insert(item.objectId, item.name, item.framing?.toColumns(), item.equipmentSetupId, item.addedAt)
+
+    private suspend fun insert(
+        objectId: String,
+        name: String,
+        framing: FramingColumns?,
+        equipmentSetupId: Long?,
+        addedAt: Instant = clock.now(),
+    ): MyListSave {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return MyListSave.NameEmpty
         if (dao.nameTaken(trimmed)) return MyListSave.NameTaken
@@ -109,7 +124,7 @@ internal class DefaultMyListRepository(
                 objectId = objectId,
                 equipmentSetupId = equipmentSetupId,
                 framing = framing,
-                addedAtEpochMillis = clock.now().toEpochMilliseconds(),
+                addedAtEpochMillis = addedAt.toEpochMilliseconds(),
             ),
         )
         return MyListSave.Saved(id)

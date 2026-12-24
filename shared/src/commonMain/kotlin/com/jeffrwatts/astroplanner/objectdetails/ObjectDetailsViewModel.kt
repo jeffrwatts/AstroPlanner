@@ -6,7 +6,12 @@ import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
+import com.jeffrwatts.astroplanner.mylist.data.MyListItem
+import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
+import com.jeffrwatts.astroplanner.mylist.data.MyListSave
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
 import com.jeffrwatts.astroplanner.skyimage.data.FramedPicture
 import com.jeffrwatts.astroplanner.skyimage.data.framedPictureUrl
@@ -22,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import com.jeffrwatts.astroplanner.core.format.formatAngularSize
 import kotlinx.coroutines.flow.stateIn
@@ -70,9 +76,21 @@ data class ObjectDetailsUiState(
     val isJupiter: Boolean = false,
     /** The user hid it from their lists (ADR 0027); the screen offers Unhide. */
     val isHidden: Boolean = false,
+    /**
+     * The object is on My list as a saved object (ADR 0029). The screen offers Remove from list
+     * instead of Hide, and the choice of equipment setup.
+     */
+    val isOnMyList: Boolean = false,
+    /** The setup chosen for the saved object; null for none or when it is not saved. */
+    val equipmentSetupId: Long? = null,
+    /** The setups the user can choose from, in the order Settings lists them. */
+    val equipmentSetups: List<SetupOption> = emptyList(),
     /** AstroBin's image search for the object, to see how others have photographed it. */
     val astroBinUrl: String? = null,
 )
+
+/** An equipment setup as a choice: its id and the name the user gave it. */
+data class SetupOption(val id: Long, val name: String)
 
 data class Coordinates(val rightAscensionHours: Double, val declinationDegrees: Double, val isJ2000: Boolean)
 
@@ -88,17 +106,24 @@ class ObjectDetailsViewModel(
     sites: SiteRepository,
     preferences: ObservingPreferencesRepository,
     private val hidden: HiddenObjectRepository,
+    private val myList: MyListRepository,
+    equipment: EquipmentRepository,
     private val computeObjectNight: ComputeObjectNightUseCase,
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+
+    /** The user's choices about this object: hidden, saved, and the setups to pick from. */
+    private val curation = combine(hidden.observeHiddenIds(), myList.observeItems(), equipment.observeSetups()) { hiddenIds, items, setups ->
+        Curation(objectId in hiddenIds, items.savedItemOf(objectId), setups)
+    }
 
     val uiState: StateFlow<ObjectDetailsUiState> = combine(
         sites.observeActiveSite(),
         deepSkyObjects.observeDeepSkyObjects(),
         images.observeImageUrl(objectId),
         preferences.observeMinimumAltitude(),
-        hidden.observeHiddenIds(),
-    ) { site, objects, imageUrl, minimumAltitude, hiddenIds ->
+        curation,
+    ) { site, objects, imageUrl, minimumAltitude, curation ->
         val body = SolarSystemObjects.byId(objectId)
         val dso = if (body == null) objects.firstOrNull { it.id == objectId } else null
         val target = when {
@@ -145,7 +170,10 @@ class ObjectDetailsViewModel(
             night = night,
             needsLocation = location == null,
             isJupiter = body?.first == SolarSystemBody.JUPITER,
-            isHidden = objectId in hiddenIds,
+            isHidden = curation.isHidden,
+            isOnMyList = curation.savedItem != null,
+            equipmentSetupId = curation.savedItem?.equipmentSetupId,
+            equipmentSetups = curation.setups.map { SetupOption(it.id, it.name) },
             astroBinUrl = AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso)),
         )
     }.flowOn(computeDispatcher)
@@ -166,14 +194,51 @@ class ObjectDetailsViewModel(
         }
     }
 
-    /** Hides the object from the user's lists (ADR 0027); it stays open here. */
+    /**
+     * Hides the object from the user's lists (ADR 0027); it stays open here. A saved object is
+     * not hidden: it is taken off My list first ([removeFromMyList]).
+     */
     fun hide() {
-        viewModelScope.launch { hidden.hide(objectId) }
+        viewModelScope.launch {
+            if (savedItem() == null) hidden.hide(objectId)
+        }
     }
+
+    /**
+     * Saves the object to My list under its name, and unhides it: saving says the user wants it.
+     * If a framing already uses the name, the designation or the catalog id tells them apart.
+     */
+    fun saveToMyList() {
+        val state = uiState.value
+        if (state.notFound || state.kind == null || state.isOnMyList) return
+        viewModelScope.launch {
+            hidden.unhide(objectId)
+            val names = listOfNotNull(state.name, state.designation?.let { "${state.name} ($it)" }, objectId).distinct()
+            for (name in names) {
+                if (myList.addObject(objectId, name) != MyListSave.NameTaken) break
+            }
+        }
+    }
+
+    /** Takes the saved object off My list; framings of it stay. */
+    fun removeFromMyList() {
+        viewModelScope.launch { savedItem()?.let { myList.remove(it.id) } }
+    }
+
+    /** Chooses the saved object's equipment setup, or none ([setupId] null). */
+    fun setEquipment(setupId: Long?) {
+        viewModelScope.launch { savedItem()?.let { myList.setEquipment(it.id, setupId) } }
+    }
+
+    private suspend fun savedItem(): MyListItem? = myList.observeItems().first().savedItemOf(objectId)
 
     fun unhide() {
         viewModelScope.launch { hidden.unhide(objectId) }
     }
+
+    private fun List<MyListItem>.savedItemOf(id: String) = firstOrNull { it.objectId == id && it.framing == null }
+
+    private class Curation(val isHidden: Boolean, val savedItem: MyListItem?, val setups: List<EquipmentSetup>)
 
     private fun constellationLabel(name: String?, abbreviation: String?): String? {
         name ?: return null
