@@ -206,4 +206,11 @@
     <string name="align_camera_off">The camera is off (no permission); the guide still works.</string>
     <string name="align_tip_camera">Hold the phone so the camera looks along the mount\'s polar axis, then adjust the mount until the pole is centred.</string>
     <string name="align_tip_steel">Steel mounts and tripods disturb the compass, so expect a few degrees of error. Finish with your mount\'s or capture software\'s polar alignment.</string>
+    <string name="sky_hide">Hide</string>
+    <string name="sky_unhide">Unhide</string>
+    <string name="sky_hidden">Hid %1$s</string>
+    <string name="sky_hidden_label">Hidden</string>
+    <string name="sky_row_options">Show options</string>
+    <string name="details_hidden_label">Hidden from your list</string>
+    <string name="action_undo">Undo</string>
 </resources>

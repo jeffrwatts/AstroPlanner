@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
 import com.jeffrwatts.astroplanner.skyimage.data.FramedPicture
 import com.jeffrwatts.astroplanner.skyimage.data.framedPictureUrl
@@ -67,6 +68,8 @@ data class ObjectDetailsUiState(
     val notFound: Boolean = false,
     /** The object is Jupiter, which has a moons and Red Spot planner. */
     val isJupiter: Boolean = false,
+    /** The user hid it from their lists (ADR 0027); the screen offers Unhide. */
+    val isHidden: Boolean = false,
     /** AstroBin's image search for the object, to see how others have photographed it. */
     val astroBinUrl: String? = null,
 )
@@ -84,6 +87,7 @@ class ObjectDetailsViewModel(
     images: ObjectImageRepository,
     sites: SiteRepository,
     preferences: ObservingPreferencesRepository,
+    private val hidden: HiddenObjectRepository,
     private val computeObjectNight: ComputeObjectNightUseCase,
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -93,7 +97,8 @@ class ObjectDetailsViewModel(
         deepSkyObjects.observeDeepSkyObjects(),
         images.observeImageUrl(objectId),
         preferences.observeMinimumAltitude(),
-    ) { site, objects, imageUrl, minimumAltitude ->
+        hidden.observeHiddenIds(),
+    ) { site, objects, imageUrl, minimumAltitude, hiddenIds ->
         val body = SolarSystemObjects.byId(objectId)
         val dso = if (body == null) objects.firstOrNull { it.id == objectId } else null
         val target = when {
@@ -140,6 +145,7 @@ class ObjectDetailsViewModel(
             night = night,
             needsLocation = location == null,
             isJupiter = body?.first == SolarSystemBody.JUPITER,
+            isHidden = objectId in hiddenIds,
             astroBinUrl = AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso)),
         )
     }.flowOn(computeDispatcher)
@@ -155,8 +161,18 @@ class ObjectDetailsViewModel(
         if (!uiState.value.isCustom) return
         viewModelScope.launch {
             deepSkyObjects.removeCustomObject(objectId)
+            hidden.unhide(objectId)
             removed.value = true
         }
+    }
+
+    /** Hides the object from the user's lists (ADR 0027); it stays open here. */
+    fun hide() {
+        viewModelScope.launch { hidden.hide(objectId) }
+    }
+
+    fun unhide() {
+        viewModelScope.launch { hidden.unhide(objectId) }
     }
 
     private fun constellationLabel(name: String?, abbreviation: String?): String? {

@@ -13,6 +13,8 @@ import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectDao
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentDao
+import com.jeffrwatts.astroplanner.hidden.data.local.HiddenObjectDao
+import com.jeffrwatts.astroplanner.hidden.data.local.HiddenObjectEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSettingsEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSetupEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.insertPresetEquipment
@@ -46,14 +48,16 @@ internal const val DATABASE_NAME = "astroplanner.db"
  * 7. Objects the user looked up and saved (new table; automatic migration).
  * 8. Catalog v2's designations, aliases, catalogs, size and image frame on deep-sky objects (new
  *    columns; automatic migration). Empty until the next catalog refresh fills them.
+ * 9. Objects the user hid from their lists (new table; automatic migration). Empty until the
+ *    user hides one.
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
-        RedSpotEntity::class, CustomObjectEntity::class,
+        RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class,
     ],
-    version = 8,
+    version = 9,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -62,6 +66,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -73,6 +78,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun observingPreferencesDao(): ObservingPreferencesDao
     abstract fun redSpotDao(): RedSpotDao
     abstract fun customObjectDao(): CustomObjectDao
+    abstract fun hiddenObjectDao(): HiddenObjectDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadDefaults]. */
