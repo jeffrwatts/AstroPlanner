@@ -150,7 +150,7 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 | `EquipmentRepository` | `equipment_setups` and `equipment_settings` tables | none | Preset setups inserted on install; the active setup is the selected one, else the first (ADR 0017) |
 | `ObservingPreferencesRepository` | `observing_preferences` table | none | The minimum imaging altitude, 30° until changed, kept within 0–80° |
 | `PointingRepository` | none (a live stream) | `AndroidDeviceOrientationDataSource`, `AndroidMagneticDeclinationDataSource` | Rotation matrix → camera direction → smoothing → true azimuth via the site's magnetic declination (ADR 0019) |
-| `SkyImageSource` | none | none | Builds the URL of the precomputed 5° survey image around a position in the sky image bucket, with NASA SkyView's URL as the fallback; Coil fetches it (ADR 0018) |
+| `SkyImageSource` | none | none | Builds the URL of the precomputed survey image around a position in the sky image bucket, 5° for long focal lengths or 10° for short ones (`fieldDegreesFor`), with NASA SkyView's URL as the fallback; Coil fetches it (ADR 0018) |
 
 Models are mapped at each boundary (`NetworkDeepSkyObject → DeepSkyObjectEntity →
 DeepSkyObject`), so a wire-format or schema change stays inside the data layer.
@@ -201,7 +201,7 @@ Bound per platform in `platformModule`; iOS has placeholders until its Core Loca
 |---|---|
 | AstroPlanner sky-image bucket (Cloud Storage) | The deep-sky catalog `catalog/v2/catalog.json`, built and published by the `:catalog` job in AstroPlannerBackend; its format is specified there in `specs/catalog-v2.md`. The app computes each object's constellation from its position |
 | Cloudinary | The photo manifest `images.json`, and the photos and thumbnails themselves (served by its CDN) |
-| Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images, made by AstroPlannerBackend's image job: 5° fields for the field-of-view preview, and 16:9 heroes and square thumbnails framed to each object, shown where there is no photo; paths specified there in `specs/sky-images.md` |
+| Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images, made by AstroPlannerBackend's image job: 5° and 10° fields for the field-of-view preview, and 16:9 heroes and square thumbnails framed to each object, shown where there is no photo; paths specified there in `specs/sky-images.md` |
 | NASA SkyView | DSS survey cut-outs for positions the bucket has no image for yet |
 | Lookup service (Cloud Run) | Finding objects outside the catalog by name: AstroPlannerBackend's `GET /v1/objects/resolve`, which asks the catalog, its cache, then CDS Sesame and NED; API in its `specs/openapi.yaml` (ADR 0024) |
 | Firebase App Check | Tokens that prove a lookup comes from a genuine copy of the app: Play Integrity in release builds, debug tokens in debug builds; project `astroplanner-backend` (ADR 0025) |
