@@ -42,6 +42,10 @@ cleared, and how CI checks iOS.
   SKIE's Swift flows (ADR 0021). SwiftUI cancels the task, and so the Kotlin collection, when
   the screen disappears.
 - **Navigation is SwiftUI's `NavigationStack`** (ADR 0014 left iOS navigation to the iOS app).
+- **Images load through a small `ImageLoader`** on `URLSession`, not a library such as Nuke or
+  Kingfisher. It matches what Coil does on Android: the app's User-Agent on every request, a
+  250 MB disk cache (Coil's default ceiling), decoded images kept in memory, and a fallback URL
+  (SkyView, for the field of view). Added 2026-12-23 with the first screens that show pictures.
 - **A macOS CI job** (`ios` in `ci.yml`) runs the `:astro` and `:shared` tests on an iPhone
   simulator and builds the app unsigned. Linux keeps the Android job.
 

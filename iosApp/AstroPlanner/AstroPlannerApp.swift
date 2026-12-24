@@ -17,9 +17,42 @@ struct AstroPlannerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                SkyTonightView()
+            RootView()
+                // Dark, as on Android: the app is used outdoors at night.
+                .preferredColorScheme(.dark)
+                .tint(SkyColors.accent)
+        }
+    }
+}
+
+/// The screens reached from Sky Tonight (ADR 0020: navigation is SwiftUI's NavigationStack).
+/// Only plain values, as on Android, so the path can be kept and restored.
+enum Route: Hashable {
+    /// [openedAtMillis]: the time Sky Tonight was showing, so a night being planned carries over.
+    case objectDetails(objectId: String, openedAtMillis: Int64)
+}
+
+struct RootView: View {
+    @State private var path: [Route] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            SkyTonightView(open: { path.append($0) })
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case let .objectDetails(objectId, openedAtMillis):
+                        ObjectDetailsView(objectId: objectId, openedAtMillis: openedAtMillis, onRemoved: { path.removeLast() })
+                    }
+                }
+        }
+        #if DEBUG
+        // Debug builds only: `AP_OPEN_OBJECT=m63` in the launch environment opens that object's
+        // details, so a screen can be checked on the simulator without tapping.
+        .onAppear {
+            if let id = ProcessInfo.processInfo.environment["AP_OPEN_OBJECT"], path.isEmpty {
+                path.append(.objectDetails(objectId: id, openedAtMillis: Int64(Date().timeIntervalSince1970 * 1000)))
             }
         }
+        #endif
     }
 }
