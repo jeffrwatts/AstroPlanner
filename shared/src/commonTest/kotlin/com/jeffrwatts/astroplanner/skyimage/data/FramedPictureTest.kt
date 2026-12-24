@@ -13,7 +13,7 @@ class FramedPictureTest {
     /** The example of AstroPlannerBackend `specs/sky-images.md`: the backend writes pictures at these paths. */
     @Test
     fun pathsMatchTheBackendSpec() {
-        assertEquals("dss2color/hero16x9/24arcmin/202.4696_47.1952.jpg", framedPicturePath(m51, 24, FramedPicture.HERO))
+        assertEquals("dss2color/hero/24arcmin/202.4696_47.1952.jpg", framedPicturePath(m51, 24, FramedPicture.HERO))
         assertEquals("dss2color/thumb/24arcmin/202.4696_47.1952.jpg", framedPicturePath(m51, 24, FramedPicture.THUMB))
     }
 
