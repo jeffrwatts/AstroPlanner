@@ -85,7 +85,7 @@ class ObjectDetailsViewModelTest {
     fun withoutAPhotoTheSurveyHeroIsShownAndCredited() = runTest {
         selectMaunaKea()
         val m51 = newViewModel("m51").uiState.value
-        assertEquals("https://storage.googleapis.com/astroplanner-sky-images/dss2color/hero16x9/24arcmin/202.4696_47.1952.jpg", m51.imageUrl)
+        assertEquals("https://storage.googleapis.com/astroplanner-sky-images/dss2color/hero/24arcmin/202.4696_47.1952.jpg", m51.imageUrl)
         assertTrue(m51.imageIsSurvey)
 
         val m42 = newViewModel("m42").uiState.value
