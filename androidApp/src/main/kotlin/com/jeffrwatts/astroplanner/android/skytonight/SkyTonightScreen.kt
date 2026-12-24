@@ -520,8 +520,8 @@ private fun refreshErrorText(error: RefreshError): String = when (error) {
 private fun SkyTonightScreenPreview() {
     val now = Instant.parse("2026-12-19T07:30:00Z")
     val objects = listOf(
-        SkyObject("jupiter", "Jupiter", null, SkyObjectKind.PLANET, SkyPosition(62.0, 140.0, true), Instant.parse("2026-12-19T10:10:00Z"), Instant.parse("2026-12-19T17:40:00Z")),
-        SkyObject("m42", "Orion Nebula", "Emission Nebula · Orion (Ori)", SkyObjectKind.DEEP_SKY, SkyPosition(48.0, 120.0, true), Instant.parse("2026-12-19T09:05:00Z"), Instant.parse("2026-12-19T15:10:00Z")),
+        SkyObject("jupiter", "Jupiter", null, SkyObjectKind.PLANET, SkyPosition(62.0, 140.0, true), Instant.parse("2026-12-19T10:10:00Z")),
+        SkyObject("m42", "Orion Nebula", "Emission Nebula · Orion (Ori)", SkyObjectKind.DEEP_SKY, SkyPosition(48.0, 120.0, true), Instant.parse("2026-12-19T09:05:00Z")),
     )
     AstroPlannerTheme {
         SkyTonightScreen(

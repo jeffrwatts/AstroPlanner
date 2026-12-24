@@ -44,19 +44,16 @@ data class SkyObject(
     val position: SkyPosition,
     /** The transit during [SkyTonight]'s night (nearest its middle); see `Nights.transitFor`. */
     val transit: Instant,
-    /**
-     * The next horizon crossing: a set while the object is up, a rise while it is down. Null if
-     * there is none within a day (circumpolar, or never rises).
-     */
-    val nextHorizonCrossing: Instant?,
     /** The deep-sky object's type, for a default picture; null for the Moon and planets. */
     val deepSkyType: ObjectType? = null,
 )
 
 /**
  * Computes [SkyTonight] (domain layer: combines catalog data with the `:astro` calculations).
- * Pure and synchronous: the caller chooses the thread. About a millisecond per deep-sky object
- * and a few per Solar System body.
+ * Pure and synchronous: the caller chooses the thread. It runs on every clock tick and time-slider
+ * move, so each row gets only what the list shows: altitude, azimuth and transit. Rise and set
+ * times, which take longer to search for, are left to the details screen. Measured on a laptop
+ * JVM: about 0.5 ms for 368 deep-sky objects; expect tens of times that on a slow phone.
  */
 class ComputeSkyTonightUseCase {
 
@@ -107,9 +104,8 @@ class ComputeSkyTonightUseCase {
         night: Night?,
     ): SkyObject {
         val position = Sky.position(target, at, location)
-        val crossing = if (position.altitudeDegrees > 0) Sky.nextSet(target, at, location) else Sky.nextRise(target, at, location)
         val transit = Nights.transitFor(target, night, location, at)
-        return SkyObject(id, name, description, kind, position, transit, crossing)
+        return SkyObject(id, name, description, kind, position, transit)
     }
 
     private fun constellationLabel(dso: DeepSkyObject): String? {
