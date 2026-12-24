@@ -32,6 +32,7 @@ struct AstroPlannerApp: App {
 enum Route: Hashable {
     /// [openedAtMillis]: the time Sky Tonight was showing, so a night being planned carries over.
     case objectDetails(objectId: String, openedAtMillis: Int64)
+    case fieldOfView(objectId: String)
 }
 
 struct RootView: View {
@@ -43,16 +44,21 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case let .objectDetails(objectId, openedAtMillis):
-                        ObjectDetailsView(objectId: objectId, openedAtMillis: openedAtMillis, onRemoved: { path.removeLast() })
+                        ObjectDetailsView(objectId: objectId, openedAtMillis: openedAtMillis, open: { path.append($0) }, onRemoved: { path.removeLast() })
+                    case let .fieldOfView(objectId):
+                        FieldOfViewView(objectId: objectId)
                     }
                 }
         }
         #if DEBUG
         // Debug builds only: `AP_OPEN_OBJECT=m63` in the launch environment opens that object's
-        // details, so a screen can be checked on the simulator without tapping.
+        // details (and `AP_OPEN_FIELD_OF_VIEW=1` its field of view), so a screen can be checked
+        // on the simulator without tapping.
         .onAppear {
-            if let id = ProcessInfo.processInfo.environment["AP_OPEN_OBJECT"], path.isEmpty {
+            let environment = ProcessInfo.processInfo.environment
+            if let id = environment["AP_OPEN_OBJECT"], path.isEmpty {
                 path.append(.objectDetails(objectId: id, openedAtMillis: Int64(Date().timeIntervalSince1970 * 1000)))
+                if environment["AP_OPEN_FIELD_OF_VIEW"] != nil { path.append(.fieldOfView(objectId: id)) }
             }
         }
         #endif

@@ -7,6 +7,7 @@ import SwiftUI
 struct ObjectDetailsView: View {
     let objectId: String
     let openedAtMillis: Int64
+    let open: (Route) -> Void
     let onRemoved: () -> Void
 
     @State private var scope = ScreenScope()
@@ -61,7 +62,7 @@ struct ObjectDetailsView: View {
                 DetailsPicture(state: state)
                     .frame(maxWidth: .infinity)
                     .aspectRatio(16 / 9, contentMode: .fit)
-                Identity(state: state).padding(.horizontal, 16).padding(.top, 10)
+                Identity(state: state, open: open).padding(.horizontal, 16).padding(.top, 10)
                 if let night = state.night, let zoneId = state.timeZoneId {
                     Divider().padding(.horizontal, 16).padding(.vertical, 8)
                     NightSection(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, onExpand: { chartFullScreen = true })
@@ -106,6 +107,7 @@ private struct DetailsPicture: View {
 /// What the object is and where it is.
 private struct Identity: View {
     let state: ObjectDetailsUiState
+    let open: (Route) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -120,6 +122,12 @@ private struct Identity: View {
                 let ra = CoordinatesKt.formatRightAscension(hours: c.rightAscensionHours)
                 let dec = CoordinatesKt.formatDeclination(degrees: c.declinationDegrees)
                 Text("RA \(ra) · Dec \(dec)\(c.isJ2000 ? "" : " (now)")").font(.body)
+            }
+            // Survey images exist for catalog objects; the Moon and planets move against them.
+            if let catalogId = state.catalogId {
+                Button("Field of view") { open(.fieldOfView(objectId: catalogId)) }
+                    .buttonStyle(.bordered)
+                    .padding(.top, 6)
             }
         }
     }
