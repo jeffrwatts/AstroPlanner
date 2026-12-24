@@ -32,6 +32,12 @@ struct PolarAlignmentView: View {
         }
         .navigationTitle("Polar alignment")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: openSettings) { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Settings")
+            }
+        }
         .sensoryFeedback(.success, trigger: state?.onTarget == true) { _, onTarget in onTarget }
         // Alignment takes minutes with hands on the mount; the screen should not lock.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }

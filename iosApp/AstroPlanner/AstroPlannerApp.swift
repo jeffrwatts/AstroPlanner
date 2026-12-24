@@ -27,49 +27,60 @@ struct AstroPlannerApp: App {
     }
 }
 
-/// The screens reached from Sky Tonight (ADR 0020: navigation is SwiftUI's NavigationStack).
-/// Only plain values, as on Android, so the path can be kept and restored.
+/// The tabs, in bar order (ADR 0028). Each has its own navigation stack; Settings is not a tab,
+/// each tab's toolbar opens it on that tab's stack.
+enum AppTab: Hashable {
+    case tonight, myList, alignment
+}
+
+/// The screens pushed within a tab (ADR 0020: navigation is SwiftUI's NavigationStack).
+/// Only plain values, as on Android, so a path can be kept and restored.
 enum Route: Hashable {
     /// [openedAtMillis]: the time Sky Tonight was showing, so a night being planned carries over.
     case objectDetails(objectId: String, openedAtMillis: Int64)
     case fieldOfView(objectId: String)
     case settings
-    case polarAlignment
     /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
     case addObject(query: String, openedAtMillis: Int64)
     case jupiter(openedAtMillis: Int64)
 }
 
+/// The tab bar and a navigation stack per tab. A tab keeps its place while another is shown;
+/// selecting the tab already shown returns it to its first screen.
 struct RootView: View {
-    @State private var path: [Route] = []
+    @State private var selected: AppTab = .tonight
+    @State private var tonightPath: [Route] = []
+    @State private var myListPath: [Route] = []
+    @State private var alignmentPath: [Route] = []
 
     var body: some View {
-        NavigationStack(path: $path) {
-            SkyTonightView(open: { path.append($0) })
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case let .objectDetails(objectId, openedAtMillis):
-                        ObjectDetailsView(objectId: objectId, openedAtMillis: openedAtMillis, open: { path.append($0) }, onRemoved: { path.removeLast() })
-                    case let .fieldOfView(objectId):
-                        FieldOfViewView(objectId: objectId)
-                    case .settings:
-                        SettingsView()
-                    case .polarAlignment:
-                        PolarAlignmentView(openSettings: { path.append(.settings) })
-                    case let .jupiter(openedAtMillis):
-                        JupiterView(openedAtMillis: openedAtMillis)
-                    case let .addObject(query, openedAtMillis):
-                        AddObjectView(
-                            query: query,
-                            onSaved: { id in
-                                // Replace the lookup with the details, so Back returns to Sky Tonight.
-                                path.removeLast()
-                                path.append(.objectDetails(objectId: id, openedAtMillis: openedAtMillis))
-                            },
-                            onOpenExisting: { id in path.append(.objectDetails(objectId: id, openedAtMillis: openedAtMillis)) }
-                        )
-                    }
-                }
+        TabView(selection: Binding(
+            get: { selected },
+            set: { tab in
+                if tab == selected { path(tab).wrappedValue.removeAll() }
+                selected = tab
+            }
+        )) {
+            NavigationStack(path: $tonightPath) {
+                SkyTonightView(open: { tonightPath.append($0) })
+                    .navigationDestination(for: Route.self) { destination($0, path: $tonightPath) }
+            }
+            .tabItem { Label("Tonight", systemImage: "moon.fill") }
+            .tag(AppTab.tonight)
+
+            NavigationStack(path: $myListPath) {
+                MyListView(openSettings: { myListPath.append(.settings) })
+                    .navigationDestination(for: Route.self) { destination($0, path: $myListPath) }
+            }
+            .tabItem { Label("My list", systemImage: "list.bullet") }
+            .tag(AppTab.myList)
+
+            NavigationStack(path: $alignmentPath) {
+                PolarAlignmentView(openSettings: { alignmentPath.append(.settings) })
+                    .navigationDestination(for: Route.self) { destination($0, path: $alignmentPath) }
+            }
+            .tabItem { Label("Alignment", systemImage: "safari") }
+            .tag(AppTab.alignment)
         }
         #if DEBUG
         // Debug builds only: `AP_OPEN_OBJECT=m63` in the launch environment opens that object's
@@ -77,17 +88,57 @@ struct RootView: View {
         // on the simulator without tapping.
         .onAppear {
             let environment = ProcessInfo.processInfo.environment
-            if let id = environment["AP_OPEN_OBJECT"], path.isEmpty {
-                path.append(.objectDetails(objectId: id, openedAtMillis: Int64(Date().timeIntervalSince1970 * 1000)))
-                if environment["AP_OPEN_FIELD_OF_VIEW"] != nil { path.append(.fieldOfView(objectId: id)) }
-                if environment["AP_OPEN_JUPITER"] != nil { path.append(.jupiter(openedAtMillis: Int64(Date().timeIntervalSince1970 * 1000))) }
+            let now = Int64(Date().timeIntervalSince1970 * 1000)
+            if let id = environment["AP_OPEN_OBJECT"], tonightPath.isEmpty {
+                tonightPath.append(.objectDetails(objectId: id, openedAtMillis: now))
+                if environment["AP_OPEN_FIELD_OF_VIEW"] != nil { tonightPath.append(.fieldOfView(objectId: id)) }
+                if environment["AP_OPEN_JUPITER"] != nil { tonightPath.append(.jupiter(openedAtMillis: now)) }
             }
-            if environment["AP_OPEN_SETTINGS"] != nil, path.isEmpty { path.append(.settings) }
-            if environment["AP_OPEN_ALIGNMENT"] != nil, path.isEmpty { path.append(.polarAlignment) }
-            if let query = environment["AP_OPEN_ADD_OBJECT"], path.isEmpty {
-                path.append(.addObject(query: query, openedAtMillis: Int64(Date().timeIntervalSince1970 * 1000)))
+            if environment["AP_OPEN_SETTINGS"] != nil, tonightPath.isEmpty { tonightPath.append(.settings) }
+            if environment["AP_OPEN_ALIGNMENT"] != nil { selected = .alignment }
+            if environment["AP_OPEN_MY_LIST"] != nil { selected = .myList }
+            if let query = environment["AP_OPEN_ADD_OBJECT"], tonightPath.isEmpty {
+                tonightPath.append(.addObject(query: query, openedAtMillis: now))
             }
         }
         #endif
+    }
+
+    private func path(_ tab: AppTab) -> Binding<[Route]> {
+        switch tab {
+        case .tonight: $tonightPath
+        case .myList: $myListPath
+        case .alignment: $alignmentPath
+        }
+    }
+
+    /// Every pushed screen, as it opens on [path]: the stack of the tab it was reached from.
+    @ViewBuilder
+    private func destination(_ route: Route, path: Binding<[Route]>) -> some View {
+        switch route {
+        case let .objectDetails(objectId, openedAtMillis):
+            ObjectDetailsView(
+                objectId: objectId,
+                openedAtMillis: openedAtMillis,
+                open: { path.wrappedValue.append($0) },
+                onRemoved: { path.wrappedValue.removeLast() }
+            )
+        case let .fieldOfView(objectId):
+            FieldOfViewView(objectId: objectId)
+        case .settings:
+            SettingsView()
+        case let .jupiter(openedAtMillis):
+            JupiterView(openedAtMillis: openedAtMillis)
+        case let .addObject(query, openedAtMillis):
+            AddObjectView(
+                query: query,
+                onSaved: { id in
+                    // Replace the lookup with the details, so Back returns to where it started.
+                    path.wrappedValue.removeLast()
+                    path.wrappedValue.append(.objectDetails(objectId: id, openedAtMillis: openedAtMillis))
+                },
+                onOpenExisting: { id in path.wrappedValue.append(.objectDetails(objectId: id, openedAtMillis: openedAtMillis)) }
+            )
+        }
     }
 }

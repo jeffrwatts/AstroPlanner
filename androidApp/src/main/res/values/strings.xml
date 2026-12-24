@@ -177,7 +177,6 @@
     <string name="site_error_elevation">Elevation must be a number of meters.</string>
     <string name="site_error_time_zone">Unknown time zone. Use a name like America/Los_Angeles.</string>
     <string name="align_title">Polar alignment</string>
-    <string name="align_open">Polar alignment</string>
     <string name="align_tab_point">Point north</string>
     <string name="align_tab_clock">Polaris clock</string>
     <string name="clock_polaris_at">Polaris at %1$s</string>
@@ -213,4 +212,10 @@
     <string name="sky_row_options">Show options</string>
     <string name="details_hidden_label">Hidden from your list</string>
     <string name="action_undo">Undo</string>
+    <!-- Tabs (ADR 0028) -->
+    <string name="tab_tonight">Tonight</string>
+    <string name="tab_my_list">My list</string>
+    <string name="tab_alignment">Alignment</string>
+    <string name="my_list_title">My list</string>
+    <string name="my_list_empty">Objects and framings you save will appear here.</string>
 </resources>
