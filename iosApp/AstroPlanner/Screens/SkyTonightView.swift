@@ -138,8 +138,8 @@ private struct HiddenNotice: Equatable {
     let id = UUID()
 }
 
-/// "Hid M 40 · Undo" at the bottom of the screen, like Android's snackbar.
-private struct UndoBanner: View {
+/// "Hid M 40 · Undo" at the bottom of the screen, like Android's snackbar. Also used by My list.
+struct UndoBanner: View {
     let text: String
     let onUndo: () -> Void
 

@@ -15,8 +15,12 @@ struct ObjectDetailsView: View {
     @State private var confirmingRemove = false
     @State private var chartFullScreen = false
 
+    /// The same instance on every call: the scope creates it once.
+    private var viewModel: ObjectDetailsViewModel {
+        scope.viewModels.objectDetails(objectId: objectId, openedAtEpochMillis: openedAtMillis)
+    }
+
     var body: some View {
-        let viewModel = scope.viewModels.objectDetails(objectId: objectId, openedAtEpochMillis: openedAtMillis)
         Group {
             if let state {
                 if state.notFound {
@@ -31,23 +35,40 @@ struct ObjectDetailsView: View {
         .navigationTitle(state?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Hide is reversible here, in search and in Settings, so it needs no confirmation.
             if let state, !state.notFound, state.kind != nil {
+                // Saving is the main action; it is undone the same way, so it needs no confirmation.
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(state.isHidden ? "Unhide" : "Hide") {
-                        if state.isHidden { viewModel.unhide() } else { viewModel.hide() }
+                    Button {
+                        if state.isOnMyList { viewModel.removeFromMyList() } else { viewModel.saveToMyList() }
+                    } label: {
+                        Image(systemName: state.isOnMyList ? "bookmark.fill" : "bookmark")
                     }
+                    .accessibilityLabel(state.isOnMyList ? "Remove from My list" : "Save to My list")
                 }
-            }
-            if state?.isCustom == true {
+                // The less used actions, kept out of the way. A saved object isn't hidden, since
+                // saving says it is wanted: it offers Remove from My list instead. Hiding and
+                // removing are reversible; deleting an object added by lookup asks first.
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { confirmingRemove = true } label: { Image(systemName: "trash") }
-                        .accessibilityLabel("Remove from my objects")
+                    Menu {
+                        if state.isOnMyList {
+                            Button { viewModel.removeFromMyList() } label: { Label("Remove from My list", systemImage: "bookmark.slash") }
+                        } else if state.isHidden {
+                            Button { viewModel.unhide() } label: { Label("Show in Tonight", systemImage: "eye") }
+                        } else {
+                            Button { viewModel.hide() } label: { Label("Hide from Tonight", systemImage: "eye.slash") }
+                        }
+                        if state.isCustom {
+                            Button(role: .destructive) { confirmingRemove = true } label: { Label("Delete object", systemImage: "trash") }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("More options")
                 }
             }
         }
-        .confirmationDialog("Remove \(state?.name ?? "") from your objects?", isPresented: $confirmingRemove, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) {
+        .confirmationDialog("Delete \(state?.name ?? "")? It was added from an online lookup, and you can look it up again.", isPresented: $confirmingRemove, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
                 viewModel.remove()
                 onRemoved()
             }
@@ -75,7 +96,7 @@ struct ObjectDetailsView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             picture(state)
-                            Header(state: state, open: open).padding(.horizontal, 16).padding(.vertical, 10)
+                            Header(state: state, open: open, onChooseSetup: { viewModel.setEquipment(setupId: $0) }).padding(.horizontal, 16).padding(.vertical, 10)
                             AboutSection(state: state).padding(.horizontal, 16).padding(.bottom, 16)
                         }
                     }
@@ -89,7 +110,7 @@ struct ObjectDetailsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         picture(state)
-                        Header(state: state, open: open).padding(.horizontal, 16).padding(.top, 10)
+                        Header(state: state, open: open, onChooseSetup: { viewModel.setEquipment(setupId: $0) }).padding(.horizontal, 16).padding(.top, 10)
                         if state.night != nil {
                             Divider().padding(.horizontal, 16).padding(.vertical, 8)
                         }
@@ -152,11 +173,19 @@ private struct DetailsPicture: View {
 private struct Header: View {
     let state: ObjectDetailsUiState
     let open: (Route) -> Void
+    let onChooseSetup: (KotlinLong?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if state.isOnMyList {
+                // The setup moves under the label when large text leaves no room beside it.
+                FlowLayout(spacing: 8, lineSpacing: 4) {
+                    Text("On My list").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
+                    SetupChooser(state: state, onChoose: onChooseSetup)
+                }
+            }
             if state.isHidden {
-                Text("Hidden from your list").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
+                Text("Hidden from Tonight").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
             }
             if state.isCustom {
                 Text("My object").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
@@ -183,6 +212,31 @@ private struct Header: View {
             }
             .buttonStyle(.bordered)
             .padding(.top, 8)
+        }
+    }
+}
+
+/// The saved object's equipment setup, chosen from the user's setups; shown once there are any.
+private struct SetupChooser: View {
+    let state: ObjectDetailsUiState
+    let onChoose: (KotlinLong?) -> Void
+
+    var body: some View {
+        if !state.equipmentSetups.isEmpty {
+            let chosen = state.equipmentSetups.first { $0.id == state.equipmentSetupId?.int64Value }
+            Menu {
+                ForEach(state.equipmentSetups, id: \.id) { setup in
+                    Button(setup.name) { onChoose(KotlinLong(value: setup.id)) }
+                }
+                if chosen != nil {
+                    Button("No setup") { onChoose(nil) }
+                }
+            } label: {
+                Label(chosen.map { "Setup: \($0.name)" } ?? "Choose a setup", systemImage: "chevron.down")
+                    .labelStyle(TrailingIconLabelStyle())
+                    .font(.subheadline.weight(.semibold))
+            }
+            .accessibilityLabel(chosen.map { "Setup: \($0.name). Choose a setup" } ?? "Choose a setup")
         }
     }
 }

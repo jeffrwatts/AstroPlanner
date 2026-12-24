@@ -10,6 +10,7 @@ import com.jeffrwatts.astroplanner.addobject.AddObjectViewModel
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
+import com.jeffrwatts.astroplanner.mylist.MyListViewModel
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
@@ -40,6 +41,8 @@ class ScreenViewModels : KoinComponent {
     fun settings(): SettingsViewModel = provide { get() }
 
     fun polarAlignment(): PolarAlignmentViewModel = provide { get() }
+
+    fun myList(): MyListViewModel = provide { get() }
 
     fun fieldOfView(objectId: String): FieldOfViewViewModel = provide { get { parametersOf(objectId) } }
 

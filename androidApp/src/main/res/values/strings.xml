@@ -41,8 +41,8 @@
     <string name="add_offline">Couldn\'t reach the lookup service. Check your connection.</string>
     <string name="add_unavailable">The lookup service isn\'t answering right now. Try again later.</string>
     <string name="details_my_object">My object</string>
-    <string name="details_remove">Remove from my objects</string>
-    <string name="details_remove_confirm">Remove %1$s from your objects?</string>
+    <string name="details_remove">Delete object</string>
+    <string name="details_remove_confirm">Delete %1$s? It was added from an online lookup, and you can look it up again.</string>
     <string name="action_remove">Remove</string>
     <string name="sky_tonight">Tonight</string>
     <string name="sky_pick_date">Pick a date</string>
@@ -210,12 +210,24 @@
     <string name="sky_hidden">Hid %1$s</string>
     <string name="sky_hidden_label">Hidden</string>
     <string name="sky_row_options">Show options</string>
-    <string name="details_hidden_label">Hidden from your list</string>
+    <string name="details_hidden_label">Hidden from Tonight</string>
     <string name="action_undo">Undo</string>
     <!-- Tabs (ADR 0028) -->
     <string name="tab_tonight">Tonight</string>
     <string name="tab_my_list">My list</string>
     <string name="tab_alignment">Alignment</string>
     <string name="my_list_title">My list</string>
-    <string name="my_list_empty">Objects and framings you save will appear here.</string>
+    <string name="my_list_empty">Nothing saved yet. Open an object and tap the bookmark to save it here.</string>
+    <string name="my_list_removed">%1$s removed from My list</string>
+    <string name="my_list_remove">Remove</string>
+    <string name="my_list_framing">Framing</string>
+    <string name="details_save">Save to My list</string>
+    <string name="details_remove_from_list">Remove from My list</string>
+    <string name="details_on_my_list">On My list</string>
+    <string name="details_more">More options</string>
+    <string name="details_hide">Hide from Tonight</string>
+    <string name="details_unhide">Show in Tonight</string>
+    <string name="details_setup">Setup: %1$s</string>
+    <string name="details_setup_none">No setup</string>
+    <string name="details_setup_choose">Choose a setup</string>
 </resources>

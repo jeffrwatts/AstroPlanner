@@ -8,7 +8,11 @@ import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.model.AngularSize
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
 import com.jeffrwatts.astroplanner.hidden.data.FakeHiddenObjectRepository
+import com.jeffrwatts.astroplanner.mylist.data.FakeMyListRepository
+import com.jeffrwatts.astroplanner.mylist.data.SavedFraming
 import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
@@ -59,6 +63,8 @@ class ObjectDetailsViewModelTest {
     }
     }
     private val hidden = FakeHiddenObjectRepository()
+    private val myList = FakeMyListRepository()
+    private val equipment = FakeEquipmentRepository()
     private val at = Instant.parse("2025-01-02T08:00:00Z")
 
     @BeforeTest
@@ -68,12 +74,66 @@ class ObjectDetailsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, images, sites, preferences, hidden, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, images, sites, preferences, hidden, myList, equipment, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
     private suspend fun selectMaunaKea() =
         sites.selectSavedSite(sites.addSite(NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")))
+
+    @Test
+    fun savingUnhidesAndAddsTheObjectUnderItsName() = runTest {
+        hidden.hide("m42")
+        val vm = newViewModel("m42")
+
+        vm.saveToMyList()
+
+        val state = vm.uiState.value
+        assertTrue(state.isOnMyList)
+        assertFalse(state.isHidden)
+        assertEquals(listOf("Orion Nebula"), myList.items.value.map { it.name })
+    }
+
+    @Test
+    fun aSavedObjectIsNotHiddenButCanBeRemovedFromTheList() = runTest {
+        val vm = newViewModel("m42")
+        vm.saveToMyList()
+
+        vm.hide()
+        assertFalse(vm.uiState.value.isHidden)
+
+        vm.removeFromMyList()
+        assertFalse(vm.uiState.value.isOnMyList)
+        assertTrue(myList.items.value.isEmpty())
+    }
+
+    @Test
+    fun aNameAlreadyUsedByAFramingFallsBackToTheDesignation() = runTest {
+        myList.addFraming("ngc2246", "Rosette Nebula", SavedFraming(98.0, 5.0, 0.0))
+        val vm = newViewModel("ngc2237")
+
+        vm.saveToMyList()
+
+        assertTrue(vm.uiState.value.isOnMyList)
+        assertEquals("Rosette Nebula (NGC 2237)", myList.items.value.first { it.objectId == "ngc2237" }.name)
+    }
+
+    @Test
+    fun theSavedObjectsSetupCanBeChosenAndCleared() = runTest {
+        val seestar = equipment.addSetup(NewEquipmentSetup("Seestar", "S50", 250.0, 1.0, "IMX462", 2.9, 1920, 1080))
+        val vm = newViewModel("m42")
+        assertEquals(listOf(SetupOption(seestar, "Seestar")), vm.uiState.value.equipmentSetups)
+
+        vm.setEquipment(seestar)
+        assertNull(vm.uiState.value.equipmentSetupId, "not saved yet, so there is nothing to set")
+
+        vm.saveToMyList()
+        vm.setEquipment(seestar)
+        assertEquals(seestar, vm.uiState.value.equipmentSetupId)
+
+        vm.setEquipment(null)
+        assertNull(vm.uiState.value.equipmentSetupId)
+    }
 
     @Test
     fun hidingAndUnhidingShowsOnTheScreen() = runTest {

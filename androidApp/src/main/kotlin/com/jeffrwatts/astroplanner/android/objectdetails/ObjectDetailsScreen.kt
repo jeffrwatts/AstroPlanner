@@ -41,7 +41,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.jeffrwatts.astroplanner.android.ui.BookmarkBorderIcon
+import com.jeffrwatts.astroplanner.android.ui.BookmarkIcon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
@@ -103,6 +108,9 @@ fun ObjectDetailsRoute(
         onRemove = viewModel::remove,
         onHide = viewModel::hide,
         onUnhide = viewModel::unhide,
+        onSave = viewModel::saveToMyList,
+        onRemoveFromList = viewModel::removeFromMyList,
+        onChooseSetup = viewModel::setEquipment,
     )
 }
 
@@ -116,6 +124,9 @@ fun ObjectDetailsScreen(
     onRemove: () -> Unit = {},
     onHide: () -> Unit = {},
     onUnhide: () -> Unit = {},
+    onSave: () -> Unit = {},
+    onRemoveFromList: () -> Unit = {},
+    onChooseSetup: (setupId: Long?) -> Unit = {},
 ) {
     var confirmingRemove by rememberSaveable { mutableStateOf(false) }
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
@@ -136,16 +147,15 @@ fun ObjectDetailsScreen(
                     }
                 },
                 actions = {
-                    // Hide is reversible here, in search and in Settings, so it needs no confirmation.
                     if (!uiState.notFound && uiState.kind != null) {
-                        TextButton(onClick = if (uiState.isHidden) onUnhide else onHide) {
-                            Text(stringResource(if (uiState.isHidden) R.string.sky_unhide else R.string.sky_hide), style = MaterialTheme.typography.titleMedium)
+                        // Saving is the main action; it is undone the same way, so it needs no confirmation.
+                        IconButton(onClick = if (uiState.isOnMyList) onRemoveFromList else onSave) {
+                            Icon(
+                                if (uiState.isOnMyList) BookmarkIcon else BookmarkBorderIcon,
+                                contentDescription = stringResource(if (uiState.isOnMyList) R.string.details_remove_from_list else R.string.details_save),
+                            )
                         }
-                    }
-                    if (uiState.isCustom) {
-                        IconButton(onClick = { confirmingRemove = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.details_remove))
-                        }
+                        MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onDelete = { confirmingRemove = true })
                     }
                 },
             )
@@ -156,7 +166,7 @@ fun ObjectDetailsScreen(
             return@Scaffold
         }
         val onExpandChart = { chartFullscreen = true }
-        val tools = DetailsTools(onOpenFieldOfView, onOpenJupiter)
+        val tools = DetailsTools(onOpenFieldOfView, onOpenJupiter, onChooseSetup)
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             if (maxWidth > maxHeight && maxWidth >= TWO_PANE_MIN_WIDTH) {
                 // Landscape: the object on the left, its night on the right.
@@ -217,7 +227,71 @@ private val SINGLE_COLUMN_MAX_WIDTH = 640.dp
 private val DetailsPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
 /** The screen's ways out to the object's other views. */
-private class DetailsTools(val onOpenFieldOfView: () -> Unit, val onOpenJupiter: () -> Unit)
+private class DetailsTools(val onOpenFieldOfView: () -> Unit, val onOpenJupiter: () -> Unit, val onChooseSetup: (Long?) -> Unit)
+
+/**
+ * The less used actions, kept out of the way: hiding from Tonight (or showing again), or for a
+ * saved object, which isn't hidden since saving says it is wanted, removing it from My list; and
+ * deleting an object added by lookup, which asks first. Hiding and removing are reversible.
+ */
+@Composable
+private fun MoreMenu(uiState: ObjectDetailsUiState, onHide: () -> Unit, onUnhide: () -> Unit, onRemoveFromList: () -> Unit, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.details_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val (label, action) = when {
+                uiState.isOnMyList -> R.string.details_remove_from_list to onRemoveFromList
+                uiState.isHidden -> R.string.details_unhide to onUnhide
+                else -> R.string.details_hide to onHide
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
+                onClick = { open = false; action() },
+            )
+            if (uiState.isCustom) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.details_remove), style = MaterialTheme.typography.bodyLarge) },
+                    onClick = { open = false; onDelete() },
+                )
+            }
+        }
+    }
+}
+
+/** The saved object's equipment setup, chosen from the user's setups; shown once there are any. */
+@Composable
+private fun SetupChooser(uiState: ObjectDetailsUiState, onChoose: (Long?) -> Unit) {
+    if (uiState.equipmentSetups.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    val chosen = uiState.equipmentSetups.firstOrNull { it.id == uiState.equipmentSetupId }
+    val description = stringResource(R.string.details_setup_choose)
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) {
+            Text(
+                chosen?.let { stringResource(R.string.details_setup, it.name) } ?: stringResource(R.string.details_setup_choose),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            uiState.equipmentSetups.forEach { setup ->
+                DropdownMenuItem(
+                    text = { Text(setup.name, style = MaterialTheme.typography.bodyLarge) },
+                    onClick = { open = false; onChoose(setup.id) },
+                )
+            }
+            if (chosen != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.details_setup_none), style = MaterialTheme.typography.bodyLarge) },
+                    onClick = { open = false; onChoose(null) },
+                )
+            }
+        }
+    }
+}
 
 /** What the object is, and the buttons that open its other views. */
 @Composable
@@ -225,6 +299,18 @@ private fun Header(uiState: ObjectDetailsUiState, tools: DetailsTools, padding: 
     Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (uiState.isHidden) {
             Text(stringResource(R.string.details_hidden_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        if (uiState.isOnMyList) {
+            // The setup moves under the label when large text leaves no room beside it.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.details_on_my_list),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+                SetupChooser(uiState, tools.onChooseSetup)
+            }
         }
         if (uiState.isCustom) {
             Text(stringResource(R.string.details_my_object), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
