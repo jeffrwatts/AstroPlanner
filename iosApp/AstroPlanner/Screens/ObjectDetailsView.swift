@@ -201,6 +201,8 @@ private struct FullScreenChart: View {
                 }
             }
         }
+        // Landscape, like Android: the night reads better wide.
+        .landscapeWhileShown()
     }
 }
 
