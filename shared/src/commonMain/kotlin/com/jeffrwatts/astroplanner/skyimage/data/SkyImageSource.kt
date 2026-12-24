@@ -54,10 +54,10 @@ internal class SkyViewImageSource(
 internal const val SKY_IMAGE_BASE_URL = "https://storage.googleapis.com/astroplanner-sky-images"
 
 /**
- * Precomputed images served as static files (AstroPlannerBackend `specs/sky-images.md`): DSS2 red,
- * 5° at 3000 pixels, made once per position, so they load in about a second instead of being
+ * Precomputed images served as static files (AstroPlannerBackend `specs/sky-images.md`): DSS2
+ * colour, 5° at 3000 pixels, made once per position, so they load in about a second instead of being
  * rendered on request. A position without an image yet answers 404, and the loader falls back to
- * [fallback]'s image of the same field.
+ * [fallback]'s image of the same field (greyscale DSS from SkyView).
  */
 internal class CdnSkyImageSource(
     private val baseUrl: String = SKY_IMAGE_BASE_URL,
@@ -74,7 +74,7 @@ internal class CdnSkyImageSource(
 
 /**
  * The image's path, written exactly as the backend writes it (`specs/sky-images.md`, whose test
- * vectors CdnSkyImageSourceTest repeats): `dss2red/5deg/<ra>_<dec>.jpg`, right ascension in degrees in
+ * vectors CdnSkyImageSourceTest repeats): `dss2color/5deg/<ra>_<dec>.jpg`, right ascension in degrees in
  * [0, 360), each with four decimals rounded half away from zero.
  */
 internal fun skyImagePath(center: EquatorialPosition): String {
@@ -82,5 +82,5 @@ internal fun skyImagePath(center: EquatorialPosition): String {
     // Wrapped only when outside the range, so an in-range value is rounded exactly as given.
     val wrapped = if (raDegrees >= 0.0 && raDegrees < 360.0) raDegrees else ((raDegrees % 360.0) + 360.0) % 360.0
     val ra = formatDecimal(wrapped, 4).let { if (it == "360.0000") "0.0000" else it }
-    return "dss2red/5deg/${ra}_${formatDecimal(center.declinationDegrees, 4)}.jpg"
+    return "dss2color/5deg/${ra}_${formatDecimal(center.declinationDegrees, 4)}.jpg"
 }
