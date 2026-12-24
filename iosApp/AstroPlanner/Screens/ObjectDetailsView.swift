@@ -129,6 +129,12 @@ private struct Identity: View {
                     .buttonStyle(.bordered)
                     .padding(.top, 6)
             }
+            // Only Jupiter has a moons and Red Spot planner.
+            if state.isJupiter, let time = state.time {
+                Button("Moons and Red Spot") { open(.jupiter(openedAtMillis: time.toEpochMilliseconds())) }
+                    .buttonStyle(.bordered)
+                    .padding(.top, 6)
+            }
         }
     }
 }
