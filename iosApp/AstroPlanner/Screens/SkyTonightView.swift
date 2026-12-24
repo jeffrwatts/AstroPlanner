@@ -19,6 +19,10 @@ struct SkyTonightView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { open(.settings) } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Settings")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         if searchOpen { viewModel.setSearchQuery(query: "") }
                         searchOpen.toggle()

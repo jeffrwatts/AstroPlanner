@@ -33,6 +33,7 @@ enum Route: Hashable {
     /// [openedAtMillis]: the time Sky Tonight was showing, so a night being planned carries over.
     case objectDetails(objectId: String, openedAtMillis: Int64)
     case fieldOfView(objectId: String)
+    case settings
 }
 
 struct RootView: View {
@@ -47,6 +48,8 @@ struct RootView: View {
                         ObjectDetailsView(objectId: objectId, openedAtMillis: openedAtMillis, open: { path.append($0) }, onRemoved: { path.removeLast() })
                     case let .fieldOfView(objectId):
                         FieldOfViewView(objectId: objectId)
+                    case .settings:
+                        SettingsView()
                     }
                 }
         }
@@ -60,6 +63,7 @@ struct RootView: View {
                 path.append(.objectDetails(objectId: id, openedAtMillis: Int64(Date().timeIntervalSince1970 * 1000)))
                 if environment["AP_OPEN_FIELD_OF_VIEW"] != nil { path.append(.fieldOfView(objectId: id)) }
             }
+            if environment["AP_OPEN_SETTINGS"] != nil, path.isEmpty { path.append(.settings) }
         }
         #endif
     }
