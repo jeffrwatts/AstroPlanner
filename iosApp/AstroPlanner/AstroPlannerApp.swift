@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct AstroPlannerApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     init() {
         // Crash reporting, then dependency injection; see startAstroPlanner in :shared (iosMain).
         let info = Bundle.main.infoDictionary ?? [:]
