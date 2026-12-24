@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <path d="M0,0 L100,0 L100,100 L0,100 Z" fill="#0A0A1A"/>
+  <path d="M13,48 A32,22 0 1,0 77,48 A32,22 0 1,0 13,48 Z" fill="#6020A0" fill-opacity="0.502"/>
+  <path d="M36,42 A22,16 0 1,0 80,42 A22,16 0 1,0 36,42 Z" fill="#A030C0" fill-opacity="0.451"/>
+  <path d="M20,58 A18,14 0 1,0 56,58 A18,14 0 1,0 20,58 Z" fill="#4040C0" fill-opacity="0.451"/>
+  <path d="M39,58 A16,12 0 1,0 71,58 A16,12 0 1,0 39,58 Z" fill="#C040A0" fill-opacity="0.349"/>
+  <path d="M42,48 A8,6 0 1,0 58,48 A8,6 0 1,0 42,48 Z" fill="#E080FF" fill-opacity="0.6"/>
+  <path d="M47.5,48 A2.5,2.5 0 1,0 52.5,48 A2.5,2.5 0 1,0 47.5,48 Z" fill="#FFFFFF" fill-opacity="0.949"/>
+  <path d="M33.5,42 A1.5,1.5 0 1,0 36.5,42 A1.5,1.5 0 1,0 33.5,42 Z" fill="#FFFFFF" fill-opacity="0.851"/>
+  <path d="M63.5,38 A1.5,1.5 0 1,0 66.5,38 A1.5,1.5 0 1,0 63.5,38 Z" fill="#FFFFFF" fill-opacity="0.851"/>
+  <path d="M58.8,62 A1.2,1.2 0 1,0 61.2,62 A1.2,1.2 0 1,0 58.8,62 Z" fill="#FFFFFF" fill-opacity="0.702"/>
+  <path d="M28.8,60 A1.2,1.2 0 1,0 31.2,60 A1.2,1.2 0 1,0 28.8,60 Z" fill="#FFFFFF" fill-opacity="0.702"/>
+  <path d="M71,52 A1,1 0 1,0 73,52 A1,1 0 1,0 71,52 Z" fill="#FFFFFF" fill-opacity="0.6"/>
+</svg>
