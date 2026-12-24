@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import com.jeffrwatts.astroplanner.core.format.formatAngularSize
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
@@ -40,8 +41,15 @@ data class ObjectDetailsUiState(
     val catalogId: String? = null,
     /** True for an object the user saved from a lookup; it can be removed. */
     val isCustom: Boolean = false,
-    /** For saved objects, the source's name for it ("UGC 1810"), shown in place of [catalogId]. */
+    /**
+     * The name shown beside the type: the best catalog designation ("NGC 2237"), or for saved
+     * objects the source's name ("UGC 1810"). Null for the Moon and planets.
+     */
     val designation: String? = null,
+    /** Every other name the object goes by, common names first ("Caldwell 49", "Sh2-275"). */
+    val otherNames: List<String> = emptyList(),
+    /** Angular size, "1.33° × 1.00°", where the catalog has one. */
+    val sizeText: String? = null,
     /** "Emission Nebula · Cygnus (Cyg)" for deep-sky objects, "Planet" or "Moon" otherwise. */
     val description: String? = null,
     /**
@@ -112,7 +120,9 @@ class ObjectDetailsViewModel(
             deepSkyType = dso?.type,
             catalogId = dso?.id,
             isCustom = dso?.isCustom == true,
-            designation = dso?.designation,
+            designation = dso?.let { it.designation ?: it.designations.firstOrNull() ?: it.id },
+            otherNames = dso?.let { d -> (d.aliases + d.designations).distinct().filter { it != d.name && it != d.designations.firstOrNull() } }.orEmpty(),
+            sizeText = dso?.size?.let(::formatAngularSize),
             description = when {
                 dso != null -> listOfNotNull(dso.subType.takeIf { it.isNotBlank() }, constellationLabel(dso.constellation, dso.constellationAbbreviation))
                     .joinToString(" · ").ifEmpty { null }

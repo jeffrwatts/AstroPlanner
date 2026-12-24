@@ -19,6 +19,16 @@ class AstroBinLinkTest {
     }
 
     @Test
+    fun aCaldwellNumberIsSkippedForTheNextDesignation() {
+        assertEquals("NGC 2392", AstroBinLink.searchTerm("Eskimo Nebula", dso(listOf("C 39", "NGC 2392"))))
+    }
+
+    @Test
+    fun aCaldwellNumberAloneIsSpelledOut() {
+        assertEquals("Caldwell 99", AstroBinLink.searchTerm("Coalsack", dso(listOf("C 99"))))
+    }
+
+    @Test
     fun aSavedObjectSearchesItsSourceName() {
         assertEquals("UGC 1810", AstroBinLink.searchTerm("Arp 273", dso(designation = "UGC 1810")))
     }

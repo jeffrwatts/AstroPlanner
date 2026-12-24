@@ -1,6 +1,10 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -138,24 +142,35 @@ fun ObjectDetailsScreen(
             return@Scaffold
         }
         val onExpandChart = { chartFullscreen = true }
+        val tools = DetailsTools(onOpenFieldOfView, onOpenJupiter)
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             if (maxWidth > maxHeight && maxWidth >= TWO_PANE_MIN_WIDTH) {
                 // Landscape: the object on the left, its night on the right.
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                        Identity(uiState, onOpenFieldOfView, onOpenJupiter, DetailsPadding)
+                        Header(uiState, tools, DetailsPadding)
+                        About(uiState, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     }
                     VerticalDivider()
                     // The chart takes whatever height the summary leaves, so the whole night fits without scrolling.
                     Night(uiState, zone, onExpandChart, DetailsPadding, Modifier.weight(1f).fillMaxHeight(), fillHeight = true)
                 }
             } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                    Identity(uiState, onOpenFieldOfView, onOpenJupiter, PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp))
-                    if (uiState.night != null) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                    Night(uiState, zone, onExpandChart, PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp))
+                // One column, in the order the page is read: what it is, its night, then the rest.
+                // On a wide portrait screen it keeps a readable width instead of a huge picture.
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(Modifier.widthIn(max = SINGLE_COLUMN_MAX_WIDTH)) {
+                        Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                        Header(uiState, tools, PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp))
+                        if (uiState.night != null) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        Night(uiState, zone, onExpandChart, PaddingValues(horizontal = 16.dp))
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        About(uiState, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                    }
                 }
             }
         }
@@ -182,38 +197,88 @@ private fun RemoveDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> U
 /** Below this width a landscape window stays a single column. */
 private val TWO_PANE_MIN_WIDTH = 600.dp
 
+/** The single column's widest, so a portrait tablet keeps a picture and chart of readable size. */
+private val SINGLE_COLUMN_MAX_WIDTH = 640.dp
+
 private val DetailsPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
-/** What the object is and where it is, with the buttons that open its other views. */
+/** The screen's ways out to the object's other views. */
+private class DetailsTools(val onOpenFieldOfView: () -> Unit, val onOpenJupiter: () -> Unit)
+
+/** What the object is, and the buttons that open its other views. */
 @Composable
-private fun Identity(uiState: ObjectDetailsUiState, onOpenFieldOfView: () -> Unit, onOpenJupiter: () -> Unit, padding: PaddingValues) {
+private fun Header(uiState: ObjectDetailsUiState, tools: DetailsTools, padding: PaddingValues) {
     Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (uiState.isCustom) {
             Text(stringResource(R.string.details_my_object), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
-        listOfNotNull(uiState.designation ?: uiState.catalogId, uiState.description).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+        listOfNotNull(uiState.designation, uiState.description).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        uiState.coordinates?.let { CoordinatesText(it) }
+        ToolRow(uiState, tools)
+    }
+}
+
+/**
+ * The buttons side by side, wrapping onto another line only when they do not fit: at large text
+ * sizes each takes its own line.
+ */
+@Composable
+private fun ToolRow(uiState: ObjectDetailsUiState, tools: DetailsTools) {
+    val uriHandler = LocalUriHandler.current
+    FlowRow(
+        modifier = Modifier.padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         // Survey images exist for catalog objects; the Moon and planets move against them.
         if (uiState.catalogId != null) {
-            OutlinedButton(onClick = onOpenFieldOfView, modifier = Modifier.padding(top = 6.dp)) {
-                Text(stringResource(R.string.details_field_of_view))
-            }
+            OutlinedButton(onClick = tools.onOpenFieldOfView) { Text(stringResource(R.string.details_field_of_view)) }
         }
         // Only Jupiter has a moons and Red Spot planner.
         if (uiState.isJupiter) {
-            OutlinedButton(onClick = onOpenJupiter, modifier = Modifier.padding(top = 6.dp)) {
-                Text(stringResource(R.string.details_jupiter_moons))
-            }
+            OutlinedButton(onClick = tools.onOpenJupiter) { Text(stringResource(R.string.details_jupiter_moons)) }
         }
         // Opens in the browser: how others have photographed it.
         uiState.astroBinUrl?.let { url ->
-            val uriHandler = LocalUriHandler.current
-            OutlinedButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.padding(top = 6.dp)) {
-                Text(stringResource(R.string.details_see_on_astrobin))
+            val description = stringResource(R.string.details_see_on_astrobin)
+            OutlinedButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.semantics { contentDescription = description }) {
+                Text(stringResource(R.string.details_astrobin))
+                Spacer(Modifier.width(6.dp))
+                Icon(OpenInNewIcon, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
+    }
+}
+
+/** The rest of what is known about the object: its other names, size and position. */
+@Composable
+private fun About(uiState: ObjectDetailsUiState, padding: PaddingValues) {
+    Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.details_about), style = MaterialTheme.typography.titleMedium)
+        if (uiState.otherNames.isNotEmpty()) {
+            Fact(stringResource(R.string.details_other_names), uiState.otherNames.joinToString(" · "))
+        }
+        uiState.sizeText?.let { Fact(stringResource(R.string.details_size), it) }
+        uiState.coordinates?.let { c ->
+            Fact(
+                stringResource(R.string.details_position),
+                stringResource(
+                    if (c.isJ2000) R.string.details_coordinates else R.string.details_coordinates_of_date,
+                    formatRightAscension(c.rightAscensionHours),
+                    formatDeclination(c.declinationDegrees),
+                ),
+            )
+        }
+    }
+}
+
+/** A label above its value. */
+@Composable
+private fun Fact(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -301,18 +366,6 @@ private fun Picture(uiState: ObjectDetailsUiState, modifier: Modifier) {
     } else {
         Image(fallback, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier.padding(vertical = 12.dp))
     }
-}
-
-@Composable
-private fun CoordinatesText(coordinates: Coordinates) {
-    Text(
-        stringResource(
-            if (coordinates.isJ2000) R.string.details_coordinates else R.string.details_coordinates_of_date,
-            formatRightAscension(coordinates.rightAscensionHours),
-            formatDeclination(coordinates.declinationDegrees),
-        ),
-        style = MaterialTheme.typography.bodyLarge,
-    )
 }
 
 @Composable

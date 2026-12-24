@@ -2,6 +2,7 @@ package com.jeffrwatts.astroplanner.core.format
 
 import com.jeffrwatts.astroplanner.astro.FieldOfView
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.deepsky.model.AngularSize
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -45,3 +46,17 @@ fun formatFieldSize(fov: FieldOfView): String =
 
 /** Image scale in arcseconds per pixel, "0.75"; the screens add the unit. */
 fun formatPixelScale(fov: FieldOfView): String = formatDecimal(fov.arcsecondsPerPixel, 2)
+
+/**
+ * An object's angular size: degrees from 1° up, "1.33° × 1.00°", like [formatFieldSize] so it
+ * compares with a field at a glance; arcminutes below, "20′ × 17′" or "0.8′", where degrees would
+ * round small objects to nothing. One unit for both axes, chosen by the major axis.
+ */
+fun formatAngularSize(size: AngularSize): String {
+    val axes = listOfNotNull(size.majorArcmin, size.minorArcmin)
+    return if (size.majorArcmin >= 60) {
+        axes.joinToString(" × ") { "${formatDecimal(it / 60, 2)}°" }
+    } else {
+        axes.joinToString(" × ") { "${formatDecimal(it, if (size.majorArcmin < 10) 1 else 0)}′" }
+    }
+}

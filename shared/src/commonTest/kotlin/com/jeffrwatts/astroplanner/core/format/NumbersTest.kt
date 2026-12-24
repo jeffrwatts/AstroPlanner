@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.core.format
 
+import com.jeffrwatts.astroplanner.deepsky.model.AngularSize
 import com.jeffrwatts.astroplanner.astro.FieldOfView
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import kotlin.test.Test
@@ -50,5 +51,13 @@ class NumbersTest {
         val fov = FieldOfView(widthDegrees = 0.8623, heightDegrees = 0.5791, arcsecondsPerPixel = 0.7512)
         assertEquals("0.86° × 0.58°", formatFieldSize(fov))
         assertEquals("0.75", formatPixelScale(fov))
+    }
+
+    @Test
+    fun angularSizeIsInDegreesFromOneDegreeElseArcminutes() {
+        assertEquals("1.33° × 1.00°", formatAngularSize(AngularSize(80.0, 60.0)))
+        assertEquals("20′ × 17′", formatAngularSize(AngularSize(20.4, 17.0)))
+        assertEquals("0.8′ × 0.7′", formatAngularSize(AngularSize(0.8, 0.7)))
+        assertEquals("2.5′", formatAngularSize(AngularSize(2.5)))
     }
 }

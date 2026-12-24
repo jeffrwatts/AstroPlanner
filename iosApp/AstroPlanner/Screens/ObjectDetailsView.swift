@@ -56,22 +56,58 @@ struct ObjectDetailsView: View {
         }
     }
 
+    /// One column in the order the page is read: what it is, its night, then the rest. A landscape
+    /// window 600 points or wider puts the night beside the object, like Android; a wide portrait
+    /// one (iPad) keeps the column at a readable width.
     private func content(_ state: ObjectDetailsUiState) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                DetailsPicture(state: state)
+        GeometryReader { geometry in
+            let size = geometry.size
+            if size.width > size.height && size.width >= 600 {
+                HStack(spacing: 0) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            picture(state)
+                            Header(state: state, open: open).padding(.horizontal, 16).padding(.vertical, 10)
+                            AboutSection(state: state).padding(.horizontal, 16).padding(.bottom, 16)
+                        }
+                    }
+                    .frame(width: size.width / 2)
+                    Divider()
+                    night(state, fillHeight: true)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        picture(state)
+                        Header(state: state, open: open).padding(.horizontal, 16).padding(.top, 10)
+                        if state.night != nil {
+                            Divider().padding(.horizontal, 16).padding(.vertical, 8)
+                        }
+                        night(state, fillHeight: false).padding(.horizontal, 16)
+                        Divider().padding(.horizontal, 16).padding(.vertical, 8)
+                        AboutSection(state: state).padding(.horizontal, 16).padding(.bottom, 16)
+                    }
+                    .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                Identity(state: state, open: open).padding(.horizontal, 16).padding(.top, 10)
-                if let night = state.night, let zoneId = state.timeZoneId {
-                    Divider().padding(.horizontal, 16).padding(.vertical, 8)
-                    NightSection(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, onExpand: { chartFullScreen = true })
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 16)
-                } else if state.needsLocation {
-                    Text("No position yet. Allow location access, or choose a saved site.").font(.body).padding(16)
                 }
             }
+        }
+    }
+
+    private func picture(_ state: ObjectDetailsUiState) -> some View {
+        DetailsPicture(state: state)
+            .frame(maxWidth: .infinity)
+            .aspectRatio(16 / 9, contentMode: .fit)
+    }
+
+    @ViewBuilder
+    private func night(_ state: ObjectDetailsUiState, fillHeight: Bool) -> some View {
+        if let night = state.night, let zoneId = state.timeZoneId {
+            NightSection(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, fillHeight: fillHeight, onExpand: { chartFullScreen = true })
+        } else if state.needsLocation {
+            Text("No position yet. Allow location access, or choose a saved site.").font(.body)
         }
     }
 }
@@ -104,8 +140,8 @@ private struct DetailsPicture: View {
     }
 }
 
-/// What the object is and where it is.
-private struct Identity: View {
+/// What the object is, and the buttons that open its other views.
+private struct Header: View {
     let state: ObjectDetailsUiState
     let open: (Route) -> Void
 
@@ -114,34 +150,119 @@ private struct Identity: View {
             if state.isCustom {
                 Text("My object").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
             }
-            let identity = [state.designation ?? state.catalogId, state.description_].compactMap { $0 }.joined(separator: " · ")
+            let identity = [state.designation, state.description_].compactMap { $0 }.joined(separator: " · ")
             if !identity.isEmpty {
                 Text(identity).font(.headline).foregroundStyle(.secondary)
+            }
+            // Side by side, wrapping only when they do not fit: at large text sizes each takes its own line.
+            FlowLayout(spacing: 8, lineSpacing: 8) {
+                // Survey images exist for catalog objects; the Moon and planets move against them.
+                if let catalogId = state.catalogId {
+                    Button("Field of view") { open(.fieldOfView(objectId: catalogId)) }
+                }
+                // Only Jupiter has a moons and Red Spot planner.
+                if state.isJupiter, let time = state.time {
+                    Button("Moons & Red Spot") { open(.jupiter(openedAtMillis: time.toEpochMilliseconds())) }
+                }
+                // Opens in the browser: how others have photographed it.
+                if let link = state.astroBinUrl.flatMap(URL.init(string:)) {
+                    Link(destination: link) { Label("AstroBin", systemImage: "arrow.up.right.square").labelStyle(TrailingIconLabelStyle()) }
+                        .accessibilityLabel("See on AstroBin, opens in the browser")
+                }
+            }
+            .buttonStyle(.bordered)
+            .padding(.top, 8)
+        }
+    }
+}
+
+/// The rest of what is known about the object: its other names, size and position.
+private struct AboutSection: View {
+    let state: ObjectDetailsUiState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("About").font(.headline)
+            if !state.otherNames.isEmpty {
+                fact("Other names", state.otherNames.joined(separator: " · "))
+            }
+            if let size = state.sizeText {
+                fact("Size", size)
             }
             if let c = state.coordinates {
                 let ra = CoordinatesKt.formatRightAscension(hours: c.rightAscensionHours)
                 let dec = CoordinatesKt.formatDeclination(degrees: c.declinationDegrees)
-                Text("RA \(ra) · Dec \(dec)\(c.isJ2000 ? "" : " (now)")").font(.body)
-            }
-            // Survey images exist for catalog objects; the Moon and planets move against them.
-            if let catalogId = state.catalogId {
-                Button("Field of view") { open(.fieldOfView(objectId: catalogId)) }
-                    .buttonStyle(.bordered)
-                    .padding(.top, 6)
-            }
-            // Only Jupiter has a moons and Red Spot planner.
-            if state.isJupiter, let time = state.time {
-                Button("Moons and Red Spot") { open(.jupiter(openedAtMillis: time.toEpochMilliseconds())) }
-                    .buttonStyle(.bordered)
-                    .padding(.top, 6)
-            }
-            // Opens in the browser: how others have photographed it.
-            if let link = state.astroBinUrl.flatMap(URL.init(string:)) {
-                Link("See on AstroBin", destination: link)
-                    .buttonStyle(.bordered)
-                    .padding(.top, 6)
+                fact("Position", "RA \(ra) · Dec \(dec)\(c.isJ2000 ? "" : " (now)")")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(value).font(.body)
+        }
+    }
+}
+
+/// The title, then the icon: "AstroBin ↗".
+private struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.title
+            configuration.icon
+        }
+    }
+}
+
+/// Lays its views out in rows, left to right, starting a new row when the next does not fit.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height))
+                x += size.width + spacing
+            }
+            y += row.height + lineSpacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil))
+            let needed = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            if !row.indices.isEmpty && needed > width {
+                rows.append(row)
+                row = Row()
+            }
+            row.width = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+        }
+        if !row.indices.isEmpty { rows.append(row) }
+        return rows
     }
 }
 
@@ -151,6 +272,8 @@ private struct NightSection: View {
     let night: ObjectNight
     let clock: SkyClock
     let shownTime: KotlinInstant?
+    /// Landscape: the chart takes whatever height the summary leaves, so the whole night fits.
+    var fillHeight = false
     let onExpand: () -> Void
 
     var body: some View {
@@ -168,7 +291,7 @@ private struct NightSection: View {
             Text("Transit \(clock.time(night.transit)) (alt \(Int(night.transitAltitudeDegrees.rounded()))°)").font(.body)
             ZStack(alignment: .topTrailing) {
                 NightAltitudeChart(night: night, clock: clock, shownTime: shownTime, showEvents: false)
-                    .frame(height: 280)
+                    .frame(minHeight: fillHeight ? 120 : 280, maxHeight: fillHeight ? .infinity : 280)
                     .accessibilityLabel("Altitude of \(name) and the Moon through the night")
                 Button(action: onExpand) { Image(systemName: "arrow.up.left.and.arrow.down.right").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Show the chart full screen")

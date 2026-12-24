@@ -5,6 +5,7 @@ import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.deepsky.model.AngularSize
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
@@ -41,6 +42,11 @@ class ObjectDetailsViewModelTest {
             listOf(
                 DeepSkyObject("m42", "Orion Nebula", 5.5881, -5.3911, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori", frameArcmin = 123),
                 DeepSkyObject("m51", "Whirlpool Galaxy", 13.497975, 47.1951667, ObjectType.GALAXY, "Spiral Galaxy", "Canes Venatici", "CVn", frameArcmin = 24),
+                DeepSkyObject(
+                    "ngc2237", "Rosette Nebula", 6.5111, 5.0131, ObjectType.NEBULA, "Emission Nebula", "Monoceros", "Mon",
+                    designations = listOf("NGC 2237", "C 49", "Sh2-275"), aliases = listOf("Rosette Nebula", "Skull Nebula"),
+                    size = AngularSize(80.0, 60.0), frameArcmin = 120,
+                ),
             ),
         )
         override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> = objects
@@ -65,6 +71,25 @@ class ObjectDetailsViewModelTest {
 
     private suspend fun selectMaunaKea() =
         sites.selectSavedSite(sites.addSite(NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")))
+
+    @Test
+    fun catalogNamesAndSizeAreShown() = runTest {
+        val state = newViewModel("ngc2237").uiState.value
+
+        assertEquals("NGC 2237", state.designation)
+        assertEquals(listOf("Skull Nebula", "C 49", "Sh2-275"), state.otherNames)
+        assertEquals("1.33° × 1.00°", state.sizeText)
+        assertEquals("https://www.astrobin.com/search/?q=NGC+2237&d=i&t=all", state.astroBinUrl)
+    }
+
+    @Test
+    fun anObjectWithoutDesignationsShowsItsId() = runTest {
+        val state = newViewModel("m51").uiState.value
+
+        assertEquals("m51", state.designation)
+        assertEquals(emptyList(), state.otherNames)
+        assertNull(state.sizeText)
+    }
 
     @Test
     fun deepSkyObjectShowsCatalogJ2000AndTheNight() = runTest {

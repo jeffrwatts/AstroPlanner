@@ -122,6 +122,12 @@ val ExitFullscreenIcon: ImageVector = materialSymbol(
     "M5,16h3v3h2v-5L5,14v2zM8,8L5,8v2h5L10,5L8,5v3zM14,19h2v-3h3v-2h-5v5zM16,8L16,5h-2v5h5L19,8h-3z",
 )
 
+/** Material's "Open in new" symbol (Apache 2.0), for links that leave the app. */
+val OpenInNewIcon: ImageVector = materialSymbol(
+    "OpenInNew",
+    "M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z",
+)
+
 private fun materialSymbol(name: String, path: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
     .addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black))
     .build()
