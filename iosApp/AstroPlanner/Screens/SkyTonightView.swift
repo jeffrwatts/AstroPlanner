@@ -19,6 +19,10 @@ struct SkyTonightView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { open(.polarAlignment) } label: { Image(systemName: "safari") }
+                        .accessibilityLabel("Polar alignment")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { open(.settings) } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
