@@ -59,6 +59,8 @@ data class ObjectDetailsUiState(
     val notFound: Boolean = false,
     /** The object is Jupiter, which has a moons and Red Spot planner. */
     val isJupiter: Boolean = false,
+    /** AstroBin's image search for the object, to see how others have photographed it. */
+    val astroBinUrl: String? = null,
 )
 
 data class Coordinates(val rightAscensionHours: Double, val declinationDegrees: Double, val isJ2000: Boolean)
@@ -128,6 +130,7 @@ class ObjectDetailsViewModel(
             night = night,
             needsLocation = location == null,
             isJupiter = body?.first == SolarSystemBody.JUPITER,
+            astroBinUrl = AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso)),
         )
     }.flowOn(computeDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())

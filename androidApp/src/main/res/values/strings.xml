@@ -66,6 +66,7 @@
     <string name="details_photo">Photo of %1$s</string>
     <string name="details_field_of_view">Field of view</string>
     <string name="details_jupiter_moons">Moons and Red Spot</string>
+    <string name="details_see_on_astrobin">See on AstroBin</string>
     <string name="jupiter_title">Jupiter</string>
     <string name="jupiter_zoom_in">Zoom in</string>
     <string name="jupiter_zoom_out">Zoom out</string>

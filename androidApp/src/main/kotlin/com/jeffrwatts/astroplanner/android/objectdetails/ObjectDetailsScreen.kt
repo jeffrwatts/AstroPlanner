@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -204,6 +205,13 @@ private fun Identity(uiState: ObjectDetailsUiState, onOpenFieldOfView: () -> Uni
         if (uiState.isJupiter) {
             OutlinedButton(onClick = onOpenJupiter, modifier = Modifier.padding(top = 6.dp)) {
                 Text(stringResource(R.string.details_jupiter_moons))
+            }
+        }
+        // Opens in the browser: how others have photographed it.
+        uiState.astroBinUrl?.let { url ->
+            val uriHandler = LocalUriHandler.current
+            OutlinedButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.padding(top = 6.dp)) {
+                Text(stringResource(R.string.details_see_on_astrobin))
             }
         }
     }

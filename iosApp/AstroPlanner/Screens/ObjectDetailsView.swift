@@ -135,6 +135,12 @@ private struct Identity: View {
                     .buttonStyle(.bordered)
                     .padding(.top, 6)
             }
+            // Opens in the browser: how others have photographed it.
+            if let link = state.astroBinUrl.flatMap(URL.init(string:)) {
+                Link("See on AstroBin", destination: link)
+                    .buttonStyle(.bordered)
+                    .padding(.top, 6)
+            }
         }
     }
 }
