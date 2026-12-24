@@ -35,3 +35,4 @@ next free number, and link it from the PR that implements it.
 | [0024](0024-custom-objects.md) | Objects outside the catalog: lookup and saved objects | Proposed |
 | [0025](0025-app-check-for-backend-calls.md) | App Check tokens on calls to AstroPlanner's backend | Proposed |
 | [0026](0026-offline-images.md) | Offline images in app storage | Proposed |
+| [0027](0027-hiding-objects.md) | Hiding objects instead of a target list | Proposed |

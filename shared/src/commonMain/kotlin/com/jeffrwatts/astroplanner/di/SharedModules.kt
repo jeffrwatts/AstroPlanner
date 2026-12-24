@@ -6,6 +6,8 @@ import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
 import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
+import com.jeffrwatts.astroplanner.hidden.data.DefaultHiddenObjectRepository
+import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
 import com.jeffrwatts.astroplanner.preferences.data.DefaultObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
@@ -97,6 +99,11 @@ internal val preferencesModule = module {
     single<ObservingPreferencesRepository> { DefaultObservingPreferencesRepository(get()) }
 }
 
+internal val hiddenModule = module {
+    single { get<AstroPlannerDatabase>().hiddenObjectDao() }
+    single<HiddenObjectRepository> { DefaultHiddenObjectRepository(get()) }
+}
+
 internal val alignmentModule = module {
     single<PointingRepository> { DefaultPointingRepository(orientation = get(), declination = get()) }
 }
@@ -131,6 +138,6 @@ internal val viewModelModule = module {
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
 fun sharedModules(): List<Module> = listOf(
-    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, alignmentModule,
+    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, hiddenModule, alignmentModule,
     skyImageModule, skyTonightModule, viewModelModule,
 )

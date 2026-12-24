@@ -119,6 +119,19 @@ class DatabaseMigrationTest {
         assertNull(m31.frameArcmin, "filled by the next catalog refresh")
     }
 
+    @Test
+    fun version8To9KeepsSavedObjectsAndAddsAnEmptyHiddenTable() = runTest {
+        createDatabaseAtVersion(8) { db ->
+            db.execSQL("INSERT INTO observing_preferences (id, minimumAltitudeDegrees) VALUES (0, 25.0)")
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(25.0, migrated.observingPreferencesDao().observe().first()?.minimumAltitudeDegrees)
+        assertEquals(emptyList(), migrated.hiddenObjectDao().observeAll().first())
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),
