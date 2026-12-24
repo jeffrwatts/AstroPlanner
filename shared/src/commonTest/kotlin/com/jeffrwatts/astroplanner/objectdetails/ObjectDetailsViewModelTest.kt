@@ -8,12 +8,14 @@ import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.model.AngularSize
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+import com.jeffrwatts.astroplanner.hidden.data.FakeHiddenObjectRepository
 import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -56,6 +58,7 @@ class ObjectDetailsViewModelTest {
         objects.value = objects.value.filterNot { it.id == objectId }
     }
     }
+    private val hidden = FakeHiddenObjectRepository()
     private val at = Instant.parse("2025-01-02T08:00:00Z")
 
     @BeforeTest
@@ -65,12 +68,25 @@ class ObjectDetailsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, images, sites, preferences, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, images, sites, preferences, hidden, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
     private suspend fun selectMaunaKea() =
         sites.selectSavedSite(sites.addSite(NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")))
+
+    @Test
+    fun hidingAndUnhidingShowsOnTheScreen() = runTest {
+        val vm = newViewModel("m42")
+        assertFalse(vm.uiState.value.isHidden)
+
+        vm.hide()
+        assertTrue(vm.uiState.value.isHidden)
+        assertEquals(setOf("m42"), hidden.observeHiddenIds().first())
+
+        vm.unhide()
+        assertFalse(vm.uiState.value.isHidden)
+    }
 
     @Test
     fun catalogNamesAndSizeAreShown() = runTest {

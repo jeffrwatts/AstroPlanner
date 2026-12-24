@@ -118,7 +118,7 @@ internal val skyTonightModule = module {
 }
 
 internal val viewModelModule = module {
-    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), computeSkyTonight = get()) }
+    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), hidden = get(), computeSkyTonight = get()) }
     viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     // Created per object: the screen passes the object id and the time it was opened for.
@@ -130,7 +130,7 @@ internal val viewModelModule = module {
         JupiterViewModel(time, sites = get(), redSpot = get(), preferences = get(), computeNight = get())
     }
     viewModel { (objectId: String, time: Instant) ->
-        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), preferences = get(), computeObjectNight = get())
+        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), preferences = get(), hidden = get(), computeObjectNight = get())
     }
     // Created per visit: the screen passes what was typed in the Sky Tonight search.
     viewModel { (query: String) -> AddObjectViewModel(query, lookup = get(), deepSkyObjects = get()) }

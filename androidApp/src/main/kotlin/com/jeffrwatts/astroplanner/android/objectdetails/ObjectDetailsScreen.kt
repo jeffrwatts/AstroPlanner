@@ -97,7 +97,13 @@ fun ObjectDetailsRoute(
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    ObjectDetailsScreen(uiState, onBack, onOpenFieldOfView, onOpenJupiter = { onOpenJupiter(time) }, onRemove = viewModel::remove)
+    ObjectDetailsScreen(
+        uiState, onBack, onOpenFieldOfView,
+        onOpenJupiter = { onOpenJupiter(time) },
+        onRemove = viewModel::remove,
+        onHide = viewModel::hide,
+        onUnhide = viewModel::unhide,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,6 +114,8 @@ fun ObjectDetailsScreen(
     onOpenFieldOfView: () -> Unit = {},
     onOpenJupiter: () -> Unit = {},
     onRemove: () -> Unit = {},
+    onHide: () -> Unit = {},
+    onUnhide: () -> Unit = {},
 ) {
     var confirmingRemove by rememberSaveable { mutableStateOf(false) }
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
@@ -128,6 +136,12 @@ fun ObjectDetailsScreen(
                     }
                 },
                 actions = {
+                    // Hide is reversible here, in search and in Settings, so it needs no confirmation.
+                    if (!uiState.notFound && uiState.kind != null) {
+                        TextButton(onClick = if (uiState.isHidden) onUnhide else onHide) {
+                            Text(stringResource(if (uiState.isHidden) R.string.sky_unhide else R.string.sky_hide), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
                     if (uiState.isCustom) {
                         IconButton(onClick = { confirmingRemove = true }) {
                             Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.details_remove))
@@ -209,6 +223,9 @@ private class DetailsTools(val onOpenFieldOfView: () -> Unit, val onOpenJupiter:
 @Composable
 private fun Header(uiState: ObjectDetailsUiState, tools: DetailsTools, padding: PaddingValues) {
     Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (uiState.isHidden) {
+            Text(stringResource(R.string.details_hidden_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
         if (uiState.isCustom) {
             Text(stringResource(R.string.details_my_object), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }

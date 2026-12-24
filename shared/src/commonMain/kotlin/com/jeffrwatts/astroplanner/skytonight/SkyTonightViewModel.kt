@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
 import com.jeffrwatts.astroplanner.skyimage.data.thumbnailsWithSurveyPictures
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
@@ -54,10 +55,13 @@ data class SkyTonightUiState(
     /** Null until the first calculation finishes. */
     val sky: SkyTonight? = null,
     /**
-     * Objects shown: those above the horizon, or, while [searchQuery] is set, every object whose
-     * name or catalog id contains it, wherever it is.
+     * Objects shown: those above the horizon and not hidden, or, while [searchQuery] is set, every
+     * object whose name or catalog id contains it, wherever it is, hidden ones included (marked by
+     * [hiddenIds]) so they can be unhidden.
      */
     val objects: List<SkyObject>? = null,
+    /** Ids of the objects the user hid (ADR 0027). */
+    val hiddenIds: Set<String> = emptySet(),
     val searchQuery: String = "",
     /** Object id → thumbnail URL: the owner's photo, else the survey picture framed to the object. */
     val thumbnails: Map<String, String> = emptyMap(),
@@ -78,6 +82,7 @@ class SkyTonightViewModel(
     private val deepSkyObjects: DeepSkyObjectRepository,
     private val images: ObjectImageRepository,
     private val sites: SiteRepository,
+    private val hidden: HiddenObjectRepository,
     private val computeSkyTonight: ComputeSkyTonightUseCase,
     private val clock: Clock = Clock.System,
     private val ticks: Flow<Unit> = everyMinute(),
@@ -99,9 +104,9 @@ class SkyTonightViewModel(
     private val thumbnails: Flow<Map<String, String>> =
         combine(deepSkyObjects.observeDeepSkyObjects(), images.observeThumbnailUrls(), ::thumbnailsWithSurveyPictures)
 
-    private val skyAndThumbnails = combine(sky, thumbnails) { result, thumbnails -> result to thumbnails }
+    private val skyAndThumbnails = combine(sky, thumbnails, hidden.observeHiddenIds(), ::SkyAndThumbnails)
 
-    val uiState: StateFlow<SkyTonightUiState> = combine(skyAndThumbnails, planningTime, searchQuery, isRefreshing, refreshError) { (result, thumbnails), planned, query, refreshing, error ->
+    val uiState: StateFlow<SkyTonightUiState> = combine(skyAndThumbnails, planningTime, searchQuery, isRefreshing, refreshError) { (result, thumbnails, hiddenIds), planned, query, refreshing, error ->
         SkyTonightUiState(
             siteName = (result.site as? ActiveSite.Saved)?.site?.name,
             timeZoneId = result.site.timeZoneId,
@@ -113,7 +118,8 @@ class SkyTonightViewModel(
                 else ((result.at - night.darkStart) / (night.darkEnd - night.darkStart)).toFloat()
             },
             sky = result.sky,
-            objects = result.sky?.objects?.let { objects -> filterObjects(objects, query) },
+            objects = result.sky?.objects?.let { objects -> filterObjects(objects, query, hiddenIds) },
+            hiddenIds = hiddenIds,
             searchQuery = query,
             thumbnails = thumbnails,
             isRefreshing = refreshing,
@@ -150,6 +156,15 @@ class SkyTonightViewModel(
 
     fun refreshErrorShown() {
         refreshError.value = null
+    }
+
+    /** Hides [objectId] from the list (ADR 0027); [unhide] undoes it. */
+    fun hide(objectId: String) {
+        viewModelScope.launch { hidden.hide(objectId) }
+    }
+
+    fun unhide(objectId: String) {
+        viewModelScope.launch { hidden.unhide(objectId) }
     }
 
     fun setSearchQuery(query: String) {
@@ -193,13 +208,15 @@ class SkyTonightViewModel(
         planningTime.value = null
     }
 
-    private fun filterObjects(objects: List<SkyObject>, query: String): List<SkyObject> {
+    private fun filterObjects(objects: List<SkyObject>, query: String, hiddenIds: Set<String>): List<SkyObject> {
         val q = query.trim()
-        if (q.isEmpty()) return objects.filter { it.position.altitudeDegrees > 0 }
+        if (q.isEmpty()) return objects.filter { it.position.altitudeDegrees > 0 && it.id !in hiddenIds }
         return objects.filter { it.name.contains(q, ignoreCase = true) || it.id.contains(q, ignoreCase = true) }
     }
 
     private fun shownTime(): Instant = planningTime.value ?: clock.now()
+
+    private data class SkyAndThumbnails(val result: SkyResult, val thumbnails: Map<String, String>, val hiddenIds: Set<String>)
 
     private data class SkyResult(val site: ActiveSite, val at: Instant, val sky: SkyTonight?)
 

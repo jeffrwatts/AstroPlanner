@@ -31,6 +31,14 @@ struct ObjectDetailsView: View {
         .navigationTitle(state?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Hide is reversible here, in search and in Settings, so it needs no confirmation.
+            if let state, !state.notFound, state.kind != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(state.isHidden ? "Unhide" : "Hide") {
+                        if state.isHidden { viewModel.unhide() } else { viewModel.hide() }
+                    }
+                }
+            }
             if state?.isCustom == true {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { confirmingRemove = true } label: { Image(systemName: "trash") }
@@ -147,6 +155,9 @@ private struct Header: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if state.isHidden {
+                Text("Hidden from your list").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
+            }
             if state.isCustom {
                 Text("My object").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
             }

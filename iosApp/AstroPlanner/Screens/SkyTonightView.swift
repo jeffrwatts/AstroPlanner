@@ -11,6 +11,8 @@ struct SkyTonightView: View {
     @State private var state: SkyTonightUiState?
     @State private var searchOpen = false
     @State private var pickingDate = false
+    /// The object just hidden, while its Undo banner shows.
+    @State private var justHidden: HiddenNotice?
 
     var body: some View {
         let viewModel = scope.viewModels.skyTonight()
@@ -66,12 +68,29 @@ struct SkyTonightView: View {
                 Divider()
                 List {
                     ForEach(objects, id: \.id) { item in
+                        let hidden = state.hiddenIds.contains(item.id)
                         Button {
                             if let time = state.time { open(.objectDetails(objectId: item.id, openedAtMillis: time.toEpochMilliseconds())) }
                         } label: {
-                            ObjectRow(item: item, clock: clock, thumbnailUrl: state.thumbnails[item.id], moonPhase: state.sky?.moon.phase)
+                            ObjectRow(item: item, clock: clock, thumbnailUrl: state.thumbnails[item.id], moonPhase: state.sky?.moon.phase, hidden: hidden)
                         }
                         .buttonStyle(.plain)
+                        // Swipe left to hide (a full swipe hides at once), or long press for the same
+                        // and for Unhide on a hidden object found by search. Both reach VoiceOver as actions.
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            if hidden {
+                                Button("Unhide") { viewModel.unhide(objectId: item.id) }.tint(.indigo)
+                            } else {
+                                Button("Hide") { hide(item, viewModel) }.tint(.indigo)
+                            }
+                        }
+                        .contextMenu {
+                            if hidden {
+                                Button { viewModel.unhide(objectId: item.id) } label: { Label("Unhide", systemImage: "eye") }
+                            } else {
+                                Button { hide(item, viewModel) } label: { Label("Hide", systemImage: "eye.slash") }
+                            }
+                        }
                     }
                     if objects.isEmpty { EmptyListText(state: state) }
                     // Searching: offer a lookup outside the catalog, below any matches.
@@ -87,9 +106,57 @@ struct SkyTonightView: View {
                 .listStyle(.plain)
                 .refreshable { viewModel.refresh() }
             }
+            .overlay(alignment: .bottom) {
+                if let notice = justHidden {
+                    UndoBanner(text: "Hid \(notice.name)") {
+                        viewModel.unhide(objectId: notice.objectId)
+                        justHidden = nil
+                    }
+                    .padding(16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    // A new notice restarts the wait; the banner goes after ten seconds.
+                    .task(id: notice) {
+                        try? await Task.sleep(for: .seconds(10))
+                        if justHidden == notice { justHidden = nil }
+                    }
+                }
+            }
+            .animation(.default, value: justHidden)
         } else {
             ProgressView()
         }
+    }
+}
+
+extension SkyTonightView {
+    /// Hides at once and offers Undo: a swipe is easy to make by accident while scrolling.
+    fileprivate func hide(_ item: SkyObject, _ viewModel: SkyTonightViewModel) {
+        viewModel.hide(objectId: item.id)
+        justHidden = HiddenNotice(objectId: item.id, name: item.name)
+    }
+}
+
+private struct HiddenNotice: Equatable {
+    let objectId: String
+    let name: String
+    let id = UUID()
+}
+
+/// "Hid M 40 · Undo" at the bottom of the screen, like Android's snackbar.
+private struct UndoBanner: View {
+    let text: String
+    let onUndo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(text).font(.body).frame(maxWidth: .infinity, alignment: .leading)
+            Button("Undo", action: onUndo).font(.headline).frame(minHeight: 44)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Undo", onUndo)
     }
 }
 
@@ -202,6 +269,8 @@ private struct ObjectRow: View {
     let clock: SkyClock
     let thumbnailUrl: String?
     let moonPhase: AstroMoonPhase?
+    /// A hidden object found by search, marked "Hidden".
+    var hidden = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -224,6 +293,9 @@ private struct ObjectRow: View {
     }
 
     @ViewBuilder private var text: some View {
+        if hidden {
+            Text("Hidden").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
+        }
         Text(item.name).font(.headline)
         if let description = description {
             Text(description).font(.subheadline).foregroundStyle(.secondary)
