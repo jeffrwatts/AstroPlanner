@@ -44,6 +44,8 @@ internal const val DATABASE_NAME = "astroplanner.db"
  * 6. The Great Red Spot's position (new table; automatic migration). No row until the first
  *    successful fetch; the repository supplies the built-in default.
  * 7. Objects the user looked up and saved (new table; automatic migration).
+ * 8. Catalog v2's designations, aliases, catalogs, size and image frame on deep-sky objects (new
+ *    columns; automatic migration). Empty until the next catalog refresh fills them.
  */
 @Database(
     entities = [
@@ -51,7 +53,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
         RedSpotEntity::class, CustomObjectEntity::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -59,6 +61,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)

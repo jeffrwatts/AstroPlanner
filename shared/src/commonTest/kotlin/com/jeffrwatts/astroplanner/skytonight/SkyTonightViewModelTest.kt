@@ -219,6 +219,20 @@ class SkyTonightViewModelTest {
     }
 
     @Test
+    fun objectsWithoutAPhotoGetTheirSurveyThumbnail() = runTest {
+        selectMaunaKea()
+        catalog.objects.value = listOf(orion.copy(frameArcmin = 123), farSouth)
+        val vm = newViewModel()
+
+        val m42 = vm.uiState.value.thumbnails.getValue("m42")
+        assertTrue(m42.endsWith("/dss2color/thumb/123arcmin/83.8215_-5.3911.jpg"), m42)
+        assertFalse("south" in vm.uiState.value.thumbnails, "no frame, no survey thumbnail")
+
+        images.urls.value = mapOf("m42" to "https://example.test/m42.jpg")
+        assertEquals("https://example.test/m42.jpg?thumb", vm.uiState.value.thumbnails["m42"], "the photo wins")
+    }
+
+    @Test
     fun thumbnailsComeFromThePhotoListAndUpdate() = runTest {
         selectMaunaKea()
         val vm = newViewModel()

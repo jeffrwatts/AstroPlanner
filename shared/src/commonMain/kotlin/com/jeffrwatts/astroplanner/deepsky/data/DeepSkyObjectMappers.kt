@@ -3,7 +3,10 @@ package com.jeffrwatts.astroplanner.deepsky.data
 import com.jeffrwatts.astroplanner.astro.Constellations
 import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
+import com.jeffrwatts.astroplanner.deepsky.data.local.joinLines
+import com.jeffrwatts.astroplanner.deepsky.data.local.splitLines
 import com.jeffrwatts.astroplanner.deepsky.data.network.NetworkDeepSkyObject
+import com.jeffrwatts.astroplanner.deepsky.model.AngularSize
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.IauConstellations
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
@@ -20,6 +23,12 @@ internal fun NetworkDeepSkyObject.toEntity() = DeepSkyObjectEntity(
     type = type,
     subType = subType,
     constellation = IauConstellations.name(Constellations.at(raHours, decDegrees).abbreviation),
+    designations = designations.joinLines(),
+    aliases = aliases.joinLines(),
+    catalogs = catalogs.joinLines(),
+    sizeMajorArcmin = sizeArcmin?.major,
+    sizeMinorArcmin = sizeArcmin?.minor,
+    frameArcmin = frameArcmin,
 )
 
 internal fun DeepSkyObjectEntity.toDomain() = DeepSkyObject(
@@ -31,6 +40,11 @@ internal fun DeepSkyObjectEntity.toDomain() = DeepSkyObject(
     subType = subType,
     constellation = constellation,
     constellationAbbreviation = constellation?.let { IauConstellations.abbreviation(it) },
+    designations = designations.splitLines(),
+    aliases = aliases.splitLines(),
+    catalogs = catalogs.splitLines(),
+    size = sizeMajorArcmin?.let { AngularSize(it, sizeMinorArcmin) },
+    frameArcmin = frameArcmin,
 )
 
 internal fun CustomObjectEntity.toDomain() = DeepSkyObject(

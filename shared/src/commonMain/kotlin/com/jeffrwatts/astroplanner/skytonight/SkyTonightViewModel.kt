@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
+import com.jeffrwatts.astroplanner.skyimage.data.thumbnailsWithSurveyPictures
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,7 +59,7 @@ data class SkyTonightUiState(
      */
     val objects: List<SkyObject>? = null,
     val searchQuery: String = "",
-    /** Object id → thumbnail URL, for objects with a photo. */
+    /** Object id → thumbnail URL: the owner's photo, else the survey picture framed to the object. */
     val thumbnails: Map<String, String> = emptyMap(),
     val isRefreshing: Boolean = false,
     /** The last catalog refresh failure, until the UI reports it has been shown. */
@@ -95,7 +96,10 @@ class SkyTonightViewModel(
         SkyResult(site, at, location?.let { computeSkyTonight(objects, it, at) })
     }.flowOn(computeDispatcher).conflate()
 
-    private val skyAndThumbnails = combine(sky, images.observeThumbnailUrls()) { result, thumbnails -> result to thumbnails }
+    private val thumbnails: Flow<Map<String, String>> =
+        combine(deepSkyObjects.observeDeepSkyObjects(), images.observeThumbnailUrls(), ::thumbnailsWithSurveyPictures)
+
+    private val skyAndThumbnails = combine(sky, thumbnails) { result, thumbnails -> result to thumbnails }
 
     val uiState: StateFlow<SkyTonightUiState> = combine(skyAndThumbnails, planningTime, searchQuery, isRefreshing, refreshError) { (result, thumbnails), planned, query, refreshing, error ->
         SkyTonightUiState(

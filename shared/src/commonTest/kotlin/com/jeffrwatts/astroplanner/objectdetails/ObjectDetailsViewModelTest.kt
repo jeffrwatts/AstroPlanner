@@ -37,7 +37,12 @@ class ObjectDetailsViewModelTest {
     private val preferences = FakeObservingPreferencesRepository()
     private val images = FakeObjectImageRepository(mapOf("m42" to "https://example.test/m42.jpg"))
     private val catalog = object : DeepSkyObjectRepository {
-        val objects = MutableStateFlow(listOf(DeepSkyObject("m42", "Orion Nebula", 5.5881, -5.3911, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori")))
+        val objects = MutableStateFlow(
+            listOf(
+                DeepSkyObject("m42", "Orion Nebula", 5.5881, -5.3911, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori", frameArcmin = 123),
+                DeepSkyObject("m51", "Whirlpool Galaxy", 13.497975, 47.1951667, ObjectType.GALAXY, "Spiral Galaxy", "Canes Venatici", "CVn", frameArcmin = 24),
+            ),
+        )
         override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> = objects
         override suspend fun refresh(): RefreshResult = RefreshResult.Success(1)
     override suspend fun saveCustomObject(found: FoundObject, name: String): String = error("not used")
@@ -74,6 +79,18 @@ class ObjectDetailsViewModelTest {
         assertEquals("Pacific/Honolulu", state.timeZoneId)
         assertEquals(at, state.time)
         assertNotNull(state.night)
+    }
+
+    @Test
+    fun withoutAPhotoTheSurveyHeroIsShownAndCredited() = runTest {
+        selectMaunaKea()
+        val m51 = newViewModel("m51").uiState.value
+        assertEquals("https://storage.googleapis.com/astroplanner-sky-images/dss2color/hero16x9/24arcmin/202.4696_47.1952.jpg", m51.imageUrl)
+        assertTrue(m51.imageIsSurvey)
+
+        val m42 = newViewModel("m42").uiState.value
+        assertEquals("https://example.test/m42.jpg", m42.imageUrl, "the photo wins")
+        assertFalse(m42.imageIsSurvey)
     }
 
     @Test

@@ -43,6 +43,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -246,8 +247,9 @@ private fun Night(
 }
 
 /**
- * The object's photo, or, without one (or while it loads, or if it fails), the drawn picture for
- * its type; the Moon shows its phase for the night.
+ * The object's photo, or its survey picture, or, without either (or while it loads, or if it fails),
+ * the drawn picture for its type; the Moon shows its phase for the night. A survey picture sits on
+ * black, which its sky blends into should its shape not match, with the survey's credit in the corner.
  */
 @Composable
 private fun Picture(uiState: ObjectDetailsUiState, modifier: Modifier) {
@@ -259,7 +261,27 @@ private fun Picture(uiState: ObjectDetailsUiState, modifier: Modifier) {
     }
     val fallback = painterResource(defaultPicture(kind, uiState.deepSkyType))
     val description = stringResource(R.string.details_photo, uiState.name)
-    if (uiState.imageUrl != null) {
+    if (uiState.imageUrl != null && uiState.imageIsSurvey) {
+        // Credited only once the survey picture is shown, not over the drawn picture it falls back to.
+        var loaded by remember(uiState.imageUrl) { mutableStateOf(false) }
+        Box(modifier.background(Color.Black)) {
+            AsyncImage(
+                model = uiState.imageUrl,
+                contentDescription = description,
+                placeholder = fallback,
+                error = fallback,
+                onSuccess = { loaded = true },
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (loaded) Text(
+                stringResource(R.string.details_survey_credit),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.75f),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+            )
+        }
+    } else if (uiState.imageUrl != null) {
         AsyncImage(
             model = uiState.imageUrl,
             contentDescription = description,
