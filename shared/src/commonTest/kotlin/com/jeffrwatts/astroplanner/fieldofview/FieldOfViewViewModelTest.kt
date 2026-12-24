@@ -82,9 +82,21 @@ class FieldOfViewViewModelTest {
 
         val state = vm.uiState.value
         assertEquals("RedCat 61", state.activeSetup?.name)
-        assertEquals(5.0, assertNotNull(state.framing).viewWidthDegrees, 1e-9, "a 4.5° frame fits the whole image")
-        assertEquals(pointing, state.frameCenter)
+        assertEquals(10.0, assertNotNull(state.image).sizeDegrees, "a 5.4° diagonal cannot turn in 5°")
+        assertEquals(4.48 * 1.4, assertNotNull(state.framing).viewWidthDegrees, 0.01, "opens zoomed to the frame")
+        assertEquals(10.0, state.framing?.imageSizeDegrees)
+        assertEquals(pointing!!.rightAscensionHours, state.frameCenter!!.rightAscensionHours, 1e-9)
+        assertEquals(pointing.declinationDegrees, state.frameCenter!!.declinationDegrees, 1e-9)
         assertEquals(30.0, state.framing?.rotationDegrees ?: 0.0, 1e-4)
+        assertEquals(2, images.requests, "one image per field size")
+    }
+
+    @Test
+    fun aLongFocalLengthUsesTheSharperFiveDegreeImage() = runTest {
+        addC8()
+        val vm = FieldOfViewViewModel("m51", catalog, equipment, images)
+
+        assertEquals(5.0, assertNotNull(vm.uiState.value.image).sizeDegrees)
         assertEquals(1, images.requests)
     }
 
@@ -141,8 +153,8 @@ private class FakeCatalog(objects: List<DeepSkyObject>) : DeepSkyObjectRepositor
 
 private class CountingImageSource : SkyImageSource {
     var requests = 0
-    override fun imageAround(center: EquatorialPosition): SkyImage {
+    override fun imageAround(center: EquatorialPosition, fieldDegrees: Int): SkyImage {
         requests++
-        return SkyImage("https://example.test/${center.rightAscensionHours},${center.declinationDegrees}.jpg", center, 5.0, 3000)
+        return SkyImage("https://example.test/$fieldDegrees/${center.rightAscensionHours},${center.declinationDegrees}.jpg", center, fieldDegrees.toDouble(), 3000)
     }
 }

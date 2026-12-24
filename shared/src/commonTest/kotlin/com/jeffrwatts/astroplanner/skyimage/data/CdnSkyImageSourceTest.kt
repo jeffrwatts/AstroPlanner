@@ -3,6 +3,7 @@ package com.jeffrwatts.astroplanner.skyimage.data
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CdnSkyImageSourceTest {
     /**
@@ -30,6 +31,25 @@ class CdnSkyImageSourceTest {
     fun catalogPositionGivesTheBackendsPath() {
         // M51 as the catalog feed gives it (RA in hours): the same double arithmetic as the backend.
         assertEquals("dss2color/5deg/202.4696_47.1952.jpg", skyImagePath(EquatorialPosition(13.497975, 47.1951667)))
+    }
+
+    @Test
+    fun wideImagesComeFromTheTenDegreeFolder() {
+        val center = EquatorialPosition(13.497975, 47.1951667)
+        val image = CdnSkyImageSource().imageAround(center, WIDE_FIELD_DEGREES)
+
+        assertEquals("https://storage.googleapis.com/astroplanner-sky-images/dss2color/10deg/202.4696_47.1952.jpg", image.url)
+        assertEquals(10.0, image.sizeDegrees)
+        assertEquals(SkyViewImageSource().imageAround(center, WIDE_FIELD_DEGREES).url, image.fallbackUrl)
+        assertTrue(image.fallbackUrl!!.contains("Size=10.0"), "the fallback is the same field")
+    }
+
+    @Test
+    fun theFieldSizeSuitsTheFrame() {
+        assertEquals(5, fieldDegreesFor(0.86, 0.58), "C8 with reducer, 1.0° across")
+        assertEquals(10, fieldDegreesFor(4.48, 3.0), "RedCat 61, 5.4° across")
+        assertEquals(10, fieldDegreesFor(3.99, 2.24), "Seestar S30, 4.6° across")
+        assertEquals(5, fieldDegreesFor(null, null), "no setup")
     }
 
     @Test

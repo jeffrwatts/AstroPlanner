@@ -61,7 +61,10 @@ The work is split in two phases (#34):
 - An object's preview is one 1.3 MB download, then free; switching setups and moving around cost
   nothing.
 - Frames near 5° (the RedCat's 4.48° × 3.00°) can show the image's edge when rotated, as the
-  frame's diagonal (5.39°) is larger than the image. Mosaics in phase 2 lift this.
+  frame's diagonal (5.39°) is larger than the image. *Since lifted without mosaics:* the bucket
+  also holds 10° images (AstroPlannerBackend ADR 0002), and a frame whose diagonal is over 3.5°
+  gets the 10° image (`fieldDegreesFor`). It still opens zoomed to the frame. A change of setup
+  can then mean a second download.
 - Every user's phone calls SkyView. That is acceptable while the app is in testing; phase 2's
   backend precomputes the images once per object instead.
 - Gestures update the ViewModel's state synchronously, without coroutines, so drags stay smooth.

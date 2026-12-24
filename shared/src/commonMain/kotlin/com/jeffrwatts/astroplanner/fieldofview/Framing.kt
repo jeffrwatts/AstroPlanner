@@ -75,6 +75,20 @@ data class Framing(
         return x * scale to y * scale
     }
 
+    /**
+     * This framing pointed, turned and flipped as [other] is: the same sky under the frame, on an
+     * image of either size, since both are centred on the object.
+     */
+    fun keepingPointingOf(other: Framing): Framing {
+        val half = imageSizeDegrees / 2
+        return copy(
+            frameOffset = SkyOffset(other.frameOffset.eastDegrees.coerceIn(-half, half), other.frameOffset.northDegrees.coerceIn(-half, half)),
+            rotationDegrees = other.rotationDegrees,
+            flipHorizontal = other.flipHorizontal,
+            flipVertical = other.flipVertical,
+        )
+    }
+
     /** The sky position under the frame's centre. */
     fun frameCenter(imageCenter: EquatorialPosition): EquatorialPosition = FieldOfViewMath.positionAt(frameOffset, imageCenter)
 
