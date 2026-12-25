@@ -37,4 +37,5 @@ next free number, and link it from the PR that implements it.
 | [0026](0026-offline-images.md) | Offline images in app storage | Proposed |
 | [0027](0027-hiding-objects.md) | Hiding objects instead of a target list | Proposed |
 | [0028](0028-tabs-with-a-stack-per-tab.md) | Tabs, each with its own back stack | Proposed |
-| [0029](0029-my-list.md) | My list: saved objects and framings | Proposed |
+| [0029](0029-my-list.md) | My list: saved objects and framings | Accepted |
+| [0030](0030-testflight-release.md) | Release pipeline to TestFlight | Proposed |

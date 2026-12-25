@@ -5,6 +5,10 @@ testing track** by `.github/workflows/release.yml`. Promotion beyond internal te
 testing, production) is a human action in Play Console. The decisions behind this are in
 [ADR 0009](adr/0009-release-pipeline-to-play-internal.md).
 
+The same push is archived, signed and uploaded to **TestFlight** by
+`.github/workflows/release-testflight.yml` ([ADR 0030](adr/0030-testflight-release.md)); see
+[iOS: TestFlight](#ios-testflight) below.
+
 ## How a build is made
 
 1. CI passes on a push to `main`, which triggers the release workflow. It can also be started by
@@ -47,9 +51,10 @@ request:
 - **minor** (2.1.0): a new feature or a group of features;
 - **major** (3.0.0): a large change, such as a redesign or a new data format.
 
-It does not change on every upload; the build number does that. The iOS app will use the same
-pair: version name as "Version" (`CFBundleShortVersionString`), build number as "Build"
-(`CFBundleVersion`).
+It does not change on every upload; the build number does that. The iOS app uses the same pair:
+version name as "Version" (`CFBundleShortVersionString`, `MARKETING_VERSION` in
+`iosApp/Configuration/Shared.xcconfig`), build number as "Build" (`CFBundleVersion`). Its build
+number is the TestFlight workflow's run number, so it differs from Android's for the same commit.
 
 ## One-time setup
 
@@ -103,3 +108,39 @@ ASTROPLANNER_VERSION_CODE=1 \
 ```
 
 Debug builds use the app ID suffix `.debug`, so they can be installed beside the Play build.
+
+## iOS: TestFlight
+
+`release-testflight.yml` runs after CI passes on `main`, or by hand from the Actions tab. It
+archives the Release configuration on a macOS runner, signs it with the distribution certificate
+and uploads it with the App Store Connect API key. Apple then processes the build (usually 10–30
+minutes) before it shows in TestFlight for internal testers.
+
+App: "Astro Planner (Island Skies)", bundle ID `com.islandskiesastro.astroplanner.ios`, team
+`QJ5B4B4J9U`.
+
+### One-time setup (owner)
+
+1. **Developer portal:** the App ID `com.islandskiesastro.astroplanner.ios` with the App Attest
+   capability; an **Apple Distribution** certificate made from a signing request on the owner's
+   Mac (exported as `.p12`); an **App Store Connect** profile for that App ID and certificate.
+2. **App Store Connect:** a Team API key with the **App Manager** role.
+3. **GitHub Environment `testflight`**, deployments limited to `main`:
+
+   | Name | Kind | Value |
+   |---|---|---|
+   | `IOS_DIST_CERT_P12_BASE64` | secret | `base64 -i dist.p12` |
+   | `IOS_DIST_CERT_PASSWORD` | secret | the `.p12` password |
+   | `IOS_PROVISIONING_PROFILE_BASE64` | secret | `base64 -i <profile>.mobileprovision` |
+   | `ASC_API_KEY_P8_BASE64` | secret | `base64 -i AuthKey_<id>.p8` |
+   | `ASC_API_KEY_ID` | secret | the key's ID |
+   | `ASC_API_ISSUER_ID` | secret | the issuer ID |
+   | `APPLE_TEAM_ID` | variable | `QJ5B4B4J9U` |
+
+### Renewals
+
+- The certificate and profile expire on **2027-12-25**: make a new certificate and profile, then
+  replace the three signing secrets.
+- The Apple Developer membership renews on **2027-03-15**; if it lapses, uploads fail and TestFlight
+  builds stop working.
+
