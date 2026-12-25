@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.skyimage.data
 
+import com.jeffrwatts.astroplanner.image.data.photosByObjectId
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.core.format.formatDecimal
@@ -138,12 +139,15 @@ private fun positionPart(center: EquatorialPosition): String {
 }
 
 /**
- * Object id → list thumbnail: the owner's photo where [photos] has one, otherwise the object's survey
+ * Object id → list thumbnail: the owner's photo where [photos] has one (matched by designation, see
+ * [photosByObjectId]), otherwise the object's survey
  * thumbnail where the catalog gives it a frame. Ids in [photos] that are not deep-sky objects (the
  * Moon, the planets) keep their photo.
  */
-fun thumbnailsWithSurveyPictures(objects: List<DeepSkyObject>, photos: Map<String, String>): Map<String, String> =
-    objects.mapNotNull { o ->
-        if (o.id in photos) return@mapNotNull null
+fun thumbnailsWithSurveyPictures(objects: List<DeepSkyObject>, photos: Map<String, String>): Map<String, String> {
+    val byObject = photosByObjectId(objects, photos)
+    return objects.mapNotNull { o ->
+        if (o.id in byObject) return@mapNotNull null
         framedPictureUrl(EquatorialPosition(o.rightAscensionHours, o.declinationDegrees), o.frameArcmin, FramedPicture.THUMB)?.let { o.id to it }
-    }.toMap() + photos
+    }.toMap() + byObject
+}

@@ -36,8 +36,8 @@ class OfflineFirstObjectImageRepositoryTest {
         val result = repository.refresh()
 
         assertEquals(RefreshResult.Success(itemCount = 3), result)
-        assertEquals(photoUrl("orion"), repository.observeImageUrl("m42").first())
-        assertEquals(photoUrl("na"), repository.observeImageUrl("ic5070").first(), "the full image is the whole photo")
+        assertEquals(photoUrl("orion"), repository.observeImageUrls().first()["m42"])
+        assertEquals(photoUrl("na"), repository.observeImageUrls().first()["ic5070"], "the full image is the whole photo")
         assertEquals(
             mapOf(
                 "ngc7000" to thumbnailUrl(ChosenPhoto("na")),
@@ -56,7 +56,7 @@ class OfflineFirstObjectImageRepositoryTest {
 
         repository.refresh()
 
-        assertNull(repository.observeImageUrl("a").first())
+        assertNull(repository.observeImageUrls().first()["a"])
         assertEquals(setOf("b"), repository.observeThumbnailUrls().first().keys)
     }
 
@@ -69,7 +69,7 @@ class OfflineFirstObjectImageRepositoryTest {
         val result = repository.refresh()
 
         assertEquals(RefreshResult.Failure(RefreshError.NETWORK), result)
-        assertEquals(photoUrl("orion"), repository.observeImageUrl("m42").first())
+        assertEquals(photoUrl("orion"), repository.observeImageUrls().first()["m42"])
     }
 
     @Test

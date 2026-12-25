@@ -17,10 +17,13 @@ import kotlinx.serialization.SerializationException
 
 /** Photos of catalog objects. The local database holds which photo goes with which object. */
 interface ObjectImageRepository {
-    /** Emits the photo URL for [objectId], or null if there is none, and again when it changes. */
-    fun observeImageUrl(objectId: String): Flow<String?>
+    /**
+     * Emits photo id → photo URL for every photo, and again when they change. A photo id is the
+     * owner's (`ic2118`) and need not be the catalog id: see [photosByObjectId].
+     */
+    fun observeImageUrls(): Flow<Map<String, String>>
 
-    /** Emits object id → square thumbnail URL for every object with a photo. */
+    /** Emits photo id → square thumbnail URL for every photo. */
     fun observeThumbnailUrls(): Flow<Map<String, String>>
 
     /** Downloads the latest photo list and replaces the cached copy. Cached data is kept on failure. */
@@ -32,7 +35,8 @@ internal class OfflineFirstObjectImageRepository(
     private val dao: ObjectImageDao,
 ) : ObjectImageRepository {
 
-    override fun observeImageUrl(objectId: String): Flow<String?> = dao.observe(objectId).map { it?.imageUrl }
+    override fun observeImageUrls(): Flow<Map<String, String>> =
+        dao.observeAll().map { rows -> rows.associate { it.objectId to it.imageUrl } }
 
     override fun observeThumbnailUrls(): Flow<Map<String, String>> =
         dao.observeAll().map { rows -> rows.associate { it.objectId to it.thumbnailUrl } }
