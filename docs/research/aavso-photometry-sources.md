@@ -3,18 +3,19 @@
 Status: investigation notes, checked live on 2026-12-23. Input to planning the photometry phase
 (campaign list, variable-star targets with comparison stars). Not a design.
 
-Calls were made from a cloud runner without an AAVSO account or API key.
+Calls were first made from a cloud runner without an AAVSO account or API key; the 2026-12-25
+additions were made from a laptop, the keyed ones with the owner's AAVSO keys.
 
 ## Summary
 
 | Need | Source | Key needed? | Verified live? |
 |---|---|---|---|
-| Active campaigns | `GET https://api.aavso.org/v2/api/campaigns?active=true` | No (docs say yes) | Yes, page 1 |
-| Campaign notices | `GET https://api.aavso.org/v2/api/notices` | No (docs say yes) | Yes, returned 0 results |
+| Active campaigns | `GET https://api.aavso.org/v2/api/campaigns?active=true` | No (docs say yes) | Yes, all 4 pages; same with a key |
+| Campaign notices | `GET https://api.aavso.org/v2/api/notices` | No (docs say yes) | Yes, 0 results with and without a key |
 | Star identity, position, range, type | `GET https://api.aavso.org/v2/api/stars/search/?name=…` | No (docs say yes) | Yes |
 | Period and epoch | VizieR VSX mirror (`B/vsx/vsx`), CfA first | No | Yes |
-| Comparison stars | VSP `https://apps.aavso.org/vsp/api/chart/?…&format=json` | No | Not yet (host not allowed in the runner) |
-| Target Tool (sections, priority, cadence) | `https://targettool.aavso.org/TargetTool/api/v1/targets` | Yes (Basic auth) | No, needs a key |
+| Comparison stars | VSP `https://apps.aavso.org/vsp/api/chart/?…&format=json` | No | Yes (2026-12-25) |
+| Target Tool (sections, priority, cadence) | `https://targettool.aavso.org/TargetTool/api/v1/targets` | Yes, its own key (Basic auth) | Yes (2026-12-25) |
 
 ## Campaigns: `/v2/api/campaigns`
 
@@ -59,6 +60,15 @@ Observations:
   `notes_public` and the forum thread.
 - No variability type per campaign. "Short-period only" has to be decided per target
   after resolving it (VSX type and period), not per campaign.
+- **`active=true` is not a reliable "current" filter.** Pages 2–4 (checked 2026-12-25, 20 s
+  apart, all 200) include campaigns from 2012–2021 with no `end_date` (e.g. 462, 631, 722), last
+  updated in one bulk edit on 2024-07-16. Treat a campaign as current only with an `end_date` in
+  the future, or one started in the last year or two; the rest are long-running or stale.
+- **`target` does not always match the title:** 633 is titled V392 Per but targets `R Per`;
+  722 (N Sgr 2020 No. 4) lists three unrelated names. Show the title and abstract alongside, and
+  don't treat the list as authoritative.
+- Most recent campaigns are novae and transients, often with designations (`PNV J…`, `TCP J…`)
+  rather than GCVS names.
 - A request for page 2 returned HTTP 403 from AAVSO's server (nginx) after three quick
   requests, as did `page_size=100`. Treat it as rate limited: poll from the backend at
   most hourly, slowly, and cache.
@@ -85,8 +95,15 @@ Several targets (MP UMa, RU Peg, CZ Aql) are already in the old app's `vs.json`.
 "Active and upcoming notices for campaigns, events, and other important information."
 Parameters: `channels`, `level`, `page`. Fields: `id`, `title`, `message`, `level`
 (e.g. `info`), `campaign` (campaign id), `created_at`, `expiry`.
-Returned `count: 0` unauthenticated. Unknown whether that is "none active" or
-"none visible without a key".
+Returned `count: 0` both unauthenticated and with an account API key (2026-12-25): no active
+notices, not notices hidden behind a key.
+
+## API keys (checked 2026-12-25)
+
+- **The account API key** (`Authorization: Token <key>`) is checked by api.aavso.org: a made-up
+  token gets 403, a real one 200. It adds nothing to campaigns (same 32, same fields) or notices.
+- **The Target Tool has its own key**, from targettool.aavso.org. The account key gets "Invalid API
+  key" there.
 
 ## Star lookup: `/v2/api/stars/search/`
 
@@ -114,17 +131,68 @@ period/epoch source `vs_catalog.ipynb` already uses.
 `https://app.aavso.org/vsp/api/chart/?star=…&fov=…&maglimit=…&format=json` now
 returns **301 to `https://apps.aavso.org/vsp/api/chart/…`**. The notebook's URL
 works only because `requests` follows redirects; a backend client should call
-`apps.aavso.org` directly. The JSON response was not inspected yet because
-`apps.aavso.org` is not on the runner's allowed hosts. Existing cached examples are in
-AstroPlannerData `mobile/comp_stars/` (spec `specs/comp_stars_json_spec.md`).
+`apps.aavso.org` directly. Existing cached examples are in AstroPlannerData
+`mobile/comp_stars/` (spec `specs/comp_stars_json_spec.md`).
+
+Checked 2026-12-25 (no key): `?star=RU%20Peg&fov=60&maglimit=14.5&format=json` returned 200 with
+16 comparison stars:
+
+```json
+{
+  "chartid": "X43505RXB",
+  "image_uri": "https://apps.aavso.org/vsp/chart/X43505RXB.png?format=json",
+  "star": "RU Peg", "auid": "000-BCQ-197", "ra": "22:14:02.55", "dec": "12:42:11.3",
+  "fov": 60.0, "maglimit": 14.5, "resolution": 150, "dss": false, "special": null,
+  "title": "", "comment": "",
+  "photometry": [
+    {"auid": "000-BCQ-222", "ra": "22:15:11.46", "dec": "12:13:42.3", "label": "79",
+     "bands": [{"band": "V", "mag": 7.856, "error": 0.112},
+               {"band": "B", "mag": 8.813, "error": 0.118},
+               {"band": "Ic", "mag": 6.998, "error": 0.171},
+               {"band": "J", "mag": 6.155, "error": 0.033}, …],
+     "comments": ""}
+  ]
+}
+```
+
+- Positions are sexagesimal strings (RA hours, Dec degrees), not decimal.
+- `label` is the chart label: V magnitude × 10, rounded, as printed on the chart.
+- `bands` varies per star; V is the one to show, B/Ic/J/H/K where present.
+- `chartid` identifies the chart, and observers report it with their measurements, so it should be
+  stored with the target's comparison stars.
+- `special=std_field` was not tried.
 
 ## Target Tool
 
 Without a key, `/TargetTool/api/v1/targets?obs_section=ac` returns HTTP 500 (an
-internal-error page), not 401. Needs HTTP Basic with the API key as username and
-`api_token` as password. It adds what the campaigns API lacks (observing sections such
-as `spp`/`eb`/`cv`, priority, cadence, filters, last observation), so it is worth
-checking with a key, but the campaigns list itself does not depend on it.
+internal-error page), not 401. Needs HTTP Basic with the Target Tool's own key as username and
+`api_token` as password.
+
+Checked 2026-12-25 with a key: `?obs_section=spp` returned 200 with 59 short-period pulsators.
+
+```json
+{"targets": [{
+  "star_name": "SW And", "ra": 5.92954, "dec": 29.401, "constellation": "And",
+  "var_type": "RRAB/BL:", "min_mag": 10.14, "min_mag_band": "V", "max_mag": 9.14, "max_mag_band": "V",
+  "period": 0.442262, "obs_cadence": 1.8, "obs_mode": "All", "filter": "All",
+  "obs_section": ["Short Period Pulsators"], "other_info": "", "priority": false,
+  "last_data_point": 1797803721,
+  "observability_times": [["TARGET_SETS", 1798278005]],
+  "solar_conjunction": false}]}
+```
+
+- **Already resolved:** position, type, range and period come with each target, unlike campaign
+  target names. RA is in **degrees** (SW And at 5.93° = 0h 24m).
+- **No epoch:** VSX is still needed for predicted maxima or minima.
+- `obs_section` is a list; a star can be in several (3 of the 59 are also in Alerts / Campaigns).
+- `priority` is true, false or null (4, 44 and 11 of the 59).
+- `obs_cadence` is in days; `last_data_point` and `observability_times` are Unix seconds.
+  `observability_times` was computed for a location this request didn't give; the API's location
+  parameters weren't tried.
+- It covers what campaigns lack: sections (short-period, eclipsing, CVs, LPVs), priority, cadence
+  and filters. For short-period targets it is the better source than campaigns.
+- The key is per account. Serving these targets to app users means the backend calls with one
+  account's key, which needs checking against AAVSO's terms.
 
 ## Implications for planning
 
@@ -150,8 +218,6 @@ checking with a key, but the campaigns list itself does not depend on it.
 
 ## Still to verify
 
-- VSP JSON from `apps.aavso.org` (fields, `special=std_field`).
-- Campaign pages 2–4 (after the rate limit clears).
-- Whether `/notices` and `/campaigns` return more with a key.
-- Target Tool fields, with a key.
+- VSP `special=std_field`.
+- Target Tool location parameters and other sections (`eb`, `cv`, `ac`).
 - AAVSO terms for serving this data to app users through a backend.
