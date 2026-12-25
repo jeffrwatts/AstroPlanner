@@ -30,7 +30,7 @@ class ObserveObjectsUseCaseTest {
 
         assertEquals(listOf("m42", "sa98"), objects.map { it.id })
         val field = objects[1]
-        assertEquals(ObjectType.STAR, field.type)
+        assertEquals(ObjectType.STANDARD_FIELD, field.type)
         assertEquals("Landolt standard field", field.subType)
         assertEquals("Monoceros", field.constellation)
         assertEquals(30, field.frameArcmin)

@@ -54,10 +54,13 @@ import com.jeffrwatts.astroplanner.android.ui.NightDatePicker
 import com.jeffrwatts.astroplanner.android.ui.NightHeader
 import com.jeffrwatts.astroplanner.android.ui.NightHeaderActions
 import com.jeffrwatts.astroplanner.android.ui.at
+import com.jeffrwatts.astroplanner.android.ui.defaultPicture
 import com.jeffrwatts.astroplanner.photometry.PhotometryRow
 import com.jeffrwatts.astroplanner.photometry.PhotometryUiState
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
+import com.jeffrwatts.astroplanner.photometry.model.objectType
+import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinTimeZone
@@ -165,7 +168,7 @@ private fun TargetRow(row: PhotometryRow, zone: ZoneId?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            painterResource(row.kind.picture),
+            painterResource(defaultPicture(SkyObjectKind.DEEP_SKY, row.kind.objectType)),
             contentDescription = null,
             modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
         )
@@ -199,13 +202,6 @@ private fun TargetRow(row: PhotometryRow, zone: ZoneId?, onClick: () -> Unit) {
         }
     }
 }
-
-/** A drawn picture per kind: a star over a light curve, or a field with its standards circled. */
-private val PhotometryKind.picture: Int
-    get() = when (this) {
-        PhotometryKind.VARIABLE -> R.drawable.ic_default_variable_star
-        PhotometryKind.STANDARD_FIELD -> R.drawable.ic_default_star_field
-    }
 
 @Preview
 @Composable

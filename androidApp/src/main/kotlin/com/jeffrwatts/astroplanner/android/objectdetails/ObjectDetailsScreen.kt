@@ -182,7 +182,8 @@ fun ObjectDetailsScreen(
                                 contentDescription = stringResource(if (uiState.isOnMyList) R.string.details_remove_from_list else R.string.details_save),
                             )
                         }
-                        MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onRename = { tried = null; renaming = true }, onDelete = { confirmingRemove = true })
+                        // An unsaved photometry target has nothing to hide, rename or delete.
+                        if (uiState.isOnMyList || uiState.isHidden || uiState.canHide || uiState.isCustom) MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onRename = { tried = null; renaming = true }, onDelete = { confirmingRemove = true })
                     }
                 },
             )
@@ -289,10 +290,11 @@ private fun MoreMenu(
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.details_more))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val (label, action) = when {
+            val toggle = when {
                 uiState.isOnMyList -> R.string.details_remove_from_list to onRemoveFromList
                 uiState.isHidden -> R.string.details_unhide to onUnhide
-                else -> R.string.details_hide to onHide
+                uiState.canHide -> R.string.details_hide to onHide
+                else -> null
             }
             if (uiState.isOnMyList) {
                 DropdownMenuItem(
@@ -300,10 +302,13 @@ private fun MoreMenu(
                     onClick = { open = false; onRename() },
                 )
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
-                onClick = { open = false; action() },
-            )
+            if (toggle != null) {
+                val (label, action) = toggle
+                DropdownMenuItem(
+                    text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
+                    onClick = { open = false; action() },
+                )
+            }
             if (uiState.isCustom) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.details_remove), style = MaterialTheme.typography.bodyLarge) },

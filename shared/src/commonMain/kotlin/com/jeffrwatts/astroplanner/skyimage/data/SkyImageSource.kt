@@ -147,7 +147,8 @@ private fun positionPart(center: EquatorialPosition): String {
 fun thumbnailsWithSurveyPictures(objects: List<DeepSkyObject>, photos: Map<String, String>): Map<String, String> {
     val byObject = photosByObjectId(objects, photos)
     return objects.mapNotNull { o ->
-        if (o.id in byObject) return@mapNotNull null
+        // Star fields are nearly black at thumbnail size: photometry targets show their drawn picture.
+        if (o.id in byObject || o.type.isPhotometry) return@mapNotNull null
         framedPictureUrl(EquatorialPosition(o.rightAscensionHours, o.declinationDegrees), o.frameArcmin, FramedPicture.THUMB)?.let { o.id to it }
     }.toMap() + byObject
 }

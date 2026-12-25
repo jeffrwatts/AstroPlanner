@@ -79,6 +79,8 @@ data class ObjectDetailsUiState(
     val notFound: Boolean = false,
     /** The object is Jupiter, which has a moons and Red Spot planner. */
     val isJupiter: Boolean = false,
+    /** The object can be hidden from Tonight: not a photometry target, which Tonight never lists. */
+    val canHide: Boolean = true,
     /** The user hid it from their lists (ADR 0027); the screen offers Unhide. */
     val isHidden: Boolean = false,
     /**
@@ -168,6 +170,7 @@ class ObjectDetailsViewModel(
                 else -> SkyObjectKind.PLANET
             },
             deepSkyType = dso?.type,
+            canHide = dso?.type?.isPhotometry != true,
             catalogId = dso?.id,
             isCustom = dso?.isCustom == true,
             designation = dso?.let { it.designation ?: it.designations.firstOrNull() ?: it.id },

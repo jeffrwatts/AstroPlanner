@@ -33,4 +33,13 @@ data class DeepSkyObject(
 /** Major axis, and minor axis when known, in arcminutes. */
 data class AngularSize(val majorArcmin: Double, val minorArcmin: Double? = null)
 
-enum class ObjectType { GALAXY, NEBULA, CLUSTER, STAR, OTHER }
+/**
+ * What an object is. The catalog's types come first; [VARIABLE_STAR] and [STANDARD_FIELD] are the
+ * photometry targets (ADR 0031), which have no catalog feed value.
+ */
+enum class ObjectType {
+    GALAXY, NEBULA, CLUSTER, STAR, OTHER, VARIABLE_STAR, STANDARD_FIELD;
+
+    /** A photometry target: timed or calibrated against, not framed. */
+    val isPhotometry: Boolean get() = this == VARIABLE_STAR || this == STANDARD_FIELD
+}

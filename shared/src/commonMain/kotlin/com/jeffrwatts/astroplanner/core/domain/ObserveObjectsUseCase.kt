@@ -5,6 +5,7 @@ import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
+import com.jeffrwatts.astroplanner.photometry.model.objectType
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
 import com.jeffrwatts.astroplanner.photometry.model.typeLabel
 import kotlinx.coroutines.flow.Flow
@@ -13,7 +14,7 @@ import kotlinx.coroutines.flow.combine
 /**
  * Every fixed object a screen can open by id: the catalog, the user's saved objects and the
  * photometry targets (ADR 0031). Photometry targets come as [DeepSkyObject]s of type
- * [ObjectType.STAR], so details, the field of view and My list treat them like any other object;
+ * [ObjectType.VARIABLE_STAR] or [ObjectType.STANDARD_FIELD], so details, the field of view and My list treat them like any other object;
  * what is particular to photometry is read from [PhotometryRepository] by id.
  */
 class ObserveObjectsUseCase(
@@ -34,7 +35,7 @@ fun PhotometryTarget.asSkyObject(): DeepSkyObject {
         name = name,
         rightAscensionHours = rightAscensionHours,
         declinationDegrees = declinationDegrees,
-        type = ObjectType.STAR,
+        type = kind.objectType,
         subType = typeLabel,
         constellation = constellation.name,
         constellationAbbreviation = constellation.abbreviation,
