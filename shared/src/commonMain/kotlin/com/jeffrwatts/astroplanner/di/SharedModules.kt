@@ -41,6 +41,8 @@ import com.jeffrwatts.astroplanner.jupiter.data.network.KtorJupiterFeedNetworkDa
 import com.jeffrwatts.astroplanner.objectdetails.ComputeObjectNightUseCase
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.mylist.MyListViewModel
+import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
+import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
 import com.jeffrwatts.astroplanner.skytonight.ComputeSkyTonightUseCase
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
@@ -118,6 +120,8 @@ internal val alignmentModule = module {
 
 internal val skyImageModule = module {
     single<SkyImageSource> { CdnSkyImageSource() }
+    // One planned time for every tab that shows the sky at a time.
+    single<PlanningTimeRepository> { InMemoryPlanningTimeRepository() }
 }
 
 internal val skyTonightModule = module {
@@ -126,10 +130,10 @@ internal val skyTonightModule = module {
 }
 
 internal val viewModelModule = module {
-    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), hidden = get(), computeSkyTonight = get()) }
+    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), hidden = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
-    viewModel { MyListViewModel(myList = get(), deepSkyObjects = get(), images = get(), equipment = get()) }
+    viewModel { MyListViewModel(myList = get(), deepSkyObjects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     // Created per object: the screen passes the object id.
     viewModel { (objectId: String) ->
         FieldOfViewViewModel(objectId, deepSkyObjects = get(), equipment = get(), skyImages = get(), myList = get())

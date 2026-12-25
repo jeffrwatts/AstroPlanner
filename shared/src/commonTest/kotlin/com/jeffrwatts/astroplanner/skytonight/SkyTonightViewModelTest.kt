@@ -11,6 +11,7 @@ import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
 import com.jeffrwatts.astroplanner.hidden.data.FakeHiddenObjectRepository
+import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,6 +53,7 @@ class SkyTonightViewModelTest {
     private val farSouth = DeepSkyObject("south", "Far south", 6.0, -80.0, ObjectType.OTHER, "", null)
 
     private val hidden = FakeHiddenObjectRepository()
+    private val planning = InMemoryPlanningTimeRepository()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -64,6 +66,7 @@ class SkyTonightViewModelTest {
         images = images,
         sites = sites,
         hidden = hidden,
+        planning = planning,
         computeSkyTonight = ComputeSkyTonightUseCase(),
         clock = clock,
         ticks = ticks,

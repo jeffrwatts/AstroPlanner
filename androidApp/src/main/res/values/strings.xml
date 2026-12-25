@@ -218,6 +218,8 @@
     <string name="tab_alignment">Alignment</string>
     <string name="my_list_title">My list</string>
     <string name="my_list_empty">Nothing saved yet. Open an object and tap the bookmark to save it here.</string>
+    <string name="my_list_rises">Rises %1$s</string>
+    <string name="my_list_never_rises">Doesn\'t rise</string>
     <string name="my_list_removed">%1$s removed from My list</string>
     <string name="my_list_remove">Remove</string>
     <string name="my_list_framing">Framing</string>
