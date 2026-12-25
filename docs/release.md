@@ -135,6 +135,7 @@ App: "Astro Planner (Island Skies)", bundle ID `com.islandskiesastro.astroplanne
    | `ASC_API_KEY_P8_BASE64` | secret | `base64 -i AuthKey_<id>.p8` |
    | `ASC_API_KEY_ID` | secret | the key's ID |
    | `ASC_API_ISSUER_ID` | secret | the issuer ID |
+   | `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` | secret | `base64 -i GoogleService-Info.plist`, from the Firebase iOS app (App Check with App Attest, ADR 0025) |
    | `APPLE_TEAM_ID` | variable | `QJ5B4B4J9U` |
 
 ### Renewals

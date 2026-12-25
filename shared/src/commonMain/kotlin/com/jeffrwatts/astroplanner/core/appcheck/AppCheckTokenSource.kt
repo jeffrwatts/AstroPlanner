@@ -9,7 +9,7 @@ internal interface AppCheckTokenSource {
     suspend fun token(): String?
 }
 
-/** For platforms without an attestation provider yet (iOS until App Attest is wired in). */
+/** When no attestation provider is configured: builds without Firebase config, and tests. */
 internal object NoAppCheckTokenSource : AppCheckTokenSource {
     override suspend fun token(): String? = null
 }

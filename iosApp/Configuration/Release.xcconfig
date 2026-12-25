@@ -6,3 +6,4 @@ PRODUCT_BUNDLE_IDENTIFIER = com.islandskiesastro.astroplanner.ios
 // "$()" keeps xcconfig from reading "//" as a comment.
 SENTRY_DSN = https:/$()/f63f155923eb3039ad4888a3817ef8f6@o4512619805605888.ingest.us.sentry.io/4512619822907392
 APP_ENVIRONMENT = release
+APP_ATTEST_ENVIRONMENT = production

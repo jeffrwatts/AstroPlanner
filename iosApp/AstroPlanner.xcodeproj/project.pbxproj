@@ -7,48 +7,21 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		E103458236BDC42778F7EA4E = {
-			isa = PBXBuildFile;
-			productRef = DED98B22FA5A49C2CCB5BFF4;
-		};
+		E103458236BDC42778F7EA4E /* KotlinMultiplatformLinkedPackage in Frameworks */ = {isa = PBXBuildFile; productRef = DED98B22FA5A49C2CCB5BFF4 /* KotlinMultiplatformLinkedPackage */; };
+		F1A0000000000000000000C1 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = F1A0000000000000000000B1 /* FirebaseCore */; };
+		F1A0000000000000000000C2 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = F1A0000000000000000000B2 /* FirebaseAppCheck */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		A10000000000000000000001 = {
-			isa = PBXFileReference;
-			explicitFileType = wrapper.application;
-			includeInIndex = 0;
-			path = AstroPlanner.app;
-			sourceTree = BUILT_PRODUCTS_DIR;
-		};
-		A10000000000000000000002 = {
-			isa = PBXFileReference;
-			lastKnownFileType = text.xcconfig;
-			path = Shared.xcconfig;
-			sourceTree = "<group>";
-		};
-		A10000000000000000000003 = {
-			isa = PBXFileReference;
-			lastKnownFileType = text.xcconfig;
-			path = Debug.xcconfig;
-			sourceTree = "<group>";
-		};
-		A10000000000000000000004 = {
-			isa = PBXFileReference;
-			lastKnownFileType = text.xcconfig;
-			path = Release.xcconfig;
-			sourceTree = "<group>";
-		};
-		A10000000000000000000005 = {
-			isa = PBXFileReference;
-			lastKnownFileType = text.plist.xml;
-			path = Info.plist;
-			sourceTree = "<group>";
-		};
+		A10000000000000000000001 /* AstroPlanner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AstroPlanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000002 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000003 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000004 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A20000000000000000000001 = {
+		A20000000000000000000001 /* AstroPlanner */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = AstroPlanner;
 			sourceTree = "<group>";
@@ -56,11 +29,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		A30000000000000000000001 = {
+		A30000000000000000000001 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E103458236BDC42778F7EA4E,
+				E103458236BDC42778F7EA4E /* KotlinMultiplatformLinkedPackage in Frameworks */,
+				F1A0000000000000000000C1 /* FirebaseCore in Frameworks */,
+				F1A0000000000000000000C2 /* FirebaseAppCheck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -70,27 +45,27 @@
 		A40000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
-				A20000000000000000000001,
-				A40000000000000000000003,
-				A10000000000000000000005,
-				A40000000000000000000002,
+				A20000000000000000000001 /* AstroPlanner */,
+				A40000000000000000000003 /* Configuration */,
+				A10000000000000000000005 /* Info.plist */,
+				A40000000000000000000002 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		A40000000000000000000002 = {
+		A40000000000000000000002 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A10000000000000000000001,
+				A10000000000000000000001 /* AstroPlanner.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		A40000000000000000000003 = {
+		A40000000000000000000003 /* Configuration */ = {
 			isa = PBXGroup;
 			children = (
-				A10000000000000000000002,
-				A10000000000000000000003,
-				A10000000000000000000004,
+				A10000000000000000000002 /* Shared.xcconfig */,
+				A10000000000000000000003 /* Debug.xcconfig */,
+				A10000000000000000000004 /* Release.xcconfig */,
 			);
 			path = Configuration;
 			sourceTree = "<group>";
@@ -98,41 +73,43 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A50000000000000000000001 = {
+		A50000000000000000000001 /* AstroPlanner */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A80000000000000000000002;
+			buildConfigurationList = A80000000000000000000002 /* Build configuration list for PBXNativeTarget "AstroPlanner" */;
 			buildPhases = (
-				326D4F324D2B020FB922258F,
-				A60000000000000000000001,
-				A30000000000000000000001,
-				A60000000000000000000002,
+				326D4F324D2B020FB922258F /* Compile Kotlin Framework */,
+				A60000000000000000000001 /* Sources */,
+				A30000000000000000000001 /* Frameworks */,
+				A60000000000000000000002 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A20000000000000000000001,
+				A20000000000000000000001 /* AstroPlanner */,
 			);
 			name = AstroPlanner;
 			packageProductDependencies = (
-				DED98B22FA5A49C2CCB5BFF4,
+				DED98B22FA5A49C2CCB5BFF4 /* KotlinMultiplatformLinkedPackage */,
+				F1A0000000000000000000B1 /* FirebaseCore */,
+				F1A0000000000000000000B2 /* FirebaseAppCheck */,
 			);
 			productName = AstroPlanner;
-			productReference = A10000000000000000000001;
+			productReference = A10000000000000000000001 /* AstroPlanner.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		A70000000000000000000001 = {
+		A70000000000000000000001 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2730;
 				LastUpgradeCheck = 2730;
 			};
-			buildConfigurationList = A80000000000000000000001;
+			buildConfigurationList = A80000000000000000000001 /* Build configuration list for PBXProject "AstroPlanner" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -142,20 +119,21 @@
 			mainGroup = A40000000000000000000001;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				8201A23F6AF7C9B33AC5DC0C,
+				8201A23F6AF7C9B33AC5DC0C /* XCLocalSwiftPackageReference "KotlinMultiplatformLinkedPackage" */,
+				F1A0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
-			productRefGroup = A40000000000000000000002;
+			productRefGroup = A40000000000000000000002 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A50000000000000000000001,
+				A50000000000000000000001 /* AstroPlanner */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		A60000000000000000000002 = {
+		A60000000000000000000002 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -165,7 +143,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		326D4F324D2B020FB922258F = {
+		326D4F324D2B020FB922258F /* Compile Kotlin Framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -187,7 +165,7 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A60000000000000000000001 = {
+		A60000000000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -197,9 +175,9 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		A90000000000000000000001 = {
+		A90000000000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A10000000000000000000003;
+			baseConfigurationReference = A10000000000000000000003 /* Debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -223,9 +201,9 @@
 			};
 			name = Debug;
 		};
-		A90000000000000000000002 = {
+		A90000000000000000000002 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A10000000000000000000004;
+			baseConfigurationReference = A10000000000000000000004 /* Release.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -243,9 +221,9 @@
 			};
 			name = Release;
 		};
-		A90000000000000000000003 = {
+		A90000000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A10000000000000000000003;
+			baseConfigurationReference = A10000000000000000000003 /* Debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -268,9 +246,9 @@
 			};
 			name = Debug;
 		};
-		A90000000000000000000004 = {
+		A90000000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A10000000000000000000004;
+			baseConfigurationReference = A10000000000000000000004 /* Release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -296,20 +274,20 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A80000000000000000000001 = {
+		A80000000000000000000001 /* Build configuration list for PBXProject "AstroPlanner" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A90000000000000000000001,
-				A90000000000000000000002,
+				A90000000000000000000001 /* Debug */,
+				A90000000000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A80000000000000000000002 = {
+		A80000000000000000000002 /* Build configuration list for PBXNativeTarget "AstroPlanner" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A90000000000000000000003,
-				A90000000000000000000004,
+				A90000000000000000000003 /* Debug */,
+				A90000000000000000000004 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -317,18 +295,39 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		8201A23F6AF7C9B33AC5DC0C = {
+		8201A23F6AF7C9B33AC5DC0C /* XCLocalSwiftPackageReference "KotlinMultiplatformLinkedPackage" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = KotlinMultiplatformLinkedPackage;
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		F1A0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
-		DED98B22FA5A49C2CCB5BFF4 = {
+		DED98B22FA5A49C2CCB5BFF4 /* KotlinMultiplatformLinkedPackage */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KotlinMultiplatformLinkedPackage;
 		};
+		F1A0000000000000000000B1 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1A0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		F1A0000000000000000000B2 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1A0000000000000000000A1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
 /* End XCSwiftPackageProductDependency section */
 	};
-	rootObject = A70000000000000000000001;
+	rootObject = A70000000000000000000001 /* Project object */;
 }
