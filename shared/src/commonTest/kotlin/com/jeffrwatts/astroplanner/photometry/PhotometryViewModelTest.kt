@@ -87,7 +87,7 @@ class PhotometryViewModelTest {
         assertNull(first.rises)
         assertNotNull(first.transit)
         assertEquals("δ Scuti variable · Monoceros (Mon)", first.description)
-        assertEquals("https://storage.googleapis.com/astroplanner-sky-images/dss2color/thumb/30arcmin/103.0204_-8.2003.jpg", first.thumbnailUrl)
+        assertEquals(PhotometryKind.VARIABLE, first.kind)
         assertEquals("mpuma", second.id)
         assertTrue(!second.isUp && second.rises != null)
         assertNotNull(vm.uiState.value.nightView)

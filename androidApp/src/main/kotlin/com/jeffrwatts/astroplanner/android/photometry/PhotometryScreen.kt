@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.android.photometry
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,14 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.ui.AltitudeText
@@ -55,13 +54,10 @@ import com.jeffrwatts.astroplanner.android.ui.NightDatePicker
 import com.jeffrwatts.astroplanner.android.ui.NightHeader
 import com.jeffrwatts.astroplanner.android.ui.NightHeaderActions
 import com.jeffrwatts.astroplanner.android.ui.at
-import com.jeffrwatts.astroplanner.android.ui.defaultPicture
-import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.photometry.PhotometryRow
 import com.jeffrwatts.astroplanner.photometry.PhotometryUiState
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
-import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinTimeZone
@@ -168,14 +164,9 @@ private fun TargetRow(row: PhotometryRow, zone: ZoneId?, onClick: () -> Unit) {
             .alpha(if (row.position != null && !row.isUp) 0.6f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val fallback = painterResource(defaultPicture(SkyObjectKind.DEEP_SKY, ObjectType.STAR))
-        AsyncImage(
-            model = row.thumbnailUrl,
+        Image(
+            painterResource(row.kind.picture),
             contentDescription = null,
-            placeholder = fallback,
-            error = fallback,
-            fallback = fallback,
-            contentScale = ContentScale.Crop,
             modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
         )
         Spacer(Modifier.width(12.dp))
@@ -209,6 +200,13 @@ private fun TargetRow(row: PhotometryRow, zone: ZoneId?, onClick: () -> Unit) {
     }
 }
 
+/** A drawn picture per kind: a star over a light curve, or a field with its standards circled. */
+private val PhotometryKind.picture: Int
+    get() = when (this) {
+        PhotometryKind.VARIABLE -> R.drawable.ic_default_variable_star
+        PhotometryKind.STANDARD_FIELD -> R.drawable.ic_default_star_field
+    }
+
 @Preview
 @Composable
 private fun PhotometryScreenPreview() {
@@ -216,8 +214,8 @@ private fun PhotometryScreenPreview() {
         PhotometryScreen(
             PhotometryUiState(
                 rows = listOf(
-                    PhotometryRow("atoj1030204082002", "ATO J103.0204-08.2002", "δ Scuti variable · Monoceros (Mon)", PhotometryKind.VARIABLE, null),
-                    PhotometryRow("sa98", "SA 98", "Landolt standard field · Monoceros (Mon)", PhotometryKind.STANDARD_FIELD, null),
+                    PhotometryRow("atoj1030204082002", "ATO J103.0204-08.2002", "δ Scuti variable · Monoceros (Mon)", PhotometryKind.VARIABLE),
+                    PhotometryRow("sa98", "SA 98", "Landolt standard field · Monoceros (Mon)", PhotometryKind.STANDARD_FIELD),
                 ),
                 showFields = true,
             ),

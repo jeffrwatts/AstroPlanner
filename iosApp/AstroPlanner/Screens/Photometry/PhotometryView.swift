@@ -103,10 +103,13 @@ private struct PhotometryRowView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            let fallback = Image(defaultPictureName(kind: .deepSky, deepSkyType: .star)).resizable().scaledToFill()
-            RemoteImage(url: row.thumbnailUrl) { fallback }
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+            // Drawn pictures rather than survey thumbnails, which are nearly black at this size.
+            Image(row.kind == .variable ? "TypeVariableStar" : "TypeStarField")
+                .resizable()
+                .scaledToFill()
                 .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name).font(.headline)
                 Text(row.description_).font(.subheadline).foregroundStyle(.secondary)

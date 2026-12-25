@@ -3,7 +3,6 @@ package com.jeffrwatts.astroplanner.photometry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.astro.Constellations
-import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyPosition
@@ -14,8 +13,6 @@ import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
 import com.jeffrwatts.astroplanner.photometry.model.typeLabel
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
-import com.jeffrwatts.astroplanner.skyimage.data.FramedPicture
-import com.jeffrwatts.astroplanner.skyimage.data.framedPictureUrl
 import com.jeffrwatts.astroplanner.skytonight.ComputeSkyTonightUseCase
 import com.jeffrwatts.astroplanner.skytonight.NightView
 import com.jeffrwatts.astroplanner.skytonight.Nights
@@ -43,9 +40,8 @@ data class PhotometryRow(
     val name: String,
     /** "δ Scuti variable · Monoceros (Mon)", "Landolt standard field · Orion (Ori)". */
     val description: String,
+    /** Which drawn picture the row shows: survey thumbnails of star fields are nearly black at row size. */
     val kind: PhotometryKind,
-    /** The survey thumbnail, framed to the target. */
-    val thumbnailUrl: String?,
     /** Where it is at the time shown; null without a location. */
     val position: SkyPosition? = null,
     /** Its transit during the night shown. */
@@ -138,7 +134,6 @@ class PhotometryViewModel(
                 name = target.name,
                 description = "${target.typeLabel} · ${constellation.name} (${constellation.abbreviation})",
                 kind = target.kind,
-                thumbnailUrl = framedPictureUrl(EquatorialPosition(target.rightAscensionHours, target.declinationDegrees), target.frameArcmin, FramedPicture.THUMB),
             )
             location ?: return row
             val sky = SkyTarget.Fixed(target.rightAscensionHours, target.declinationDegrees)
