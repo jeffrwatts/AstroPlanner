@@ -11,7 +11,7 @@ internal class FakeObjectImageRepository(urls: Map<String, String> = emptyMap())
     var refreshCount = 0
         private set
 
-    override fun observeImageUrl(objectId: String): Flow<String?> = urls.map { it[objectId] }
+    override fun observeImageUrls(): Flow<Map<String, String>> = urls
 
     override fun observeThumbnailUrls(): Flow<Map<String, String>> = urls.map { all -> all.mapValues { (_, url) -> "$url?thumb" } }
 
