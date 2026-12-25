@@ -82,14 +82,10 @@ struct MyListView: View {
                     List {
                         ForEach(rows, id: \.id) { row in
                             Button {
-                                // A framing opens straight into the field of view, restored; an object
-                                // opens its details at the time shown, as from Tonight.
-                                if row.isFraming {
-                                    open(.fieldOfView(objectId: row.objectId))
-                                } else {
-                                    let millis = state?.nightView?.time.toEpochMilliseconds() ?? Int64(Date().timeIntervalSince1970 * 1000)
-                                    open(.objectDetails(objectId: row.objectId, openedAtMillis: millis))
-                                }
+                                // Every entry opens its details at the time shown, as from Tonight, framed
+                                // or not; Field of view is one tap from there.
+                                let millis = state?.nightView?.time.toEpochMilliseconds() ?? Int64(Date().timeIntervalSince1970 * 1000)
+                                open(.objectDetails(objectId: row.objectId, openedAtMillis: millis))
                             } label: {
                                 MyListRowView(row: row, zoneId: state?.timeZoneId)
                             }

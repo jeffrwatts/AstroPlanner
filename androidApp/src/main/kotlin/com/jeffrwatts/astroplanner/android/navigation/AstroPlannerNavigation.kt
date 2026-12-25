@@ -167,7 +167,6 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         MyListRoute(
             onOpenSettings = openSettings,
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
-            onOpenFraming = { id -> stack.add(FieldOfViewKey(id)) },
         )
     }
     entry<PolarAlignmentKey> {
