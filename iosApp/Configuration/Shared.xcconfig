@@ -18,6 +18,9 @@ CODE_SIGN_STYLE = Automatic
 // doesn't hold each build for the export-compliance question.
 INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
 
+// App Attest (Firebase App Check). APP_ATTEST_ENVIRONMENT is set per configuration.
+CODE_SIGN_ENTITLEMENTS = Configuration/AstroPlanner.entitlements
+
 // Local overrides (not committed), e.g. another DEVELOPMENT_TEAM. Simulator builds need no team.
 #include? "Local.xcconfig"
 

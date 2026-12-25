@@ -47,7 +47,7 @@ Skies)", bundle ID `com.islandskiesastro.astroplanner.ios`. A record's bundle ID
   shows only in the Actions tab until #33 (release alerts) is done.
 - The distribution certificate expires on 2027-12-25 and the profile with it; the Apple Developer
   membership renews on 2027-03-15. Renewing either means updating the environment's secrets.
-- Lookups need App Check on iOS (ADR 0025) before they work in TestFlight builds; that follows
-  separately.
+- Lookups use App Check with App Attest (ADR 0025, amended); the workflow writes the Firebase
+  config from the environment's `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64`.
 - Crash reports from iOS release builds need their dSYMs in Sentry; the export uploads symbols to
   Apple only, and a Sentry upload step can follow.
