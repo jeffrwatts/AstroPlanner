@@ -1,6 +1,7 @@
 #include "Shared.xcconfig"
 
-PRODUCT_BUNDLE_IDENTIFIER = com.jeffrwatts.astroplanner
+// The App Store Connect record "Astro Planner (Island Skies)" was created with this id; it cannot change.
+PRODUCT_BUNDLE_IDENTIFIER = com.islandskiesastro.astroplanner.ios
 // Not a secret: the DSN only says where to send reports and ships inside the app (as on Android).
 // "$()" keeps xcconfig from reading "//" as a comment.
 SENTRY_DSN = https:/$()/f63f155923eb3039ad4888a3817ef8f6@o4512619805605888.ingest.us.sentry.io/4512619822907392

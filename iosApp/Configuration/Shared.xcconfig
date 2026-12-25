@@ -4,11 +4,21 @@
 PRODUCT_NAME = AstroPlanner
 // Matches Android's versionName (gradle.properties: astroplanner.versionName).
 MARKETING_VERSION = 2.0.0
-// 1 marks a local build ("2.0.0 (dev)" in Settings, LOCAL_BUILD_NUMBER in :shared); CI will set it.
+// 1 marks a local build ("2.0.0 (dev)" in Settings, LOCAL_BUILD_NUMBER in :shared); the TestFlight
+// release sets it from the run number (release-testflight.yml).
 CURRENT_PROJECT_VERSION = 1
 
-// Your Apple developer team, for running on a device: set it in Local.xcconfig (not committed),
-// e.g. DEVELOPMENT_TEAM = ABCDE12345. Simulator builds need none.
+// The Apple developer team (an individual account). Not secret: it is in every signed build.
+DEVELOPMENT_TEAM = QJ5B4B4J9U
+// Xcode manages signing for local device builds. The TestFlight release switches to manual
+// signing with its own certificate and profile through Local.xcconfig.
+CODE_SIGN_STYLE = Automatic
+
+// The app uses only standard HTTPS, which is exempt from US export rules, so App Store Connect
+// doesn't hold each build for the export-compliance question.
+INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
+
+// Local overrides (not committed), e.g. another DEVELOPMENT_TEAM. Simulator builds need no team.
 #include? "Local.xcconfig"
 
 // :shared builds iosSimulatorArm64 only (no Intel simulator target), so Intel simulators are left out.
