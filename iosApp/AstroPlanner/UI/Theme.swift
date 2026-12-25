@@ -7,6 +7,8 @@ enum SkyColors {
     static let setting = Color(red: 1, green: 0xA0 / 255, blue: 0x40 / 255)
     /// Altitude chart: the object in warm orange, the Moon in cool blue.
     static let objectTrack = Color(red: 1, green: 0xA0 / 255, blue: 0x40 / 255)
+    /// A variable star's predicted maximum or minimum, in the light-curve blue of its picture.
+    static let predictedEvent = Color(red: 0x7F / 255, green: 0xD4 / 255, blue: 1)
     static let moonTrack = Color(red: 0x90 / 255, green: 0xB8 / 255, blue: 0xE0 / 255)
     static let accent = Color(red: 0x9C / 255, green: 0xC9 / 255, blue: 1)
 }

@@ -93,7 +93,7 @@ struct ObjectDetailsView: View {
         .animation(.default, value: state?.removedFromMyList)
         .fullScreenCover(isPresented: $chartFullScreen) {
             if let state, let night = state.night, let zoneId = state.timeZoneId {
-                FullScreenChart(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time)
+                FullScreenChart(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, photometry: state.photometry)
             }
         }
         .task {
@@ -152,7 +152,7 @@ struct ObjectDetailsView: View {
     @ViewBuilder
     private func night(_ state: ObjectDetailsUiState, fillHeight: Bool) -> some View {
         if let night = state.night, let zoneId = state.timeZoneId {
-            NightSection(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, fillHeight: fillHeight, onExpand: { chartFullScreen = true })
+            NightSection(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, photometry: state.photometry, fillHeight: fillHeight, onExpand: { chartFullScreen = true })
         } else if state.needsLocation {
             Text("No position yet. Allow location access, or choose a saved site.").font(.body)
         }
@@ -273,6 +273,14 @@ private struct AboutSection: View {
             if let size = state.sizeText {
                 fact("Size", size)
             }
+            if let p = state.photometry {
+                if let period = p.periodText { fact("Period", period) }
+                if let range = p.rangeText { fact("Range", range) }
+                if p.starCount > 0 {
+                    fact(p.kind == .standardField ? "Standard stars" : "Comparison stars", "\(p.starCount) · \(p.bands.joined(separator: " "))")
+                }
+                fact("AAVSO chart", p.chartId)
+            }
             if let c = state.coordinates {
                 let ra = CoordinatesKt.formatRightAscension(hours: c.rightAscensionHours)
                 let dec = CoordinatesKt.formatDeclination(degrees: c.declinationDegrees)
@@ -356,6 +364,7 @@ private struct NightSection: View {
     let night: ObjectNight
     let clock: SkyClock
     let shownTime: KotlinInstant?
+    let photometry: PhotometryDetails?
     /// Landscape: the chart takes whatever height the summary leaves, so the whole night fits.
     var fillHeight = false
     let onExpand: () -> Void
@@ -373,26 +382,58 @@ private struct NightSection: View {
                 Text(moonText(night.moon, clock)).font(.body)
             }
             Text("Transit \(clock.time(night.transit)) (alt \(Int(night.transitAltitudeDegrees.rounded()))°)").font(.body)
+            if let photometry, let kind = photometry.eventKind {
+                PredictedEvents(photometry: photometry, kind: kind, clock: clock).padding(.top, 6)
+            }
             ZStack(alignment: .topTrailing) {
-                NightAltitudeChart(night: night, clock: clock, shownTime: shownTime, showEvents: false)
+                NightAltitudeChart(night: night, clock: clock, shownTime: shownTime, showEvents: false, photometry: photometry)
                     .frame(minHeight: fillHeight ? 120 : 280, maxHeight: fillHeight ? .infinity : 280)
                     .accessibilityLabel("Altitude of \(name) and the Moon through the night")
                 Button(action: onExpand) { Image(systemName: "arrow.up.left.and.arrow.down.right").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Show the chart full screen")
             }
             .padding(.top, 6)
-            Legend(name: name)
+            Legend(name: name, predicted: photometry?.eventKind)
+        }
+    }
+}
+
+/// A variable's predicted maxima or minima during the night: time, uncertainty and altitude.
+/// Those below the horizon are listed too, dimmed, so the cadence is clear.
+private struct PredictedEvents: View {
+    let photometry: PhotometryDetails
+    let kind: EventKind
+    let clock: SkyClock
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(kind == .maximum ? "Predicted maxima" : "Predicted minima").font(.headline)
+            if photometry.events.isEmpty {
+                Text("None in the dark tonight").font(.body)
+            }
+            ForEach(Array(photometry.events.enumerated()), id: \.offset) { _, event in
+                Text("\(clock.time(event.time)) \(event.uncertaintyText) · alt \(Int(event.altitudeDegrees.rounded()))°")
+                    .font(.body)
+                    .foregroundStyle(event.altitudeDegrees > 0 ? .primary : .secondary)
+            }
         }
     }
 }
 
 private struct Legend: View {
     let name: String
+    var predicted: EventKind? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             item(SkyColors.objectTrack, name)
             item(SkyColors.moonTrack, "Moon")
+            if let predicted {
+                HStack(spacing: 8) {
+                    Circle().fill(SkyColors.predictedEvent).frame(width: 10, height: 10).frame(width: 20)
+                    Text(predicted == .maximum ? "Predicted maximum" : "Predicted minimum").font(.subheadline)
+                }
+            }
         }
     }
 
@@ -411,13 +452,14 @@ private struct FullScreenChart: View {
     let night: ObjectNight
     let clock: SkyClock
     let shownTime: KotlinInstant?
+    let photometry: PhotometryDetails?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading) {
-                NightAltitudeChart(night: night, clock: clock, shownTime: shownTime, showEvents: true)
-                Legend(name: name)
+                NightAltitudeChart(night: night, clock: clock, shownTime: shownTime, showEvents: true, photometry: photometry)
+                Legend(name: name, predicted: photometry?.eventKind)
             }
             .padding()
             .navigationTitle(name)
@@ -442,6 +484,8 @@ struct NightAltitudeChart: View {
     let clock: SkyClock
     let shownTime: KotlinInstant?
     let showEvents: Bool
+    /// A variable's predicted maxima or minima, dotted on the track; labeled with [showEvents].
+    var photometry: PhotometryDetails? = nil
 
     private struct Point: Identifiable {
         let id: Int
@@ -485,6 +529,27 @@ struct NightAltitudeChart: View {
                         .foregroundStyle(.white.opacity(0.4))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 4]))
                         .annotation(position: .bottom) { Text(clock.time(crossing.time)).font(.caption2) }
+                }
+            }
+            if let photometry {
+                let label = photometry.eventKind == .minimum ? "Min" : "Max"
+                ForEach(Array(photometry.events.enumerated()), id: \.offset) { i, event in
+                    if showEvents {
+                        // Labels sit just above the time axis, alternating height so neighbours don't overlap.
+                        let labelAltitude = i % 2 == 0 ? -80.0 : -68.0
+                        RuleMark(x: .value("Predicted", event.time.date), yStart: .value("Label", labelAltitude + 6), yEnd: .value("Altitude", event.altitudeDegrees))
+                            .foregroundStyle(SkyColors.predictedEvent.opacity(0.6))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 4]))
+                        PointMark(x: .value("Predicted", event.time.date), y: .value("Label", labelAltitude))
+                            .opacity(0)
+                            .annotation(position: .overlay) {
+                                Text("\(label) \(clock.time(event.time))").font(.caption2).foregroundStyle(SkyColors.predictedEvent).fixedSize()
+                            }
+                    }
+                    PointMark(x: .value("Predicted", event.time.date), y: .value("Altitude", event.altitudeDegrees))
+                        .symbol {
+                            Circle().fill(SkyColors.predictedEvent).frame(width: 9, height: 9).overlay(Circle().stroke(.black, lineWidth: 1.5))
+                        }
                 }
             }
             if let shownTime, shownTime.date >= start, shownTime.date <= end {

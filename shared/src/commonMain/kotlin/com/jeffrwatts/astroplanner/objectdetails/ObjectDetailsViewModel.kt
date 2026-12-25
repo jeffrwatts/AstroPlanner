@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
+import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
+import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
+import com.jeffrwatts.astroplanner.photometry.details
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.image.data.photosByObjectId
 import androidx.lifecycle.ViewModel
@@ -102,6 +105,8 @@ data class ObjectDetailsUiState(
     val equipmentSetups: List<SetupOption> = emptyList(),
     /** AstroBin's image search for the object, to see how others have photographed it. */
     val astroBinUrl: String? = null,
+    /** A photometry target's predicted events, chart and stars (ADR 0031); null for other objects. */
+    val photometry: PhotometryDetails? = null,
 ) {
     /** The More menu has something to offer; an unsaved photometry target has nothing to hide, rename or delete. */
     val hasMoreActions: Boolean get() = isOnMyList || isHidden || canHide || isCustom
@@ -128,6 +133,7 @@ class ObjectDetailsViewModel(
     private val myList: MyListRepository,
     equipment: EquipmentRepository,
     private val computeObjectNight: ComputeObjectNightUseCase,
+    photometry: PhotometryRepository,
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
@@ -140,6 +146,11 @@ class ObjectDetailsViewModel(
 
     /** The item [removeFromMyList] took away, kept for Undo until the screen has shown it. */
     private val removedItem = MutableStateFlow<MyListItem?>(null)
+
+    /** This object as a photometry target, with its chart's stars; null for other objects. */
+    private val photometryTarget = combine(photometry.observeTargets(), photometry.observeComparisonStars(objectId)) { targets, stars ->
+        targets.firstOrNull { it.id == objectId }?.let { it to stars }
+    }
 
     val uiState: StateFlow<ObjectDetailsUiState> = combine(
         sites.observeActiveSite(),
@@ -204,6 +215,10 @@ class ObjectDetailsViewModel(
             equipmentSetups = curation.setups.map { SetupOption(it.id, it.name) },
             astroBinUrl = AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso)),
         )
+    }.combine(combine(photometryTarget, sites.observeActiveSite(), ::Pair)) { state, (target, site) ->
+        target ?: return@combine state
+        val (t, stars) = target
+        state.copy(photometry = t.details(stars, state.night?.chartStart, state.night?.chartEnd, site.location))
     }.flowOn(computeDispatcher)
         .combine(nameProblem) { state, problem -> state.copy(nameProblem = problem) }
         .combine(removedItem) { state, removed -> state.copy(removedFromMyList = removed != null) }
