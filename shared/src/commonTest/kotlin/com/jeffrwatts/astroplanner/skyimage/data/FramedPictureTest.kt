@@ -40,4 +40,12 @@ class FramedPictureTest {
         assertEquals("https://photos.test/jupiter", thumbnails["jupiter"], "photos of the Moon and planets are kept")
         assertNull(thumbnails["custom-ugc1810"], "a saved lookup has no frame, so it keeps its drawn picture")
     }
+
+    @Test
+    fun photometryTargetsKeepTheirDrawnPicture() {
+        val field = DeepSkyObject("sa98", "SA 98", 6.8666667, -0.33, ObjectType.STANDARD_FIELD, "Landolt standard field", null, frameArcmin = 30)
+        val variable = field.copy(id = "mpuma", type = ObjectType.VARIABLE_STAR)
+
+        assertEquals(emptyMap(), thumbnailsWithSurveyPictures(listOf(field, variable), emptyMap()))
+    }
 }

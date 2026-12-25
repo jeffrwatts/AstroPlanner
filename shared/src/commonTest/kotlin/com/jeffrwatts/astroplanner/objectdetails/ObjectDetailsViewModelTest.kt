@@ -2,6 +2,8 @@ package com.jeffrwatts.astroplanner.objectdetails
 
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
 import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.astro.GeoLocation
@@ -181,6 +183,18 @@ class ObjectDetailsViewModelTest {
 
         vm.unhide()
         assertFalse(vm.uiState.value.isHidden)
+    }
+
+    @Test
+    fun aPhotometryTargetCannotBeHiddenFromTonight() = runTest {
+        photometry.targets.value = listOf(
+            PhotometryTarget("sa98", "SA 98", PhotometryKind.STANDARD_FIELD, 6.8666667, -0.33, 30, chartId = "X43505SJE"),
+        )
+
+        val target = newViewModel("sa98").uiState.value
+        assertEquals(ObjectType.STANDARD_FIELD, target.deepSkyType)
+        assertFalse(target.canHide)
+        assertTrue(newViewModel("m42").uiState.value.canHide)
     }
 
     @Test

@@ -10,6 +10,8 @@ func defaultPictureName(kind: SkyObjectKind?, deepSkyType: ObjectType?) -> Strin
         case .galaxy: return "TypeGalaxy"
         case .nebula: return "TypeNebula"
         case .cluster: return "TypeCluster"
+        case .variableStar: return "TypeVariableStar"
+        case .standardField: return "TypeStarField"
         default: return "TypeStar"
         }
     }

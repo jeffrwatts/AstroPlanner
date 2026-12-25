@@ -52,5 +52,7 @@ fun defaultPicture(kind: SkyObjectKind, deepSkyType: ObjectType?): Int = when (k
         ObjectType.NEBULA -> R.drawable.ic_default_nebula
         ObjectType.CLUSTER -> R.drawable.ic_default_cluster
         ObjectType.STAR, ObjectType.OTHER, null -> R.drawable.ic_default_star
+        ObjectType.VARIABLE_STAR -> R.drawable.ic_default_variable_star
+        ObjectType.STANDARD_FIELD -> R.drawable.ic_default_star_field
     }
 }

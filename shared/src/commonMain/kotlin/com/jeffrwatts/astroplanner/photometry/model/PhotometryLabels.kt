@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.photometry.model
 
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+
 /** What kind of target it is, in words: "δ Scuti variable", "Landolt standard field". */
 val PhotometryTarget.typeLabel: String
     get() = when (kind) {
@@ -22,3 +24,10 @@ internal fun variableTypeLabel(code: String?): String {
         else -> "Variable star ($type)"
     }
 }
+
+/** The object type a target is shown as elsewhere in the app: in My list, details and pictures. */
+val PhotometryKind.objectType: ObjectType
+    get() = when (this) {
+        PhotometryKind.VARIABLE -> ObjectType.VARIABLE_STAR
+        PhotometryKind.STANDARD_FIELD -> ObjectType.STANDARD_FIELD
+    }
