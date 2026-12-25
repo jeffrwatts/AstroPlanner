@@ -59,7 +59,19 @@ struct SkyTonightView: View {
             let clock = SkyClock(zoneId: zoneId)
             VStack(spacing: 0) {
                 // Fixed above the list: only the list scrolls.
-                NightHeader(state: state, clock: clock, viewModel: viewModel, onPickDate: { pickingDate = true })
+                if let view = state.nightView {
+                    NightHeader(
+                        view: view,
+                        zoneId: zoneId,
+                        actions: NightHeaderActions(
+                            shiftNights: { viewModel.shiftNights(nights: $0) },
+                            scrubNight: { viewModel.scrubNight(fraction: $0) },
+                            showTonight: { viewModel.showTonight() },
+                            returnToNow: { viewModel.returnToNow() }
+                        ),
+                        onPickDate: { pickingDate = true }
+                    )
+                }
                 if searchOpen { SearchField(query: state.searchQuery, onChange: { viewModel.setSearchQuery(query: $0) }) }
                 Divider()
                 List {
@@ -162,80 +174,6 @@ private func eveningDate(_ state: SkyTonightUiState, zoneId: String) -> Kotlinx_
     return state.eveningDate(zone: Kotlinx_datetimeTimeZone.companion.of(zoneId: zoneId), now: now)
 }
 
-/// ◀ date ▶ with a Tonight / Live / Now button, the Moon for the night, and at night or while
-/// planning, the dusk-to-dawn slider with the time shown.
-private struct NightHeader: View {
-    let state: SkyTonightUiState
-    let clock: SkyClock
-    let viewModel: SkyTonightViewModel
-    let onPickDate: () -> Void
-
-    var body: some View {
-        if let sky = state.sky, let time = state.time, let zoneId = state.timeZoneId {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Button { viewModel.shiftNights(nights: -1) } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel("Previous night")
-                    Button(action: onPickDate) {
-                        Text(dayText(eveningDate(state, zoneId: zoneId))).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .foregroundStyle(.primary)
-                    .accessibilityHint("Pick a date")
-                    Button { viewModel.shiftNights(nights: 1) } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel("Next night")
-                    modeButton(sky: sky)
-                }
-                HStack(spacing: 8) {
-                    MoonPhaseView(phase: sky.moon.phase).frame(width: 22, height: 22)
-                    Text(moonText(sky.moon, clock)).font(.body)
-                }
-                if let night = sky.night {
-                    if state.nightProgress != nil || !state.isLive {
-                        HStack(spacing: 8) {
-                            Text(clock.time(night.darkStart)).font(.caption).foregroundStyle(.secondary)
-                            Slider(
-                                value: Binding(
-                                    get: { Double(state.nightProgress?.floatValue ?? 0) },
-                                    set: { viewModel.scrubNight(fraction: Float($0)) }
-                                )
-                            )
-                            .accessibilityValue(clock.shownTime(time))
-                            Text(clock.time(night.darkEnd)).font(.caption).foregroundStyle(.secondary)
-                            Text(clock.shownTime(time)).font(.headline).monospacedDigit().lineLimit(1)
-                        }
-                    }
-                } else {
-                    Text("No astronomical darkness").font(.body)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
-        }
-    }
-
-    @ViewBuilder
-    private func modeButton(sky: SkyTonight) -> some View {
-        if !state.isLive {
-            Button("Now") { viewModel.returnToNow() }.buttonStyle(.bordered)
-        } else if state.nightProgress != nil {
-            Button("Live") {}.buttonStyle(.borderedProminent).allowsHitTesting(false)
-        } else if sky.night != nil {
-            Button("Tonight") { viewModel.showTonight() }.buttonStyle(.bordered)
-        }
-    }
-
-    private func dayText(_ date: Kotlinx_datetimeLocalDate) -> String {
-        var components = DateComponents()
-        components.year = Int(date.year)
-        components.month = Int(date.month.ordinal) + 1
-        components.day = Int(date.day)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = clock.zone
-        guard let day = calendar.date(from: components) else { return "" }
-        return clock.format(day, "EEE, MMM d")
-    }
-}
-
 private struct SearchField: View {
     let query: String
     let onChange: (String) -> Void
@@ -307,18 +245,9 @@ private struct ObjectRow: View {
         }
     }
 
-    /// "Alt 34° ▲", the marker green when rising and orange when setting.
-    private var altitude: some View {
-        let rising = item.position.isRising
-        let degrees = Int(item.position.altitudeDegrees.rounded())
-        return (Text("Alt \(degrees)°").font(.headline) + Text(rising ? " ▲" : " ▼").font(.headline).foregroundColor(rising ? SkyColors.rising : SkyColors.setting))
-            .accessibilityLabel("Altitude \(degrees)°, \(rising ? "rising" : "setting")")
-    }
+    private var altitude: some View { AltitudeLabel(position: item.position) }
 
-    private var azimuth: some View {
-        let azimuth = item.position.azimuthDegrees
-        return Text("Az \(DirectionsKt.wholeAzimuth(azimuthDegrees: azimuth))° \(DirectionsKt.compassPoint(azimuthDegrees: azimuth))").font(.subheadline)
-    }
+    private var azimuth: some View { AzimuthLabel(position: item.position) }
 }
 
 private struct EmptyListText: View {
@@ -339,42 +268,6 @@ private struct EmptyListText: View {
         }
         .font(.body)
         .padding(.vertical, 24)
-    }
-}
-
-/// Picks the evening of a night to plan.
-private struct NightDatePicker: View {
-    let zoneId: String
-    let onSelect: (Kotlinx_datetimeLocalDate) -> Void
-    @State private var date: Date
-    @Environment(\.dismiss) private var dismiss
-
-    init(initial: Kotlinx_datetimeLocalDate, zoneId: String, onSelect: @escaping (Kotlinx_datetimeLocalDate) -> Void) {
-        self.zoneId = zoneId
-        self.onSelect = onSelect
-        var components = DateComponents()
-        components.year = Int(initial.year)
-        components.month = Int(initial.month.ordinal) + 1
-        components.day = Int(initial.day)
-        _date = State(initialValue: Calendar.current.date(from: components) ?? Date())
-    }
-
-    var body: some View {
-        NavigationStack {
-            DatePicker("Night of", selection: $date, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .padding()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
-                            onSelect(Kotlinx_datetimeLocalDate(year: Int32(c.year ?? 2000), month: Int32(c.month ?? 1), day: Int32(c.day ?? 1)))
-                            dismiss()
-                        }
-                    }
-                }
-        }
     }
 }
 

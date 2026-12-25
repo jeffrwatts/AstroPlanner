@@ -164,10 +164,9 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         )
     }
     entry<MyListKey> {
-        // Opened for now: the list has no night or time of its own.
         MyListRoute(
             onOpenSettings = openSettings,
-            onOpenObject = { id -> stack.add(ObjectDetailsKey(id, Clock.System.now().toEpochMilliseconds())) },
+            onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
             onOpenFraming = { id -> stack.add(FieldOfViewKey(id)) },
         )
     }
