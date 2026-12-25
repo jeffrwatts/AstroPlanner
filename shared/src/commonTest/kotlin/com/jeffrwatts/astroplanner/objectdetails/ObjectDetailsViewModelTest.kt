@@ -136,6 +136,21 @@ class ObjectDetailsViewModelTest {
     }
 
     @Test
+    fun theSavedObjectCanBeRenamedToAFreeName() = runTest {
+        myList.addFraming("m51", "Whirlpool framing", SavedFraming(202.5, 47.2, 0.0))
+        val vm = newViewModel("m42")
+        vm.saveToMyList()
+
+        vm.rename("whirlpool FRAMING")
+        assertEquals(com.jeffrwatts.astroplanner.mylist.NameProblem.TAKEN, vm.uiState.value.nameProblem)
+        assertEquals("Orion Nebula", vm.uiState.value.myListName)
+
+        vm.rename("  M42 wide  ")
+        assertNull(vm.uiState.value.nameProblem)
+        assertEquals("M42 wide", vm.uiState.value.myListName)
+    }
+
+    @Test
     fun hidingAndUnhidingShowsOnTheScreen() = runTest {
         val vm = newViewModel("m42")
         assertFalse(vm.uiState.value.isHidden)

@@ -14,6 +14,7 @@ struct ObjectDetailsView: View {
     @State private var state: ObjectDetailsUiState?
     @State private var confirmingRemove = false
     @State private var chartFullScreen = false
+    @State private var naming: NameRequest?
 
     /// The same instance on every call: the scope creates it once.
     private var viewModel: ObjectDetailsViewModel {
@@ -51,6 +52,7 @@ struct ObjectDetailsView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if state.isOnMyList {
+                            Button { naming = NameRequest(title: "Rename", name: state.myListName ?? state.name) } label: { Label("Rename", systemImage: "pencil") }
                             Button { viewModel.removeFromMyList() } label: { Label("Remove from My list", systemImage: "bookmark.slash") }
                         } else if state.isHidden {
                             Button { viewModel.unhide() } label: { Label("Show in Tonight", systemImage: "eye") }
@@ -67,6 +69,7 @@ struct ObjectDetailsView: View {
                 }
             }
         }
+        .nameAlert($naming, problem: state?.nameProblem, onSave: { viewModel.rename(name: $0) }, onProblemShown: { viewModel.nameProblemShown() })
         .confirmationDialog("Delete \(state?.name ?? "")? It was added from an online lookup, and you can look it up again.", isPresented: $confirmingRemove, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 viewModel.remove()
@@ -180,7 +183,8 @@ private struct Header: View {
             if state.isOnMyList {
                 // The setup moves under the label when large text leaves no room beside it.
                 FlowLayout(spacing: 8, lineSpacing: 4) {
-                    Text("On My list").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
+                    let savedAs = state.myListName.flatMap { $0 == state.name ? nil : $0 }
+                    Text(savedAs.map { "On My list as \($0)" } ?? "On My list").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
                     SetupChooser(state: state, onChoose: onChooseSetup)
                 }
             }

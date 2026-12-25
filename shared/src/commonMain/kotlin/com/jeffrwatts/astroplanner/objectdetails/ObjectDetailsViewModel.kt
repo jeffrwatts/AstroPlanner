@@ -9,7 +9,9 @@ import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
+import com.jeffrwatts.astroplanner.mylist.NameProblem
 import com.jeffrwatts.astroplanner.mylist.data.MyListItem
+import com.jeffrwatts.astroplanner.mylist.problem
 import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
 import com.jeffrwatts.astroplanner.mylist.data.MyListSave
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
@@ -81,6 +83,10 @@ data class ObjectDetailsUiState(
      * instead of Hide, and the choice of equipment setup.
      */
     val isOnMyList: Boolean = false,
+    /** The name the object is saved under, which the user can change; null when not saved. */
+    val myListName: String? = null,
+    /** Why the last rename was refused; cleared by the next attempt. */
+    val nameProblem: NameProblem? = null,
     /** The setup chosen for the saved object; null for none or when it is not saved. */
     val equipmentSetupId: Long? = null,
     /** The setups the user can choose from, in the order Settings lists them. */
@@ -116,6 +122,8 @@ class ObjectDetailsViewModel(
     private val curation = combine(hidden.observeHiddenIds(), myList.observeItems(), equipment.observeSetups()) { hiddenIds, items, setups ->
         Curation(objectId in hiddenIds, items.savedItemOf(objectId), setups)
     }
+
+    private val nameProblem = MutableStateFlow<NameProblem?>(null)
 
     val uiState: StateFlow<ObjectDetailsUiState> = combine(
         sites.observeActiveSite(),
@@ -172,11 +180,13 @@ class ObjectDetailsViewModel(
             isJupiter = body?.first == SolarSystemBody.JUPITER,
             isHidden = curation.isHidden,
             isOnMyList = curation.savedItem != null,
+            myListName = curation.savedItem?.name,
             equipmentSetupId = curation.savedItem?.equipmentSetupId,
             equipmentSetups = curation.setups.map { SetupOption(it.id, it.name) },
             astroBinUrl = AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso)),
         )
     }.flowOn(computeDispatcher)
+        .combine(nameProblem) { state, problem -> state.copy(nameProblem = problem) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())
 
     private val removed = MutableStateFlow(false)
@@ -218,6 +228,18 @@ class ObjectDetailsViewModel(
                 if (myList.addObject(objectId, name) != MyListSave.NameTaken) break
             }
         }
+    }
+
+    /** Renames the saved object's My list item. */
+    fun rename(name: String) {
+        viewModelScope.launch {
+            val item = savedItem() ?: return@launch
+            nameProblem.value = myList.rename(item.id, name).problem()
+        }
+    }
+
+    fun nameProblemShown() {
+        nameProblem.value = null
     }
 
     /** Takes the saved object off My list; framings of it stay. */

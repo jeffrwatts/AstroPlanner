@@ -8,6 +8,10 @@ import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
+import com.jeffrwatts.astroplanner.mylist.NameProblem
+import com.jeffrwatts.astroplanner.mylist.data.FakeMyListRepository
+import com.jeffrwatts.astroplanner.mylist.data.SavedFraming
+import kotlinx.coroutines.flow.first
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImage
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +37,7 @@ class FieldOfViewViewModelTest {
     private val catalog = FakeCatalog(listOf(m51))
     private val equipment = FakeEquipmentRepository()
     private val images = CountingImageSource()
+    private val myList = FakeMyListRepository()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -46,7 +51,7 @@ class FieldOfViewViewModelTest {
     @Test
     fun opensOnTheObjectZoomedToTheActiveFrame() = runTest {
         addC8()
-        val vm = FieldOfViewViewModel("m51", catalog, equipment, images)
+        val vm = FieldOfViewViewModel("m51", 0, catalog, equipment, images, myList)
 
         val state = vm.uiState.value
         assertEquals("Whirlpool Galaxy", state.name)
@@ -58,7 +63,7 @@ class FieldOfViewViewModelTest {
     @Test
     fun gesturesMoveTheFrameWithoutFetchingAgain() = runTest {
         addC8()
-        val vm = FieldOfViewViewModel("m51", catalog, equipment, images)
+        val vm = FieldOfViewViewModel("m51", 0, catalog, equipment, images, myList)
 
         vm.onGesture(panX = 0f, panY = 500f, zoom = 2f, rotationDegrees = 15f, viewWidthPixels = 1000f)
 
@@ -74,7 +79,7 @@ class FieldOfViewViewModelTest {
     fun switchingSetupRefitsTheZoomButKeepsThePointing() = runTest {
         addC8()
         val redCat = addRedCat()
-        val vm = FieldOfViewViewModel("m51", catalog, equipment, images)
+        val vm = FieldOfViewViewModel("m51", 0, catalog, equipment, images, myList)
         vm.onGesture(300f, 0f, 1f, 30f, 1000f)
         val pointing = vm.uiState.value.frameCenter
 
@@ -94,7 +99,7 @@ class FieldOfViewViewModelTest {
     @Test
     fun aLongFocalLengthUsesTheSharperFiveDegreeImage() = runTest {
         addC8()
-        val vm = FieldOfViewViewModel("m51", catalog, equipment, images)
+        val vm = FieldOfViewViewModel("m51", 0, catalog, equipment, images, myList)
 
         assertEquals(5.0, assertNotNull(vm.uiState.value.image).sizeDegrees)
         assertEquals(1, images.requests)
@@ -103,7 +108,7 @@ class FieldOfViewViewModelTest {
     @Test
     fun resetPutsTheFrameBackOnTheObjectAndKeepsFlips() = runTest {
         addC8()
-        val vm = FieldOfViewViewModel("m51", catalog, equipment, images)
+        val vm = FieldOfViewViewModel("m51", 0, catalog, equipment, images, myList)
         vm.flipHorizontal()
         vm.onGesture(200f, 100f, 3f, 45f, 1000f)
 
@@ -117,7 +122,7 @@ class FieldOfViewViewModelTest {
 
     @Test
     fun contrastIsKeptInRange() = runTest {
-        val vm = FieldOfViewViewModel("m51", catalog, equipment, images)
+        val vm = FieldOfViewViewModel("m51", 0, catalog, equipment, images, myList)
 
         vm.setContrast(10f)
         assertEquals(FieldOfViewViewModel.MAX_CONTRAST, vm.uiState.value.contrast)
@@ -125,7 +130,7 @@ class FieldOfViewViewModelTest {
 
     @Test
     fun objectsOutsideTheCatalogAreNotFound() = runTest {
-        val vm = FieldOfViewViewModel("jupiter", catalog, equipment, images)
+        val vm = FieldOfViewViewModel("jupiter", 0, catalog, equipment, images, myList)
 
         assertTrue(vm.uiState.value.notFound)
         assertNull(vm.uiState.value.image)
@@ -133,8 +138,67 @@ class FieldOfViewViewModelTest {
     }
 
     @Test
+    fun aSavedFramingReopensWhereItWasLeftWithItsSetup() = runTest {
+        val c8 = addC8()
+        val redCat = addRedCat()
+        val vm = FieldOfViewViewModel("m51", 0, catalog, equipment, images, myList)
+        vm.selectSetup(c8)
+        vm.flipHorizontal()
+        vm.onGesture(120f, -80f, 1f, 30f, 1000f)
+        val before = vm.uiState.value
+
+        vm.saveAsNew("Whirlpool, turned")
+        assertTrue(vm.uiState.value.justSaved)
+        assertEquals("Whirlpool, turned", vm.uiState.value.framingName)
+        val item = myList.items.value.single()
+        assertEquals(c8, item.equipmentSetupId)
+        assertEquals(assertNotNull(before.framing).cameraAngleDegrees, assertNotNull(item.framing).cameraAngleDegrees, 1e-9)
+
+        equipment.selectSetup(redCat)
+        val reopened = FieldOfViewViewModel("m51", item.id, catalog, equipment, images, myList).uiState.value
+
+        assertEquals("Whirlpool, turned", reopened.framingName)
+        assertEquals(c8, reopened.activeSetup?.id)
+        val framing = assertNotNull(reopened.framing)
+        assertEquals(assertNotNull(before.framing).rotationDegrees, framing.rotationDegrees, 1e-6)
+        assertTrue(framing.flipHorizontal)
+        assertEquals(before.frameCenter!!.rightAscensionHours, reopened.frameCenter!!.rightAscensionHours, 1e-7)
+        assertEquals(before.frameCenter!!.declinationDegrees, reopened.frameCenter!!.declinationDegrees, 1e-6)
+    }
+
+    @Test
+    fun restoringInvertsTheCameraAngleForEveryFlip() {
+        val center = EquatorialPosition(13.4979, 47.1952)
+        for (h in listOf(false, true)) for (v in listOf(false, true)) {
+            val framing = Framing(5.0, 1.0, rotationDegrees = 37.0, flipHorizontal = h, flipVertical = v)
+            val saved = SavedFraming(center.rightAscensionHours * 15, center.declinationDegrees, framing.cameraAngleDegrees, h, v)
+            val restored = with(FieldOfViewViewModel) { Framing(5.0, 1.0).restoring(saved, center) }
+            assertEquals(framing.cameraAngleDegrees, restored.cameraAngleDegrees, 1e-9, "flips $h $v")
+        }
+    }
+
+    @Test
+    fun saveChangesUpdatesTheFramingAndRenameChecksTheName() = runTest {
+        addC8()
+        myList.addObject("m42", "Orion Nebula")
+        val saved = myList.addFraming("m51", "Whirlpool", SavedFraming(202.47, 47.2, 0.0))
+        val id = (saved as com.jeffrwatts.astroplanner.mylist.data.MyListSave.Saved).id
+        val vm = FieldOfViewViewModel("m51", id, catalog, equipment, images, myList)
+
+        vm.onGesture(0f, 0f, 1f, 90f, 1000f)
+        vm.saveChanges()
+        assertEquals(90.0, assertNotNull(myList.items.value.first { it.id == id }.framing).cameraAngleDegrees, 1e-6)
+
+        vm.rename("orion nebula")
+        assertEquals(NameProblem.TAKEN, vm.uiState.value.nameProblem)
+        vm.rename("Whirlpool wide")
+        assertNull(vm.uiState.value.nameProblem)
+        assertEquals("Whirlpool wide", myList.observeItems().first().first { it.id == id }.name)
+    }
+
+    @Test
     fun withoutEquipmentTheWholeImageShows() = runTest {
-        val vm = FieldOfViewViewModel("m51", catalog, equipment, images)
+        val vm = FieldOfViewViewModel("m51", 0, catalog, equipment, images, myList)
 
         assertNull(vm.uiState.value.activeSetup)
         assertEquals(5.0, assertNotNull(vm.uiState.value.framing).viewWidthDegrees)

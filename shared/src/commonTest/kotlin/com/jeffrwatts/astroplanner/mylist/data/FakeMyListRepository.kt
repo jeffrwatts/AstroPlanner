@@ -31,6 +31,10 @@ class FakeMyListRepository : MyListRepository {
         return MyListSave.Saved(id)
     }
 
+    override suspend fun updateFraming(id: Long, framing: SavedFraming, equipmentSetupId: Long?) {
+        items.value = items.value.map { if (it.id == id && it.framing != null) it.copy(framing = framing, equipmentSetupId = equipmentSetupId) else it }
+    }
+
     override suspend fun setEquipment(id: Long, setupId: Long?) {
         items.value = items.value.map { if (it.id == id) it.copy(equipmentSetupId = setupId) else it }
     }

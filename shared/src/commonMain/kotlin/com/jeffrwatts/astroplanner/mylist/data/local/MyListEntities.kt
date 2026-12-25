@@ -77,6 +77,14 @@ internal interface MyListDao {
     @Query("UPDATE my_list_items SET equipmentSetupId = :setupId WHERE id = :id")
     suspend fun setEquipment(id: Long, setupId: Long?)
 
+    @Query(
+        "UPDATE my_list_items SET framing_centerRaDegrees = :ra, framing_centerDecDegrees = :dec, " +
+            "framing_cameraAngleDegrees = :angle, framing_flipHorizontal = :flipHorizontal, " +
+            "framing_flipVertical = :flipVertical, equipmentSetupId = :setupId " +
+            "WHERE id = :id AND framing_centerRaDegrees IS NOT NULL",
+    )
+    suspend fun updateFraming(id: Long, ra: Double, dec: Double, angle: Double, flipHorizontal: Boolean, flipVertical: Boolean, setupId: Long?)
+
     @Query("DELETE FROM my_list_items WHERE id = :id")
     suspend fun delete(id: Long)
 }

@@ -64,6 +64,9 @@ interface MyListRepository {
 
     suspend fun rename(id: Long, name: String): MyListSave
 
+    /** Replaces a framing item's framing and setup. A plain saved object is left alone. */
+    suspend fun updateFraming(id: Long, framing: SavedFraming, equipmentSetupId: Long?)
+
     /** Sets or clears ([setupId] null) the item's equipment setup. */
     suspend fun setEquipment(id: Long, setupId: Long?)
 
@@ -99,6 +102,10 @@ internal class DefaultMyListRepository(
         if (dao.nameTaken(trimmed, exceptId = id)) return MyListSave.NameTaken
         dao.rename(id, trimmed)
         return MyListSave.Saved(id)
+    }
+
+    override suspend fun updateFraming(id: Long, framing: SavedFraming, equipmentSetupId: Long?) = with(framing) {
+        dao.updateFraming(id, centerRaDegrees, centerDecDegrees, cameraAngleDegrees, flipHorizontal, flipVertical, equipmentSetupId)
     }
 
     override suspend fun setEquipment(id: Long, setupId: Long?) = dao.setEquipment(id, setupId)

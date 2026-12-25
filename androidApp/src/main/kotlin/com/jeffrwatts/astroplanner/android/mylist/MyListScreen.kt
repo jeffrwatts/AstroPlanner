@@ -66,6 +66,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun MyListRoute(
     onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String) -> Unit,
+    onOpenFraming: (objectId: String, itemId: Long) -> Unit,
     viewModel: MyListViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -73,6 +74,7 @@ fun MyListRoute(
         uiState,
         onOpenSettings = onOpenSettings,
         onOpenObject = onOpenObject,
+        onOpenFraming = onOpenFraming,
         onRemove = viewModel::remove,
         onUndoRemove = viewModel::undoRemove,
         onRemovalShown = viewModel::removalShown,
@@ -85,6 +87,7 @@ fun MyListScreen(
     uiState: MyListUiState,
     onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String) -> Unit = {},
+    onOpenFraming: (objectId: String, itemId: Long) -> Unit = { _, _ -> },
     onRemove: (id: Long) -> Unit = {},
     onUndoRemove: () -> Unit = {},
     onRemovalShown: () -> Unit = {},
@@ -121,7 +124,8 @@ fun MyListScreen(
             }
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 items(rows, key = { it.id }) { row ->
-                    RemovableRow(row, onClick = { onOpenObject(row.objectId) }, onRemove = { onRemove(row.id) })
+                    // A framing opens straight into the field of view, restored; an object opens its details.
+                    RemovableRow(row, onClick = { if (row.isFraming) onOpenFraming(row.objectId, row.id) else onOpenObject(row.objectId) }, onRemove = { onRemove(row.id) })
                     HorizontalDivider()
                 }
             }

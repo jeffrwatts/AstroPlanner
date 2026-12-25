@@ -11,6 +11,7 @@ import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
+import com.jeffrwatts.astroplanner.mylist.MyListViewModel
 import org.koin.core.parameter.parametersOf
 import kotlin.time.Instant
 import org.junit.After
@@ -57,8 +58,9 @@ class KoinGraphTest : KoinTest {
 
         assertNotNull(get<SkyTonightViewModel>())
         assertNotNull(get<ObjectDetailsViewModel> { parametersOf("m42", Instant.parse("2025-01-02T08:00:00Z")) })
-        assertNotNull(get<FieldOfViewViewModel> { parametersOf("m42") })
+        assertNotNull(get<FieldOfViewViewModel> { parametersOf("m42", 0L) })
         assertNotNull(get<PolarAlignmentViewModel>())
+        assertNotNull(get<MyListViewModel>())
         assertNotNull(get<JupiterViewModel> { parametersOf(Instant.parse("2025-01-02T08:00:00Z")) })
     }
 

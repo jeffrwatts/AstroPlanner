@@ -47,6 +47,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.jeffrwatts.astroplanner.android.ui.BookmarkBorderIcon
 import com.jeffrwatts.astroplanner.android.ui.BookmarkIcon
+import com.jeffrwatts.astroplanner.android.ui.NameDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
@@ -111,6 +112,8 @@ fun ObjectDetailsRoute(
         onSave = viewModel::saveToMyList,
         onRemoveFromList = viewModel::removeFromMyList,
         onChooseSetup = viewModel::setEquipment,
+        onRename = viewModel::rename,
+        onNameProblemShown = viewModel::nameProblemShown,
     )
 }
 
@@ -127,8 +130,13 @@ fun ObjectDetailsScreen(
     onSave: () -> Unit = {},
     onRemoveFromList: () -> Unit = {},
     onChooseSetup: (setupId: Long?) -> Unit = {},
+    onRename: (name: String) -> Unit = {},
+    onNameProblemShown: () -> Unit = {},
 ) {
     var confirmingRemove by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    // The last name tried, so a refused one comes back in the dialog with the reason.
+    var tried by rememberSaveable { mutableStateOf<String?>(null) }
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
     // Saved, so the full-screen chart survives the rotation into landscape.
     var chartFullscreen by rememberSaveable { mutableStateOf(false) }
@@ -155,7 +163,7 @@ fun ObjectDetailsScreen(
                                 contentDescription = stringResource(if (uiState.isOnMyList) R.string.details_remove_from_list else R.string.details_save),
                             )
                         }
-                        MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onDelete = { confirmingRemove = true })
+                        MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onRename = { tried = null; renaming = true }, onDelete = { confirmingRemove = true })
                     }
                 },
             )
@@ -199,6 +207,19 @@ fun ObjectDetailsScreen(
             }
         }
     }
+    if (renaming) {
+        NameDialog(
+            title = stringResource(R.string.my_list_rename),
+            initial = tried ?: uiState.myListName ?: uiState.name,
+            problem = uiState.nameProblem,
+            onConfirm = { name -> tried = name; onNameProblemShown(); onRename(name) },
+            onDismiss = { renaming = false; onNameProblemShown() },
+        )
+        // Closes once the name is taken up; a refused name keeps it open with the reason.
+        LaunchedEffect(uiState.myListName, uiState.nameProblem) {
+            if (tried != null && uiState.nameProblem == null && uiState.myListName == tried?.trim()) renaming = false
+        }
+    }
     if (confirmingRemove) {
         RemoveDialog(
             uiState.name,
@@ -235,7 +256,14 @@ private class DetailsTools(val onOpenFieldOfView: () -> Unit, val onOpenJupiter:
  * deleting an object added by lookup, which asks first. Hiding and removing are reversible.
  */
 @Composable
-private fun MoreMenu(uiState: ObjectDetailsUiState, onHide: () -> Unit, onUnhide: () -> Unit, onRemoveFromList: () -> Unit, onDelete: () -> Unit) {
+private fun MoreMenu(
+    uiState: ObjectDetailsUiState,
+    onHide: () -> Unit,
+    onUnhide: () -> Unit,
+    onRemoveFromList: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -246,6 +274,12 @@ private fun MoreMenu(uiState: ObjectDetailsUiState, onHide: () -> Unit, onUnhide
                 uiState.isOnMyList -> R.string.details_remove_from_list to onRemoveFromList
                 uiState.isHidden -> R.string.details_unhide to onUnhide
                 else -> R.string.details_hide to onHide
+            }
+            if (uiState.isOnMyList) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.my_list_rename), style = MaterialTheme.typography.bodyLarge) },
+                    onClick = { open = false; onRename() },
+                )
             }
             DropdownMenuItem(
                 text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
@@ -300,11 +334,12 @@ private fun Header(uiState: ObjectDetailsUiState, tools: DetailsTools, padding: 
         if (uiState.isHidden) {
             Text(stringResource(R.string.details_hidden_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
+        val savedAs = uiState.myListName?.takeIf { it != uiState.name }
         if (uiState.isOnMyList) {
             // The setup moves under the label when large text leaves no room beside it.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.details_on_my_list),
+                    savedAs?.let { stringResource(R.string.details_saved_as, it) } ?: stringResource(R.string.details_on_my_list),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.align(Alignment.CenterVertically),
