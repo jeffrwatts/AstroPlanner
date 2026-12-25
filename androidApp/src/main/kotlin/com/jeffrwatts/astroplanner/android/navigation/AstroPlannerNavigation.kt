@@ -63,8 +63,7 @@ data class AddObjectKey(val query: String, val timeEpochMillis: Long) : NavKey
 
 /** A deep-sky object's survey image under the active equipment's camera frame. */
 @Serializable
-/** [framingItemId]: a My list framing to restore, or 0 for a fresh look at the object. */
-data class FieldOfViewKey(val objectId: String, val framingItemId: Long = 0) : NavKey
+data class FieldOfViewKey(val objectId: String) : NavKey
 
 /** Jupiter, its moons and the Great Red Spot, opening at [timeEpochMillis] (the time details showed). */
 @Serializable
@@ -169,7 +168,7 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         MyListRoute(
             onOpenSettings = openSettings,
             onOpenObject = { id -> stack.add(ObjectDetailsKey(id, Clock.System.now().toEpochMilliseconds())) },
-            onOpenFraming = { id, itemId -> stack.add(FieldOfViewKey(id, itemId)) },
+            onOpenFraming = { id -> stack.add(FieldOfViewKey(id)) },
         )
     }
     entry<PolarAlignmentKey> {
@@ -199,7 +198,7 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         JupiterRoute(time = Instant.fromEpochMilliseconds(key.timeEpochMillis), onBack = back)
     }
     entry<FieldOfViewKey> { key ->
-        FieldOfViewRoute(objectId = key.objectId, onBack = back, framingItemId = key.framingItemId)
+        FieldOfViewRoute(objectId = key.objectId, onBack = back)
     }
     entry<SettingsKey> {
         SettingsRoute(onBack = back)

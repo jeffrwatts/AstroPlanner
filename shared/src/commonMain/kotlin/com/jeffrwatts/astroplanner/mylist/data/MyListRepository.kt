@@ -43,8 +43,8 @@ sealed interface MyListSave {
 }
 
 /**
- * The user's saved objects and framings (ADR 0029). Each item has a unique name; an object can
- * appear once as a saved object and any number of times as framings.
+ * The user's saved objects (ADR 0029). An object is saved at most once, as one item with a
+ * unique name, an optional equipment setup and an optional framing.
  */
 interface MyListRepository {
     /** Items, most recently added first. */
@@ -54,18 +54,18 @@ interface MyListRepository {
     fun observeObjectIds(): Flow<Set<String>>
 
     /**
-     * Saves [objectId] as a plain item named [name]. If it is already saved without a framing,
-     * nothing changes and the result is that item.
+     * Saves [objectId] as an item named [name]. If it is already saved, nothing changes and the
+     * result is that item.
      */
     suspend fun addObject(objectId: String, name: String, equipmentSetupId: Long? = null): MyListSave
 
-    /** Saves a framing of [objectId]. */
-    suspend fun addFraming(objectId: String, name: String, framing: SavedFraming, equipmentSetupId: Long? = null): MyListSave
+    /**
+     * Gives [objectId]'s item this framing and setup, replacing any framing it had. An object not
+     * yet saved is saved as a new item named [name].
+     */
+    suspend fun saveFraming(objectId: String, name: String, framing: SavedFraming, equipmentSetupId: Long?): MyListSave
 
     suspend fun rename(id: Long, name: String): MyListSave
-
-    /** Replaces a framing item's framing and setup. A plain saved object is left alone. */
-    suspend fun updateFraming(id: Long, framing: SavedFraming, equipmentSetupId: Long?)
 
     /** Sets or clears ([setupId] null) the item's equipment setup. */
     suspend fun setEquipment(id: Long, setupId: Long?)
@@ -89,12 +89,15 @@ internal class DefaultMyListRepository(
     override fun observeObjectIds(): Flow<Set<String>> = dao.observeAll().map { rows -> rows.mapTo(HashSet()) { it.objectId } }
 
     override suspend fun addObject(objectId: String, name: String, equipmentSetupId: Long?): MyListSave {
-        dao.plainItemId(objectId)?.let { return MyListSave.Saved(it) }
+        dao.itemIdFor(objectId)?.let { return MyListSave.Saved(it) }
         return insert(objectId, name, null, equipmentSetupId)
     }
 
-    override suspend fun addFraming(objectId: String, name: String, framing: SavedFraming, equipmentSetupId: Long?): MyListSave =
-        insert(objectId, name, framing.toColumns(), equipmentSetupId)
+    override suspend fun saveFraming(objectId: String, name: String, framing: SavedFraming, equipmentSetupId: Long?): MyListSave {
+        val id = dao.itemIdFor(objectId) ?: return insert(objectId, name, framing.toColumns(), equipmentSetupId)
+        with(framing) { dao.setFraming(id, centerRaDegrees, centerDecDegrees, cameraAngleDegrees, flipHorizontal, flipVertical, equipmentSetupId) }
+        return MyListSave.Saved(id)
+    }
 
     override suspend fun rename(id: Long, name: String): MyListSave {
         val trimmed = name.trim()
@@ -102,10 +105,6 @@ internal class DefaultMyListRepository(
         if (dao.nameTaken(trimmed, exceptId = id)) return MyListSave.NameTaken
         dao.rename(id, trimmed)
         return MyListSave.Saved(id)
-    }
-
-    override suspend fun updateFraming(id: Long, framing: SavedFraming, equipmentSetupId: Long?) = with(framing) {
-        dao.updateFraming(id, centerRaDegrees, centerDecDegrees, cameraAngleDegrees, flipHorizontal, flipVertical, equipmentSetupId)
     }
 
     override suspend fun setEquipment(id: Long, setupId: Long?) = dao.setEquipment(id, setupId)

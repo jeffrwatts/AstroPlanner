@@ -28,7 +28,7 @@ struct MyListView: View {
                                 // A framing opens straight into the field of view, restored; an object
                                 // opens its details, for now (the list has no night or time of its own yet).
                                 if row.isFraming {
-                                    open(.fieldOfView(objectId: row.objectId, framingItemId: row.id))
+                                    open(.fieldOfView(objectId: row.objectId))
                                 } else {
                                     open(.objectDetails(objectId: row.objectId, openedAtMillis: Int64(Date().timeIntervalSince1970 * 1000)))
                                 }

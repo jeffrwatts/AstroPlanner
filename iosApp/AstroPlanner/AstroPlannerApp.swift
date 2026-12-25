@@ -39,7 +39,7 @@ enum Route: Hashable {
     /// [openedAtMillis]: the time Sky Tonight was showing, so a night being planned carries over.
     case objectDetails(objectId: String, openedAtMillis: Int64)
     /// `framingItemId`: a My list framing to restore, or 0 for a fresh look at the object.
-    case fieldOfView(objectId: String, framingItemId: Int64 = 0)
+    case fieldOfView(objectId: String)
     case settings
     /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
     case addObject(query: String, openedAtMillis: Int64)
@@ -124,8 +124,8 @@ struct RootView: View {
                 open: { path.wrappedValue.append($0) },
                 onRemoved: { path.wrappedValue.removeLast() }
             )
-        case let .fieldOfView(objectId, framingItemId):
-            FieldOfViewView(objectId: objectId, framingItemId: framingItemId)
+        case let .fieldOfView(objectId):
+            FieldOfViewView(objectId: objectId)
         case .settings:
             SettingsView()
         case let .jupiter(openedAtMillis):

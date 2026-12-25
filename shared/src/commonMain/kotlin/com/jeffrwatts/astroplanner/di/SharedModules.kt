@@ -130,10 +130,9 @@ internal val viewModelModule = module {
     viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { MyListViewModel(myList = get(), deepSkyObjects = get(), images = get(), equipment = get()) }
-    // Created per object: the screen passes the object id and the time it was opened for.
-    // framingItemId: a My list framing to restore, or 0 for none.
-    viewModel { (objectId: String, framingItemId: Long) ->
-        FieldOfViewViewModel(objectId, framingItemId, deepSkyObjects = get(), equipment = get(), skyImages = get(), myList = get())
+    // Created per object: the screen passes the object id.
+    viewModel { (objectId: String) ->
+        FieldOfViewViewModel(objectId, deepSkyObjects = get(), equipment = get(), skyImages = get(), myList = get())
     }
     // Created per visit: the screen passes the time the details screen was showing.
     viewModel { (time: Instant) ->

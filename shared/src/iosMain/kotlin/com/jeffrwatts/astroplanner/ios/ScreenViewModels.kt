@@ -44,8 +44,7 @@ class ScreenViewModels : KoinComponent {
 
     fun myList(): MyListViewModel = provide { get() }
 
-    /** [framingItemId]: a My list framing to restore, or 0 for none. */
-    fun fieldOfView(objectId: String, framingItemId: Long): FieldOfViewViewModel = provide { get { parametersOf(objectId, framingItemId) } }
+    fun fieldOfView(objectId: String): FieldOfViewViewModel = provide { get { parametersOf(objectId) } }
 
     /** [openedAtEpochMillis]: the time the screen was opened for (now, or the time being planned). */
     fun objectDetails(objectId: String, openedAtEpochMillis: Long): ObjectDetailsViewModel =

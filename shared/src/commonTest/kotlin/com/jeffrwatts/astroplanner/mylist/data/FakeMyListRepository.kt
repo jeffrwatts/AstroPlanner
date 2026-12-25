@@ -16,12 +16,15 @@ class FakeMyListRepository : MyListRepository {
     override fun observeObjectIds(): Flow<Set<String>> = items.map { list -> list.mapTo(HashSet()) { it.objectId } }
 
     override suspend fun addObject(objectId: String, name: String, equipmentSetupId: Long?): MyListSave {
-        items.value.firstOrNull { it.objectId == objectId && it.framing == null }?.let { return MyListSave.Saved(it.id) }
+        itemOf(objectId)?.let { return MyListSave.Saved(it.id) }
         return insert(objectId, name, null, equipmentSetupId, null)
     }
 
-    override suspend fun addFraming(objectId: String, name: String, framing: SavedFraming, equipmentSetupId: Long?): MyListSave =
-        insert(objectId, name, framing, equipmentSetupId, null)
+    override suspend fun saveFraming(objectId: String, name: String, framing: SavedFraming, equipmentSetupId: Long?): MyListSave {
+        val item = itemOf(objectId) ?: return insert(objectId, name, framing, equipmentSetupId, null)
+        items.value = items.value.map { if (it.id == item.id) it.copy(framing = framing, equipmentSetupId = equipmentSetupId) else it }
+        return MyListSave.Saved(item.id)
+    }
 
     override suspend fun rename(id: Long, name: String): MyListSave {
         val trimmed = name.trim()
@@ -29,10 +32,6 @@ class FakeMyListRepository : MyListRepository {
         if (taken(trimmed, id)) return MyListSave.NameTaken
         items.value = items.value.map { if (it.id == id) it.copy(name = trimmed) else it }
         return MyListSave.Saved(id)
-    }
-
-    override suspend fun updateFraming(id: Long, framing: SavedFraming, equipmentSetupId: Long?) {
-        items.value = items.value.map { if (it.id == id && it.framing != null) it.copy(framing = framing, equipmentSetupId = equipmentSetupId) else it }
     }
 
     override suspend fun setEquipment(id: Long, setupId: Long?) {
@@ -45,6 +44,8 @@ class FakeMyListRepository : MyListRepository {
 
     override suspend fun restore(item: MyListItem): MyListSave =
         insert(item.objectId, item.name, item.framing, item.equipmentSetupId, item.addedAt)
+
+    private fun itemOf(objectId: String) = items.value.filter { it.objectId == objectId }.minByOrNull { it.id }
 
     private fun taken(name: String, exceptId: Long = 0) = items.value.any { it.id != exceptId && it.name.equals(name, ignoreCase = true) }
 

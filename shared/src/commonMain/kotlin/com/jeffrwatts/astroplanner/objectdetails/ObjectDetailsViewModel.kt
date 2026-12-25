@@ -13,7 +13,8 @@ import com.jeffrwatts.astroplanner.mylist.NameProblem
 import com.jeffrwatts.astroplanner.mylist.data.MyListItem
 import com.jeffrwatts.astroplanner.mylist.problem
 import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
-import com.jeffrwatts.astroplanner.mylist.data.MyListSave
+import com.jeffrwatts.astroplanner.mylist.myListNames
+import com.jeffrwatts.astroplanner.mylist.saveUnderAFreeName
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
 import com.jeffrwatts.astroplanner.skyimage.data.FramedPicture
 import com.jeffrwatts.astroplanner.skyimage.data.framedPictureUrl
@@ -79,10 +80,14 @@ data class ObjectDetailsUiState(
     /** The user hid it from their lists (ADR 0027); the screen offers Unhide. */
     val isHidden: Boolean = false,
     /**
-     * The object is on My list as a saved object (ADR 0029). The screen offers Remove from list
-     * instead of Hide, and the choice of equipment setup.
+     * The object is on My list (ADR 0029). The screen offers Remove from list instead of Hide,
+     * and the choice of equipment setup.
      */
     val isOnMyList: Boolean = false,
+    /** Its My list item has a framing; the field of view opens on it. */
+    val hasFraming: Boolean = false,
+    /** The object was just taken off My list; the screen offers Undo, then calls `removalShown`. */
+    val removedFromMyList: Boolean = false,
     /** The name the object is saved under, which the user can change; null when not saved. */
     val myListName: String? = null,
     /** Why the last rename was refused; cleared by the next attempt. */
@@ -124,6 +129,9 @@ class ObjectDetailsViewModel(
     }
 
     private val nameProblem = MutableStateFlow<NameProblem?>(null)
+
+    /** The item [removeFromMyList] took away, kept for Undo until the screen has shown it. */
+    private val removedItem = MutableStateFlow<MyListItem?>(null)
 
     val uiState: StateFlow<ObjectDetailsUiState> = combine(
         sites.observeActiveSite(),
@@ -181,12 +189,14 @@ class ObjectDetailsViewModel(
             isHidden = curation.isHidden,
             isOnMyList = curation.savedItem != null,
             myListName = curation.savedItem?.name,
+            hasFraming = curation.savedItem?.framing != null,
             equipmentSetupId = curation.savedItem?.equipmentSetupId,
             equipmentSetups = curation.setups.map { SetupOption(it.id, it.name) },
             astroBinUrl = AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso)),
         )
     }.flowOn(computeDispatcher)
         .combine(nameProblem) { state, problem -> state.copy(nameProblem = problem) }
+        .combine(removedItem) { state, removed -> state.copy(removedFromMyList = removed != null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())
 
     private val removed = MutableStateFlow(false)
@@ -216,17 +226,14 @@ class ObjectDetailsViewModel(
 
     /**
      * Saves the object to My list under its name, and unhides it: saving says the user wants it.
-     * If a framing already uses the name, the designation or the catalog id tells them apart.
+     * If another item already uses the name, the designation or the catalog id tells them apart.
      */
     fun saveToMyList() {
         val state = uiState.value
         if (state.notFound || state.kind == null || state.isOnMyList) return
         viewModelScope.launch {
             hidden.unhide(objectId)
-            val names = listOfNotNull(state.name, state.designation?.let { "${state.name} ($it)" }, objectId).distinct()
-            for (name in names) {
-                if (myList.addObject(objectId, name) != MyListSave.NameTaken) break
-            }
+            saveUnderAFreeName(myListNames(state.name, state.designation, objectId)) { myList.addObject(objectId, it) }
         }
     }
 
@@ -242,9 +249,23 @@ class ObjectDetailsViewModel(
         nameProblem.value = null
     }
 
-    /** Takes the saved object off My list; framings of it stay. */
+    /** Takes the object off My list, with its framing and setup; [undoRemoveFromMyList] puts it back. */
     fun removeFromMyList() {
-        viewModelScope.launch { savedItem()?.let { myList.remove(it.id) } }
+        viewModelScope.launch {
+            val item = savedItem() ?: return@launch
+            myList.remove(item.id)
+            removedItem.value = item
+        }
+    }
+
+    fun undoRemoveFromMyList() {
+        val item = removedItem.value ?: return
+        removedItem.value = null
+        viewModelScope.launch { myList.restore(item) }
+    }
+
+    fun removalShown() {
+        removedItem.value = null
     }
 
     /** Chooses the saved object's equipment setup, or none ([setupId] null). */
@@ -258,7 +279,7 @@ class ObjectDetailsViewModel(
         viewModelScope.launch { hidden.unhide(objectId) }
     }
 
-    private fun List<MyListItem>.savedItemOf(id: String) = firstOrNull { it.objectId == id && it.framing == null }
+    private fun List<MyListItem>.savedItemOf(id: String) = filter { it.objectId == id }.minByOrNull { it.id }
 
     private class Curation(val isHidden: Boolean, val savedItem: MyListItem?, val setups: List<EquipmentSetup>)
 

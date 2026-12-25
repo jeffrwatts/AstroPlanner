@@ -108,8 +108,24 @@ class ObjectDetailsViewModelTest {
     }
 
     @Test
-    fun aNameAlreadyUsedByAFramingFallsBackToTheDesignation() = runTest {
-        myList.addFraming("ngc2246", "Rosette Nebula", SavedFraming(98.0, 5.0, 0.0))
+    fun removingTakesTheFramingAlongAndUndoPutsItBack() = runTest {
+        myList.saveFraming("m42", "Orion Nebula", SavedFraming(83.8, -5.4, 30.0), null)
+        val vm = newViewModel("m42")
+        assertTrue(vm.uiState.value.hasFraming)
+
+        vm.removeFromMyList()
+        assertTrue(vm.uiState.value.removedFromMyList)
+        assertTrue(myList.items.value.isEmpty())
+
+        vm.undoRemoveFromMyList()
+        assertFalse(vm.uiState.value.removedFromMyList)
+        assertTrue(vm.uiState.value.hasFraming)
+        assertEquals(30.0, myList.items.value.single().framing?.cameraAngleDegrees)
+    }
+
+    @Test
+    fun aNameAlreadyUsedByAnotherItemFallsBackToTheDesignation() = runTest {
+        myList.saveFraming("ngc2246", "Rosette Nebula", SavedFraming(98.0, 5.0, 0.0), null)
         val vm = newViewModel("ngc2237")
 
         vm.saveToMyList()
@@ -137,7 +153,7 @@ class ObjectDetailsViewModelTest {
 
     @Test
     fun theSavedObjectCanBeRenamedToAFreeName() = runTest {
-        myList.addFraming("m51", "Whirlpool framing", SavedFraming(202.5, 47.2, 0.0))
+        myList.saveFraming("m51", "Whirlpool framing", SavedFraming(202.5, 47.2, 0.0), null)
         val vm = newViewModel("m42")
         vm.saveToMyList()
 
