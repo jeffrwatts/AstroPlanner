@@ -32,7 +32,6 @@ jobs:
     env:
       TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       BUNDLE_ID: com.islandskiesastro.astroplanner.ios
-      KEYCHAIN: ${{ runner.temp }}/signing.keychain-db
     steps:
       - uses: actions/checkout@v7
         with:
@@ -66,6 +65,8 @@ jobs:
           done
 
           # A throwaway keychain holds the distribution certificate for this run only.
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
           keychain_password=$(uuidgen)
           echo "::add-mask::$keychain_password"
           security create-keychain -p "$keychain_password" "$KEYCHAIN"
@@ -87,6 +88,7 @@ jobs:
             cp "$RUNNER_TEMP/profile.mobileprovision" "$dir/$uuid.mobileprovision"
           done
           echo "PROFILE_NAME=$name" >> "$GITHUB_ENV"
+          echo "PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
           echo "Profile: $name ($uuid)"
 
           # The App Store Connect API key, for the upload.
@@ -94,12 +96,13 @@ jobs:
 
       - name: Set the build number and signing settings
         # The run number only grows, so every upload has a new build number for version 2.0.0.
-        # The profile goes in Local.xcconfig (Shared.xcconfig includes it), which only the app
-        # target reads: on the command line it would also reach the Swift package targets
-        # (Sentry), which don't take a profile.
+        # Signing settings go in Local.xcconfig (Shared.xcconfig includes it), which only the app
+        # target reads: on the command line they would also reach the Swift package targets
+        # (Sentry), which aren't signed this way.
         run: |
           echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           cat > iosApp/Configuration/Local.xcconfig <<EOF
+          CODE_SIGN_STYLE = Manual
           DEVELOPMENT_TEAM = $TEAM_ID
           CODE_SIGN_IDENTITY = Apple Distribution
           PROVISIONING_PROFILE_SPECIFIER = $PROFILE_NAME
@@ -117,7 +120,6 @@ jobs:
           -configuration Release
           -destination 'generic/platform=iOS'
           -archivePath "$RUNNER_TEMP/AstroPlanner.xcarchive"
-          CODE_SIGN_STYLE=Manual
           CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
       - name: Export and upload to App Store Connect
@@ -155,6 +157,10 @@ jobs:
       - name: Remove signing material
         if: always()
         run: |
-          security delete-keychain "$KEYCHAIN" 2>/dev/null || true
+          [ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
-          rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
+          # Only the profile this run installed.
+          if [ -n "${PROFILE_UUID:-}" ]; then
+            rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision" \
+                  "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          fi

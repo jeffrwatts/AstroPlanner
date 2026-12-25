@@ -10,6 +10,9 @@ CURRENT_PROJECT_VERSION = 1
 
 // The Apple developer team (an individual account). Not secret: it is in every signed build.
 DEVELOPMENT_TEAM = QJ5B4B4J9U
+// Xcode manages signing for local device builds. The TestFlight release switches to manual
+// signing with its own certificate and profile through Local.xcconfig.
+CODE_SIGN_STYLE = Automatic
 
 // The app uses only standard HTTPS, which is exempt from US export rules, so App Store Connect
 // doesn't hold each build for the export-compliance question.
