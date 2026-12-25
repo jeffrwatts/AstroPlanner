@@ -85,7 +85,6 @@ import kotlin.time.Instant
 fun MyListRoute(
     onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String, time: Instant) -> Unit,
-    onOpenFraming: (objectId: String) -> Unit,
     viewModel: MyListViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -94,7 +93,6 @@ fun MyListRoute(
         onOpenSettings = onOpenSettings,
         // Details opens at the time shown, as from Tonight.
         onOpenObject = { id -> onOpenObject(id, uiState.nightView?.time ?: Clock.System.now()) },
-        onOpenFraming = onOpenFraming,
         onRemove = viewModel::remove,
         onUndoRemove = viewModel::undoRemove,
         onRemovalShown = viewModel::removalShown,
@@ -109,7 +107,6 @@ fun MyListScreen(
     uiState: MyListUiState,
     onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String) -> Unit = {},
-    onOpenFraming: (objectId: String) -> Unit = {},
     onRemove: (id: Long) -> Unit = {},
     onUndoRemove: () -> Unit = {},
     onRemovalShown: () -> Unit = {},
@@ -157,10 +154,10 @@ fun MyListScreen(
                 }
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(rows, key = { it.id }) { row ->
-                        // A framing opens straight into the field of view, restored; an object opens its details.
+                        // Every entry opens its details, framed or not; Field of view is one tap from there.
                         RemovableRow(
                             row, zone,
-                            onClick = { if (row.isFraming) onOpenFraming(row.objectId) else onOpenObject(row.objectId) },
+                            onClick = { onOpenObject(row.objectId) },
                             onRemove = { onRemove(row.id) },
                         )
                         HorizontalDivider()
