@@ -107,6 +107,23 @@ the device without asking for a new image. The simpler `ΔRA = Δx / cos(dec)` a
 offsets near the equator, but drifts for larger fields and near the poles, where the tangent
 plane stays exact. A camera rotation is a position angle, measured from north through east.
 
+## Variable stars
+
+A periodic variable's maxima (pulsating stars) or minima (eclipsing binaries) fall at
+`epoch + n × period`, the ephemeris VSX publishes (`VariableStars.eventsBetween` in `:astro`).
+
+- **Heliocentric time.** VSX's epochs are Heliocentric Julian Dates: when the light would reach
+  the Sun. Earth is up to 1 AU nearer the star or farther from it, so an event is seen up to 8.3
+  minutes earlier or later than the HJD says. The correction is Earth's position from the Sun
+  (Astronomy Engine's `helioVector`) along the star's direction, divided by the speed of light.
+  In December a star opposite the Sun is seen 491 s early; in June, 507 s late.
+- **Drift.** A period given to seven decimals may be off by half a unit in the last one, and that
+  error adds up every cycle. MP UMa (P = 0.0712805 d, epoch 2014) is about 44,000 cycles from its
+  epoch in 2027, so a prediction is good to about ±4.6 minutes. Each event carries this
+  uncertainty so the screens can show it.
+- JD here is on the UTC timescale, as VSX's epochs are. The 69 s between UTC and Terrestrial Time
+  is well inside the drift.
+
 ## Time and time zones
 
 `Sky` works only in absolute time (`kotlin.time.Instant`). It has no notion of time zones or
