@@ -1,5 +1,10 @@
 package com.jeffrwatts.astroplanner.di
 
+import com.jeffrwatts.astroplanner.photometry.data.OfflineFirstPhotometryRepository
+import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
+import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
+import com.jeffrwatts.astroplanner.photometry.data.network.KtorPhotometryNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.data.network.PhotometryNetworkDataSource
 import androidx.room.RoomDatabase
 import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
@@ -114,6 +119,12 @@ internal val myListModule = module {
     single<MyListRepository> { DefaultMyListRepository(get()) }
 }
 
+internal val photometryModule = module {
+    single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get()) }
+    single { get<AstroPlannerDatabase>().photometryDao() }
+    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get()) }
+}
+
 internal val alignmentModule = module {
     single<PointingRepository> { DefaultPointingRepository(orientation = get(), declination = get()) }
 }
@@ -130,7 +141,7 @@ internal val skyTonightModule = module {
 }
 
 internal val viewModelModule = module {
-    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), hidden = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), hidden = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { MyListViewModel(myList = get(), deepSkyObjects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
@@ -151,6 +162,6 @@ internal val viewModelModule = module {
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
 fun sharedModules(): List<Module> = listOf(
-    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, hiddenModule, myListModule, alignmentModule,
+    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, hiddenModule, myListModule, photometryModule, alignmentModule,
     skyImageModule, skyTonightModule, viewModelModule,
 )

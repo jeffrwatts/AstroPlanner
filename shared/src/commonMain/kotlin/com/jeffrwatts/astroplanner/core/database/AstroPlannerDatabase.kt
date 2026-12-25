@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.core.database
 
+import com.jeffrwatts.astroplanner.photometry.data.local.ComparisonStarEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
+import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryTargetEntity
 import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
@@ -54,14 +57,17 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *    user hides one.
  * 10. My list: saved objects and framings (new table; automatic migration). Empty until the user
  *     saves one.
+ * 11. Photometry targets and their comparison stars (new tables; automatic migration). Empty until
+ *     the first refresh fills them.
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
         RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class, MyListItemEntity::class,
+        PhotometryTargetEntity::class, ComparisonStarEntity::class,
     ],
-    version = 10,
+    version = 11,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -72,6 +78,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -85,6 +92,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun customObjectDao(): CustomObjectDao
     abstract fun hiddenObjectDao(): HiddenObjectDao
     abstract fun myListDao(): MyListDao
+    abstract fun photometryDao(): PhotometryDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadDefaults]. */

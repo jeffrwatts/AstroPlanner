@@ -145,6 +145,20 @@ class DatabaseMigrationTest {
         assertEquals(emptyList(), migrated.myListDao().observeAll().first())
     }
 
+    @Test
+    fun version10To11KeepsMyListAndAddsEmptyPhotometryTables() = runTest {
+        createDatabaseAtVersion(10) { db ->
+            db.execSQL("INSERT INTO hidden_objects (objectId, hiddenAtEpochMillis) VALUES ('m40', 1)")
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
+        assertEquals(emptyList(), migrated.photometryDao().observeTargets().first())
+        assertEquals(emptyList(), migrated.photometryDao().observeComparisonStars("sa98").first())
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),
@@ -155,6 +169,10 @@ class DatabaseMigrationTest {
                 val table = entity.jsonObject.getValue("tableName").jsonPrimitive.content
                 val sql = entity.jsonObject.getValue("createSql").jsonPrimitive.content
                 it.execSQL(sql.replace("\${TABLE_NAME}", table))
+                // Indices too, as Room created them; the upgrade's check compares them.
+                entity.jsonObject["indices"]?.jsonArray?.forEach { index ->
+                    it.execSQL(index.jsonObject.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table))
+                }
             }
             for (query in schema.getValue("setupQueries").jsonArray) it.execSQL(query.jsonPrimitive.content)
             it.version = version

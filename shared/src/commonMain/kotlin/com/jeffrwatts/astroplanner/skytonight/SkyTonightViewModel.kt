@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.skytonight
 
+import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.core.data.RefreshError
@@ -75,6 +76,7 @@ data class SkyTonightUiState(
 class SkyTonightViewModel(
     private val deepSkyObjects: DeepSkyObjectRepository,
     private val images: ObjectImageRepository,
+    private val photometry: PhotometryRepository,
     private val sites: SiteRepository,
     private val hidden: HiddenObjectRepository,
     planning: PlanningTimeRepository,
@@ -129,12 +131,14 @@ class SkyTonightViewModel(
     }
 
     /**
-     * Downloads the catalog again; the list updates from the database. The photo list is
-     * refreshed alongside it; photos are optional, so a failure there isn't reported.
+     * Downloads the catalog again; the list updates from the database. The photo list and the
+     * photometry targets are refreshed alongside it, so they are cached for offline use without
+     * opening their screens; a failure there isn't reported here.
      */
     fun refresh() {
         if (isRefreshing.value) return
         viewModelScope.launch { images.refresh() }
+        viewModelScope.launch { photometry.refresh() }
         isRefreshing.value = true
         refreshError.value = null
         viewModelScope.launch {

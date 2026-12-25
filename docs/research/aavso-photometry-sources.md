@@ -160,7 +160,10 @@ Checked 2026-12-25 (no key): `?star=RU%20Peg&fov=60&maglimit=14.5&format=json` r
 - `bands` varies per star; V is the one to show, B/Ic/J/H/K where present.
 - `chartid` identifies the chart, and observers report it with their measurements, so it should be
   stored with the target's comparison stars.
-- `special=std_field` was not tried.
+- `special=std_field` (checked 2026-12-25) returns the Landolt standards around a position, with
+  U, B, V, Rc and Ic for each: 42 stars in 30′ around SA 98, 38 in 90′ around SA 95, 8 around
+  Rubin 149. It works for fields that aren't on AAVSO's standard-field list, such as the winter
+  Selected Areas.
 
 ## Target Tool
 
@@ -218,6 +221,5 @@ Checked 2026-12-25 with a key: `?obs_section=spp` returned 200 with 59 short-per
 
 ## Still to verify
 
-- VSP `special=std_field`.
 - Target Tool location parameters and other sections (`eb`, `cv`, `ac`).
 - AAVSO terms for serving this data to app users through a backend.
