@@ -76,6 +76,19 @@ struct ObjectDetailsView: View {
                 onRemoved()
             }
         }
+        .overlay(alignment: .bottom) {
+            // Removing takes the framing and setup with it, so it offers Undo rather than asking first.
+            if let state, state.removedFromMyList {
+                UndoBanner(text: "\(state.name) removed from My list") { viewModel.undoRemoveFromMyList() }
+                    .padding(16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task {
+                        try? await Task.sleep(for: .seconds(10))
+                        if !Task.isCancelled { viewModel.removalShown() }
+                    }
+            }
+        }
+        .animation(.default, value: state?.removedFromMyList)
         .fullScreenCover(isPresented: $chartFullScreen) {
             if let state, let night = state.night, let zoneId = state.timeZoneId {
                 FullScreenChart(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time)

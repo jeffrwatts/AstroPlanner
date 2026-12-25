@@ -6,21 +6,17 @@ import UIKit
 /// twist to rotate, with flips, reset, contrast, and the frame's centre and camera angle.
 /// Gestures go to the shared ViewModel, which owns the framing; nothing here fetches.
 ///
-/// Opened with a My list framing (`framingItemId` not 0), it restores it; Save framing stores what
-/// is on screen as a new one, and an open framing can be saved, saved as new or renamed.
+/// An object on My list with a framing opens on it; Save framing writes what is on screen to the
+/// object's My list item, saving the object first if it is not on the list.
 struct FieldOfViewView: View {
     let objectId: String
-    var framingItemId: Int64 = 0
 
     @State private var scope = ScreenScope()
     @State private var state: FieldOfViewUiState?
-    @State private var naming: NameRequest?
-    /// True while the name being asked for is a rename rather than a new framing.
-    @State private var renaming = false
     @State private var savedNotice = false
 
     var body: some View {
-        let viewModel = scope.viewModels.fieldOfView(objectId: objectId, framingItemId: framingItemId)
+        let viewModel = scope.viewModels.fieldOfView(objectId: objectId)
         Group {
             if let state, let image = state.image, let framing = state.framing {
                 ScrollView {
@@ -37,38 +33,15 @@ struct FieldOfViewView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(state?.framingName ?? state?.name ?? "")
+        .navigationTitle(state?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let state, state.framing != nil, state.image != nil {
-                if let current = state.framingName {
-                    // Editing a saved framing: Save writes to it; a new one or a new name is in the menu.
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Save") { viewModel.saveChanges() }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            Button { renaming = false; naming = NameRequest(title: "Save as new framing", name: state.suggestedName) } label: {
-                                Label("Save as new framing", systemImage: "plus.square.on.square")
-                            }
-                            Button { renaming = true; naming = NameRequest(title: "Rename", name: current) } label: {
-                                Label("Rename", systemImage: "pencil")
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
-                        }
-                        .accessibilityLabel("More options")
-                    }
-                } else {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Save framing") { renaming = false; naming = NameRequest(title: "Save framing", name: state.suggestedName) }
-                    }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Save framing") { viewModel.save() }
                 }
             }
         }
-        .nameAlert($naming, problem: state?.nameProblem, onSave: { name in
-            if renaming { viewModel.rename(name: name) } else { viewModel.saveAsNew(name: name) }
-        }, onProblemShown: { viewModel.nameProblemShown() })
         .overlay(alignment: .bottom) {
             if savedNotice {
                 Text("Saved to My list")

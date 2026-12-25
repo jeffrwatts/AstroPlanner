@@ -8,11 +8,11 @@ import com.jeffrwatts.astroplanner.astro.SkyOffset
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
-import com.jeffrwatts.astroplanner.mylist.NameProblem
 import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
 import com.jeffrwatts.astroplanner.mylist.data.MyListSave
 import com.jeffrwatts.astroplanner.mylist.data.SavedFraming
-import com.jeffrwatts.astroplanner.mylist.problem
+import com.jeffrwatts.astroplanner.mylist.myListNames
+import com.jeffrwatts.astroplanner.mylist.saveUnderAFreeName
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImage
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
 import com.jeffrwatts.astroplanner.skyimage.data.fieldDegreesFor
@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 data class FieldOfViewUiState(
     val name: String = "",
     val catalogId: String? = null,
+    /** The object's best catalog designation, to tell it apart if its name is taken on My list. */
+    val designation: String? = null,
     /** The survey image, centred on the object; null until the object is found. */
     val image: SkyImage? = null,
     val setups: List<EquipmentSetup> = emptyList(),
@@ -43,29 +45,20 @@ data class FieldOfViewUiState(
     val contrast: Float = FieldOfViewViewModel.DEFAULT_CONTRAST,
     /** The object is not a catalog deep-sky object (or was removed by a refresh). */
     val notFound: Boolean = false,
-    /**
-     * The My list framing on screen, once opened from the list or saved here; null for a fresh
-     * look at the object. Save changes writes to it; Save as new makes another.
-     */
-    val framingName: String? = null,
-    /** The name offered for Save as new. */
-    val suggestedName: String = "",
-    /** Why the last save or rename was refused; cleared by the next attempt. */
-    val nameProblem: NameProblem? = null,
     /** A save just finished; the screen confirms it, then calls `savedShown`. */
     val justSaved: Boolean = false,
 )
 
 /**
  * State holder for one object's field-of-view preview: a survey image under the active setup's
- * camera frame. Opened with a My list framing ([framingItemId] not 0), it restores that framing
- * and selects its setup, and saves back to it (ADR 0029). Gestures change [Framing] here, synchronously, and never fetch: one image per
+ * camera frame. If the object is on My list with a framing, it opens on that framing and selects
+ * the item's setup; Save writes the framing to the object's item, saving the object first if it
+ * is not on the list (ADR 0029). Gestures change [Framing] here, synchronously, and never fetch: one image per
  * object (ADR 0018) and field size, 5° or 10° to suit the active frame. The state is a single [MutableStateFlow] so a drag updates it within the
  * same frame.
  */
 class FieldOfViewViewModel(
     private val objectId: String,
-    framingItemId: Long,
     deepSkyObjects: DeepSkyObjectRepository,
     private val equipment: EquipmentRepository,
     private val skyImages: SkyImageSource,
@@ -75,19 +68,12 @@ class FieldOfViewViewModel(
     private val state = MutableStateFlow(FieldOfViewUiState())
     val uiState: StateFlow<FieldOfViewUiState> = state.asStateFlow()
 
-    /** The framing item Save changes writes to. */
-    private var editingId: Long? = null
-
     init {
         viewModelScope.launch {
             // A saved framing waits for the image, then replaces the fitted framing once.
-            val item = if (framingItemId != 0L) myList.observeItems().first().firstOrNull { it.id == framingItemId && it.framing != null } else null
+            val item = myList.observeItems().first().filter { it.objectId == objectId }.minByOrNull { it.id }
             var pending = item?.framing
-            if (item != null) {
-                editingId = item.id
-                state.update { it.copy(framingName = item.name) }
-                item.equipmentSetupId?.let { equipment.selectSetup(it) }
-            }
+            item?.equipmentSetupId?.let { equipment.selectSetup(it) }
             combine(
                 deepSkyObjects.observeDeepSkyObjects(),
                 equipment.observeSetups(),
@@ -118,7 +104,7 @@ class FieldOfViewViewModel(
                             setups = setups,
                             activeSetup = active,
                             notFound = false,
-                            suggestedName = "${dso.name} framing",
+                            designation = dso.designation ?: dso.designations.firstOrNull(),
                         ).withFraming(shown)
                     }
                 }
@@ -148,38 +134,22 @@ class FieldOfViewViewModel(
         viewModelScope.launch { equipment.selectSetup(setupId) }
     }
 
-    /** Saves what is on screen as a new My list framing named [name]; it becomes the one edited. */
-    fun saveAsNew(name: String) {
+    /**
+     * Writes what is on screen, and the active setup, to the object's My list item, saving the
+     * object first under its name if it is not on the list.
+     */
+    fun save() {
         val framing = savedFraming() ?: return
+        val current = state.value
         viewModelScope.launch {
-            val result = myList.addFraming(objectId, name, framing, state.value.activeSetup?.id)
-            if (result is MyListSave.Saved) editingId = result.id
-            state.update { it.copy(nameProblem = result.problem(), justSaved = result is MyListSave.Saved, framingName = if (result is MyListSave.Saved) name.trim() else it.framingName) }
-        }
-    }
-
-    /** Writes what is on screen, and the active setup, to the framing being edited. */
-    fun saveChanges() {
-        val id = editingId ?: return
-        val framing = savedFraming() ?: return
-        viewModelScope.launch {
-            myList.updateFraming(id, framing, state.value.activeSetup?.id)
-            state.update { it.copy(justSaved = true) }
-        }
-    }
-
-    /** Renames the framing being edited. */
-    fun rename(name: String) {
-        val id = editingId ?: return
-        viewModelScope.launch {
-            val result = myList.rename(id, name)
-            state.update { it.copy(nameProblem = result.problem(), framingName = if (result is MyListSave.Saved) name.trim() else it.framingName) }
+            val result = saveUnderAFreeName(myListNames(current.name, current.designation, objectId)) { name ->
+                myList.saveFraming(objectId, name, framing, current.activeSetup?.id)
+            }
+            if (result is MyListSave.Saved) state.update { it.copy(justSaved = true) }
         }
     }
 
     fun savedShown() = state.update { it.copy(justSaved = false) }
-
-    fun nameProblemShown() = state.update { it.copy(nameProblem = null) }
 
     /** The frame on screen as My list stores it: centre in degrees, camera angle and flips. */
     private fun savedFraming(): SavedFraming? {

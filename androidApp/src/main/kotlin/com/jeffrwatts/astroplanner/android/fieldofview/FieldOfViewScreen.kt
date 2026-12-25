@@ -31,9 +31,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.jeffrwatts.astroplanner.android.ui.NameDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,14 +79,15 @@ import com.jeffrwatts.astroplanner.fieldofview.Framing
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImage
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
 fun FieldOfViewRoute(
     objectId: String,
     onBack: () -> Unit,
-    framingItemId: Long = 0,
-    viewModel: FieldOfViewViewModel = koinViewModel { parametersOf(objectId, framingItemId) },
+    viewModel: FieldOfViewViewModel = koinViewModel { parametersOf(objectId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     FieldOfViewScreen(
@@ -102,11 +100,8 @@ fun FieldOfViewRoute(
             onFlipVertical = viewModel::flipVertical,
             onReset = viewModel::resetView,
             onContrast = viewModel::setContrast,
-            onSaveAsNew = viewModel::saveAsNew,
-            onSaveChanges = viewModel::saveChanges,
-            onRename = viewModel::rename,
+            onSave = viewModel::save,
             onSavedShown = viewModel::savedShown,
-            onNameProblemShown = viewModel::nameProblemShown,
         ),
     )
 }
@@ -118,35 +113,28 @@ class FieldOfViewActions(
     val onFlipVertical: () -> Unit = {},
     val onReset: () -> Unit = {},
     val onContrast: (Float) -> Unit = {},
-    val onSaveAsNew: (name: String) -> Unit = {},
-    val onSaveChanges: () -> Unit = {},
-    val onRename: (name: String) -> Unit = {},
+    val onSave: () -> Unit = {},
     val onSavedShown: () -> Unit = {},
-    val onNameProblemShown: () -> Unit = {},
 )
-
-/** Which name the dialog is asking for. */
-private enum class Naming { NEW, RENAME }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FieldOfViewScreen(uiState: FieldOfViewUiState, onBack: () -> Unit, actions: FieldOfViewActions) {
     val snackbarHostState = remember { SnackbarHostState() }
-    var naming by rememberSaveable { mutableStateOf<Naming?>(null) }
-    // The last name tried, so a refused one comes back in the dialog with the reason.
-    var tried by rememberSaveable { mutableStateOf<String?>(null) }
     val savedText = stringResource(R.string.fov_saved)
+    // The snackbar runs in the screen's scope: clearing the flag ends this effect, not the snackbar.
+    val scope = rememberCoroutineScope()
     if (uiState.justSaved) {
         LaunchedEffect(Unit) {
+            scope.launch { snackbarHostState.showSnackbar(savedText) }
             actions.onSavedShown()
-            snackbarHostState.showSnackbar(savedText)
         }
     }
     val canSave = uiState.framing != null && uiState.image != null
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(uiState.framingName ?: uiState.name) },
+                title = { Text(uiState.name) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -154,19 +142,9 @@ fun FieldOfViewScreen(uiState: FieldOfViewUiState, onBack: () -> Unit, actions: 
                 },
                 actions = {
                     if (canSave) {
-                        if (uiState.framingName == null) {
-                            TextButton(onClick = { tried = null; naming = Naming.NEW }) {
-                                Text(stringResource(R.string.fov_save_framing), style = MaterialTheme.typography.titleMedium)
-                            }
-                        } else {
-                            // Editing a saved framing: Save writes to it; a new one or a new name is in the menu.
-                            TextButton(onClick = actions.onSaveChanges) {
-                                Text(stringResource(R.string.action_save), style = MaterialTheme.typography.titleMedium)
-                            }
-                            FramingMenu(
-                                onSaveAsNew = { tried = null; naming = Naming.NEW },
-                                onRename = { tried = null; naming = Naming.RENAME },
-                            )
+                        // Writes to the object's My list item, saving the object if it is not there yet.
+                        TextButton(onClick = actions.onSave) {
+                            Text(stringResource(R.string.fov_save_framing), style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 },
@@ -185,44 +163,6 @@ fun FieldOfViewScreen(uiState: FieldOfViewUiState, onBack: () -> Unit, actions: 
         Column(Modifier.fillMaxSize().padding(padding)) {
             SkyView(uiState, image, framing, actions, Modifier.fillMaxWidth().aspectRatio(1f))
             Controls(uiState, framing, actions, Modifier.fillMaxWidth().verticalScroll(rememberScrollState()))
-        }
-    }
-    naming?.let { mode ->
-        val initial = tried ?: if (mode == Naming.RENAME) uiState.framingName.orEmpty() else uiState.suggestedName
-        NameDialog(
-            title = stringResource(if (mode == Naming.RENAME) R.string.my_list_rename else R.string.fov_save_framing),
-            initial = initial,
-            problem = uiState.nameProblem,
-            onConfirm = { name ->
-                tried = name
-                actions.onNameProblemShown()
-                if (mode == Naming.RENAME) actions.onRename(name) else actions.onSaveAsNew(name)
-            },
-            onDismiss = { naming = null; actions.onNameProblemShown() },
-        )
-        // Closes once the name is taken up; a refused name keeps it open with the reason.
-        LaunchedEffect(uiState.framingName, uiState.nameProblem) {
-            if (tried != null && uiState.nameProblem == null && uiState.framingName == tried?.trim()) naming = null
-        }
-    }
-}
-
-@Composable
-private fun FramingMenu(onSaveAsNew: () -> Unit, onRename: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.details_more))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.fov_save_as_new), style = MaterialTheme.typography.bodyLarge) },
-                onClick = { open = false; onSaveAsNew() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.my_list_rename), style = MaterialTheme.typography.bodyLarge) },
-                onClick = { open = false; onRename() },
-            )
         }
     }
 }

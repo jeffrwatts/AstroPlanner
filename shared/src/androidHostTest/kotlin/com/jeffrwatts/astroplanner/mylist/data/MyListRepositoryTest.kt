@@ -39,7 +39,7 @@ class MyListRepositoryTest {
     fun itemsListTheLatestFirstWithTheirFraming() = runTest {
         val saved = assertIs<MyListSave.Saved>(repository.addObject("m51", "Whirlpool Galaxy"))
         clock.now = Instant.parse("2026-12-24T09:00:00Z")
-        val framed = assertIs<MyListSave.Saved>(repository.addFraming("ngc5367", "NGC 5367 + CG 12", framing))
+        val framed = assertIs<MyListSave.Saved>(repository.saveFraming("ngc5367", "NGC 5367 + CG 12", framing, null))
 
         assertEquals(
             listOf(
@@ -54,19 +54,26 @@ class MyListRepositoryTest {
     @Test
     fun namesAreUniqueIgnoringCaseAndTrimmed() = runTest {
         assertIs<MyListSave.Saved>(repository.addObject("m51", "  Whirlpool  "))
-        assertEquals(MyListSave.NameTaken, repository.addFraming("m51", "whirlpool", framing))
-        assertEquals(MyListSave.NameEmpty, repository.addFraming("m51", "   ", framing))
+        assertEquals(MyListSave.NameTaken, repository.saveFraming("m42", "whirlpool", framing, null))
+        assertEquals(MyListSave.NameEmpty, repository.saveFraming("m42", "   ", framing, null))
         assertEquals("Whirlpool", repository.observeItems().first().single().name)
     }
 
     @Test
-    fun anObjectIsSavedOnceButFramedAnyNumberOfTimes() = runTest {
+    fun anObjectIsSavedOnceAndAFramingGoesOnItsItem() = runTest {
+        val setupId = database.equipmentDao().insertSetup(testSetup)
         val first = assertIs<MyListSave.Saved>(repository.addObject("m51", "Whirlpool"))
         assertEquals(first, repository.addObject("m51", "Whirlpool again"), "saving it again returns the existing item")
-        assertIs<MyListSave.Saved>(repository.addFraming("m51", "Whirlpool wide", framing))
-        assertIs<MyListSave.Saved>(repository.addFraming("m51", "Whirlpool tight", framing.copy(cameraAngleDegrees = 90.0)))
 
-        assertEquals(3, repository.observeItems().first().size)
+        assertEquals(first, repository.saveFraming("m51", "Whirlpool framing", framing, setupId))
+        val moved = framing.copy(cameraAngleDegrees = 90.0, flipVertical = true)
+        assertEquals(first, repository.saveFraming("m51", "Whirlpool framing", moved, null))
+        assertEquals(first, repository.addObject("m51", "Whirlpool"), "a framed item is still the object's item")
+
+        val item = repository.observeItems().first().single()
+        assertEquals("Whirlpool", item.name, "the item keeps its name")
+        assertEquals(moved, item.framing)
+        assertEquals(null, item.equipmentSetupId)
     }
 
     @Test
@@ -84,7 +91,7 @@ class MyListRepositoryTest {
         val setupId = database.equipmentDao().insertSetup(
             testSetup,
         )
-        val item = assertIs<MyListSave.Saved>(repository.addFraming("ngc5367", "CG 12", framing, equipmentSetupId = setupId))
+        val item = assertIs<MyListSave.Saved>(repository.saveFraming("ngc5367", "CG 12", framing, equipmentSetupId = setupId))
         assertEquals(setupId, repository.observeItems().first().single().equipmentSetupId)
 
         database.equipmentDao().deleteSetup(setupId)
@@ -114,7 +121,7 @@ class MyListRepositoryTest {
     @Test
     fun restorePutsAnItemBackAsItWas() = runTest {
         val setupId = database.equipmentDao().insertSetup(testSetup)
-        val saved = assertIs<MyListSave.Saved>(repository.addFraming("ngc5367", "NGC 5367 + CG 12", framing, setupId))
+        val saved = assertIs<MyListSave.Saved>(repository.saveFraming("ngc5367", "NGC 5367 + CG 12", framing, setupId))
         val item = repository.observeItems().first().single()
         repository.remove(saved.id)
 
@@ -122,22 +129,5 @@ class MyListRepositoryTest {
         assertIs<MyListSave.Saved>(repository.restore(item))
 
         assertEquals(item.copy(id = 0), repository.observeItems().first().single().copy(id = 0))
-    }
-
-    @Test
-    fun updateFramingChangesAFramingButNotAPlainItem() = runTest {
-        val setupId = database.equipmentDao().insertSetup(testSetup)
-        val plain = assertIs<MyListSave.Saved>(repository.addObject("ngc5367", "NGC 5367"))
-        val framed = assertIs<MyListSave.Saved>(repository.addFraming("ngc5367", "NGC 5367 + CG 12", framing))
-        val moved = SavedFraming(210.0, -40.0, 90.0, flipVertical = true)
-
-        repository.updateFraming(framed.id, moved, setupId)
-        repository.updateFraming(plain.id, moved, setupId)
-
-        val items = repository.observeItems().first().associateBy { it.id }
-        assertEquals(moved, items.getValue(framed.id).framing)
-        assertEquals(setupId, items.getValue(framed.id).equipmentSetupId)
-        assertEquals(null, items.getValue(plain.id).framing)
-        assertEquals(null, items.getValue(plain.id).equipmentSetupId)
     }
 }

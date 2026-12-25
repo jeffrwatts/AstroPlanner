@@ -64,9 +64,9 @@ internal interface MyListDao {
     @Query("SELECT EXISTS(SELECT 1 FROM my_list_items WHERE name = :name AND id != :exceptId)")
     suspend fun nameTaken(name: String, exceptId: Long = 0): Boolean
 
-    /** The item saving [objectId] without a framing, if there is one. */
-    @Query("SELECT id FROM my_list_items WHERE objectId = :objectId AND framing_centerRaDegrees IS NULL LIMIT 1")
-    suspend fun plainItemId(objectId: String): Long?
+    /** The item saving [objectId], if there is one. */
+    @Query("SELECT id FROM my_list_items WHERE objectId = :objectId ORDER BY id LIMIT 1")
+    suspend fun itemIdFor(objectId: String): Long?
 
     @Insert
     suspend fun insert(item: MyListItemEntity): Long
@@ -81,9 +81,9 @@ internal interface MyListDao {
         "UPDATE my_list_items SET framing_centerRaDegrees = :ra, framing_centerDecDegrees = :dec, " +
             "framing_cameraAngleDegrees = :angle, framing_flipHorizontal = :flipHorizontal, " +
             "framing_flipVertical = :flipVertical, equipmentSetupId = :setupId " +
-            "WHERE id = :id AND framing_centerRaDegrees IS NOT NULL",
+            "WHERE id = :id",
     )
-    suspend fun updateFraming(id: Long, ra: Double, dec: Double, angle: Double, flipHorizontal: Boolean, flipVertical: Boolean, setupId: Long?)
+    suspend fun setFraming(id: Long, ra: Double, dec: Double, angle: Double, flipHorizontal: Boolean, flipVertical: Boolean, setupId: Long?)
 
     @Query("DELETE FROM my_list_items WHERE id = :id")
     suspend fun delete(id: Long)

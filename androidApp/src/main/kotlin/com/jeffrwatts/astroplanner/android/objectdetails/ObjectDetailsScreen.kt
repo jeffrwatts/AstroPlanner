@@ -39,6 +39,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -111,6 +115,8 @@ fun ObjectDetailsRoute(
         onUnhide = viewModel::unhide,
         onSave = viewModel::saveToMyList,
         onRemoveFromList = viewModel::removeFromMyList,
+        onUndoRemoveFromList = viewModel::undoRemoveFromMyList,
+        onRemovalShown = viewModel::removalShown,
         onChooseSetup = viewModel::setEquipment,
         onRename = viewModel::rename,
         onNameProblemShown = viewModel::nameProblemShown,
@@ -129,6 +135,8 @@ fun ObjectDetailsScreen(
     onUnhide: () -> Unit = {},
     onSave: () -> Unit = {},
     onRemoveFromList: () -> Unit = {},
+    onUndoRemoveFromList: () -> Unit = {},
+    onRemovalShown: () -> Unit = {},
     onChooseSetup: (setupId: Long?) -> Unit = {},
     onRename: (name: String) -> Unit = {},
     onNameProblemShown: () -> Unit = {},
@@ -145,7 +153,18 @@ fun ObjectDetailsScreen(
         FullscreenChart(uiState.name, night, zone, uiState.time, onClose = { chartFullscreen = false })
         return
     }
+    val snackbarHostState = remember { SnackbarHostState() }
+    // Removing takes the framing and setup with it, so it offers Undo rather than asking first.
+    if (uiState.removedFromMyList) {
+        val message = stringResource(R.string.my_list_removed, uiState.name)
+        val undo = stringResource(R.string.action_undo)
+        LaunchedEffect(Unit) {
+            val result = snackbarHostState.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) onUndoRemoveFromList() else onRemovalShown()
+        }
+    }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(uiState.name) },
