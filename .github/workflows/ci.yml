@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 21
 
       # Also validates the checksum of gradle-wrapper.jar.
@@ -67,7 +67,7 @@ jobs:
 
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v6
