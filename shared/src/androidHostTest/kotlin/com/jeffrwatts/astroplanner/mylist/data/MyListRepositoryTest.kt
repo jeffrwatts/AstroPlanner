@@ -123,4 +123,21 @@ class MyListRepositoryTest {
 
         assertEquals(item.copy(id = 0), repository.observeItems().first().single().copy(id = 0))
     }
+
+    @Test
+    fun updateFramingChangesAFramingButNotAPlainItem() = runTest {
+        val setupId = database.equipmentDao().insertSetup(testSetup)
+        val plain = assertIs<MyListSave.Saved>(repository.addObject("ngc5367", "NGC 5367"))
+        val framed = assertIs<MyListSave.Saved>(repository.addFraming("ngc5367", "NGC 5367 + CG 12", framing))
+        val moved = SavedFraming(210.0, -40.0, 90.0, flipVertical = true)
+
+        repository.updateFraming(framed.id, moved, setupId)
+        repository.updateFraming(plain.id, moved, setupId)
+
+        val items = repository.observeItems().first().associateBy { it.id }
+        assertEquals(moved, items.getValue(framed.id).framing)
+        assertEquals(setupId, items.getValue(framed.id).equipmentSetupId)
+        assertEquals(null, items.getValue(plain.id).framing)
+        assertEquals(null, items.getValue(plain.id).equipmentSetupId)
+    }
 }

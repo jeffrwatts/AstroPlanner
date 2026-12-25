@@ -222,6 +222,14 @@
     <string name="my_list_remove">Remove</string>
     <string name="my_list_framing">Framing</string>
     <string name="details_save">Save to My list</string>
+    <string name="details_saved_as">On My list as %1$s</string>
+    <string name="my_list_rename">Rename</string>
+    <string name="name_label">Name</string>
+    <string name="name_taken">Another item on My list has this name.</string>
+    <string name="name_empty">Enter a name.</string>
+    <string name="fov_save_framing">Save framing</string>
+    <string name="fov_save_as_new">Save as new framing</string>
+    <string name="fov_saved">Saved to My list</string>
     <string name="details_remove_from_list">Remove from My list</string>
     <string name="details_on_my_list">On My list</string>
     <string name="details_more">More options</string>
