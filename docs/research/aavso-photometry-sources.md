@@ -1,0 +1,157 @@
+# AAVSO data sources for photometry targets (investigation)
+
+Status: investigation notes, checked live on 2026-12-23. Input to planning the photometry phase
+(campaign list, variable-star targets with comparison stars). Not a design.
+
+Calls were made from a cloud runner without an AAVSO account or API key.
+
+## Summary
+
+| Need | Source | Key needed? | Verified live? |
+|---|---|---|---|
+| Active campaigns | `GET https://api.aavso.org/v2/api/campaigns?active=true` | No (docs say yes) | Yes, page 1 |
+| Campaign notices | `GET https://api.aavso.org/v2/api/notices` | No (docs say yes) | Yes, returned 0 results |
+| Star identity, position, range, type | `GET https://api.aavso.org/v2/api/stars/search/?name=…` | No (docs say yes) | Yes |
+| Period and epoch | VizieR VSX mirror (`B/vsx/vsx`), CfA first | No | Yes |
+| Comparison stars | VSP `https://apps.aavso.org/vsp/api/chart/?…&format=json` | No | Not yet (host not allowed in the runner) |
+| Target Tool (sections, priority, cadence) | `https://targettool.aavso.org/TargetTool/api/v1/targets` | Yes (Basic auth) | No, needs a key |
+
+## Campaigns: `/v2/api/campaigns`
+
+Documented at docs.aavso.org (Campaigns page). Auth is documented as an
+`Authorization: Token <key>` header, but unauthenticated requests returned 200.
+
+Query parameters: `active` (bool), `start_date_after`, `start_date_before`,
+`end_date_after`, `end_date_before` (dates), `id`, `title`, `page`.
+Paginated, 10 per page: `{count, next, previous, results[]}`.
+
+Campaign fields:
+
+```json
+{
+  "id": 938,
+  "title": "Finding Phase-Step delta Scuti Variables with Ground-based Observations",
+  "state": "Active",
+  "abstract": "…",
+  "target": ["MW Cam", "MP UMa", "AA LMi", "V0336 Aps", "CH Ant",
+             "ATO J103.0204-08.2002", "V0952 Ara", "GSC 03308-00462", "CzeV616"],
+  "start_date": "2026-07-14",
+  "end_date": "2027-04-30",
+  "requested_data_types": "Photometry",
+  "forum_url": "https://forums.aavso.org/t/observing-campaign-938-…/4789",
+  "notes_public": "",
+  "created_at": "2026-07-01T15:49:18.058605Z",
+  "updated_at": "2026-07-14T20:52:43.209270Z"
+}
+```
+
+Observations:
+
+- 32 active campaigns on 2026-12-23. Page 1 (10 campaigns) is in the table below.
+- `target` is a list of **names only**: no coordinates, type, period or magnitudes.
+  Each name has to be resolved (stars search, VSX) before it is a usable target.
+- Names are not uniform: GCVS (`MP UMa`, zero-padded `V0336 Aps`), survey IDs
+  (`ASAS J072838-4705.2`, `ATO J103.0204-08.2002`), catalogs (`GSC 03308-00462`,
+  `Gaia DR2 58295423607026048`), transients (`MASTER OT J…`), local names (`CzeV616`).
+- `requested_data_types` is free text: `Photometry`, `Spectroscopy`,
+  `Photometry, Spectroscopy`, `Spectroscopy, Photometry`. Filter by substring.
+- No structured cadence, filter or exposure request. Those live in `abstract`,
+  `notes_public` and the forum thread.
+- No variability type per campaign. "Short-period only" has to be decided per target
+  after resolving it (VSX type and period), not per campaign.
+- A request for page 2 returned HTTP 403 from AAVSO's server (nginx) after three quick
+  requests, as did `page_size=100`. Treat it as rate limited: poll from the backend at
+  most hourly, slowly, and cache.
+
+Active campaigns, page 1:
+
+| id | Data | Targets | Title |
+|---|---|---|---|
+| 943 | Spectroscopy | zet Tau | Long-term Hα monitoring of zet Tau |
+| 941 | Photometry | V1452 Tau, V0488 Sge | Shocks and dust formation in classical novae |
+| 938 | Photometry | 9 δ Scuti stars incl. MP UMa | Finding phase-step δ Scuti variables |
+| 929 | Photometry | RU Peg | Frequent monitoring of RU Peg |
+| 926 | Photometry | 18 CVs incl. VY Scl, TT Ari, CZ Aql | CVs: hunting for low states |
+| 917 | Spectroscopy | 21 candidates | Confirming candidate C stars |
+| 907 | Phot + Spec | V7994 Sgr | Nova in Sgr 2025 No. 4 |
+| 906 | Phot + Spec | V1935 Cen | Nova in Cen 2025 |
+| 905 | Phot + Spec | V4371 Oph | Nova in Oph 2025 |
+| 899 | Phot + Spec | 16 stars incl. YZ CMi | Multicolor photometry for stellar characterization |
+
+Several targets (MP UMa, RU Peg, CZ Aql) are already in the old app's `vs.json`.
+
+## Notices: `/v2/api/notices`
+
+"Active and upcoming notices for campaigns, events, and other important information."
+Parameters: `channels`, `level`, `page`. Fields: `id`, `title`, `message`, `level`
+(e.g. `info`), `campaign` (campaign id), `created_at`, `expiry`.
+Returned `count: 0` unauthenticated. Unknown whether that is "none active" or
+"none visible without a key".
+
+## Star lookup: `/v2/api/stars/search/`
+
+```json
+{"auid": "000-BCQ-585", "name": "CY Aqr", "ra": 339.449375, "dec": 1.53438889,
+ "magmin": 11.14, "magmax": 10.42, "vartype": "SXPHE"}
+```
+
+RA and Dec in degrees. Gives the range and type, but **no period or epoch**.
+The docs page documents no response body.
+
+## Period and epoch: VizieR VSX (`B/vsx/vsx`)
+
+`https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=B/vsx/vsx&Name=CY%20Aqr&-out=Name,Type,Period,Epoch,max,min,n_max,n_min,RAJ2000,DEJ2000`
+
+```
+CY Aqr  SXPHE  0.061038450000  2460588.38130  10.420  11.140  V  V  339.44937  1.53439
+```
+
+Epoch is a JD as published in VSX (HJD/BJD is not distinguished). This is the
+period/epoch source `vs_catalog.ipynb` already uses.
+
+## Comparison stars: VSP
+
+`https://app.aavso.org/vsp/api/chart/?star=…&fov=…&maglimit=…&format=json` now
+returns **301 to `https://apps.aavso.org/vsp/api/chart/…`**. The notebook's URL
+works only because `requests` follows redirects; a backend client should call
+`apps.aavso.org` directly. The JSON response was not inspected yet because
+`apps.aavso.org` is not on the runner's allowed hosts. Existing cached examples are in
+AstroPlannerData `mobile/comp_stars/` (spec `specs/comp_stars_json_spec.md`).
+
+## Target Tool
+
+Without a key, `/TargetTool/api/v1/targets?obs_section=ac` returns HTTP 500 (an
+internal-error page), not 401. Needs HTTP Basic with the API key as username and
+`api_token` as password. It adds what the campaigns API lacks (observing sections such
+as `spp`/`eb`/`cv`, priority, cadence, filters, last observation), so it is worth
+checking with a key, but the campaigns list itself does not depend on it.
+
+## Implications for planning
+
+1. **Campaign discovery works without a key**, which removes the "whose key serves
+   all users" question for step 1 of the photometry phase.
+2. **Backend pipeline per campaign target:** campaign → target names → stars search
+   (AUID, position, range, type) → VSX (period, epoch) → VSP (comparison stars).
+   Same pipeline serves a user adding a variable by name.
+3. **Name resolution is the hard part:** survey and catalog IDs may not resolve in
+   AAVSO stars search; SIMBAD (already behind `/v1/objects/resolve`) is the fallback.
+4. **Rate limits:** a few quick calls tripped a 403. One backend poller, cached
+   results, and a contact with AAVSO before release.
+5. **"Short period" is a per-target filter** (VSX type and period), not a campaign
+   attribute. Novae and CVs have no useful period; show the campaign abstract and
+   forum link instead of predicted extrema.
+6. **Fits what the app already has:**
+   - "I'm interested" in a campaign target, or adding a variable by name, saves it to
+     **My list** (ADR 0029), the same way as a saved lookup object (ADR 0024).
+   - Comparison stars belong with the target and must work offline at the telescope,
+     like the field-of-view images kept in app storage (ADR 0026).
+   - Variable-star targets and their comparison stars are new tables, so that step is a
+     schema change for owner review.
+
+## Still to verify
+
+- VSP JSON from `apps.aavso.org` (fields, `special=std_field`).
+- Campaign pages 2–4 (after the rate limit clears).
+- Whether `/notices` and `/campaigns` return more with a key.
+- Target Tool fields, with a key.
+- AAVSO terms for serving this data to app users through a backend.

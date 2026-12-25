@@ -19,6 +19,7 @@ principles, review policy and the stage plan.
 | `docs/astronomy.md` | Coordinates, transit, rise/set, twilight and accuracy of the astronomy calculations |
 | `docs/release.md` | How builds reach Google Play, and the one-time credential setup |
 | `docs/agentic-workflow.md` | How agents and people turn ideas, bugs and crashes into releases |
+| `docs/research/` | Investigation notes that feed planning, such as the AAVSO data sources for photometry targets |
 | `docs/adr/` | Architecture Decision Records |
 | `.github/` | CI workflows and the pull request template |
 
