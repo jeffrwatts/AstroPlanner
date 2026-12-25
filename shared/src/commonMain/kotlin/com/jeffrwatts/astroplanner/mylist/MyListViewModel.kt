@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.mylist
 
+import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.astro.GeoLocation
@@ -8,7 +9,7 @@ import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
-import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
@@ -96,7 +97,7 @@ data class MyListUiState(
  */
 class MyListViewModel(
     private val myList: MyListRepository,
-    deepSkyObjects: DeepSkyObjectRepository,
+    objects: ObserveObjectsUseCase,
     images: ObjectImageRepository,
     equipment: EquipmentRepository,
     sites: SiteRepository,
@@ -111,13 +112,13 @@ class MyListViewModel(
 
     private val removed = MutableStateFlow<MyListItem?>(null)
 
-    private val thumbnails = combine(deepSkyObjects.observeDeepSkyObjects(), images.observeThumbnailUrls(), ::thumbnailsWithSurveyPictures)
+    private val thumbnails = combine(objects(), images.observeThumbnailUrls(), ::thumbnailsWithSurveyPictures)
 
     /** The sky for the items at the time shown; recomputed on every tick and time change, latest kept. */
     private val sky: Flow<ListSky> = combine(
         sites.observeActiveSite(),
         myList.observeItems(),
-        deepSkyObjects.observeDeepSkyObjects(),
+        objects(),
         controls.shownTime(ticks),
         planning.plannedTime,
     ) { site, items, objects, at, planned ->

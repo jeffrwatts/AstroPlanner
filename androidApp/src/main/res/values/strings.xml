@@ -215,6 +215,11 @@
     <!-- Tabs (ADR 0028) -->
     <string name="tab_tonight">Tonight</string>
     <string name="tab_my_list">My list</string>
+    <string name="tab_photometry">Photometry</string>
+    <string name="photometry_title">Photometry</string>
+    <string name="photometry_targets">Targets</string>
+    <string name="photometry_targets_and_fields">Targets + fields</string>
+    <string name="photometry_empty">No targets yet. They download with the catalog; pull to refresh on Tonight when online.</string>
     <string name="tab_alignment">Alignment</string>
     <string name="my_list_title">My list</string>
     <string name="my_list_empty">Nothing saved yet. Open an object and tap the bookmark to save it here.</string>

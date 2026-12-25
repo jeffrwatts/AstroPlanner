@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
+import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.image.data.photosByObjectId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -114,6 +115,7 @@ class ObjectDetailsViewModel(
     private val objectId: String,
     private val time: Instant,
     private val deepSkyObjects: DeepSkyObjectRepository,
+    objects: ObserveObjectsUseCase,
     images: ObjectImageRepository,
     sites: SiteRepository,
     preferences: ObservingPreferencesRepository,
@@ -136,7 +138,7 @@ class ObjectDetailsViewModel(
 
     val uiState: StateFlow<ObjectDetailsUiState> = combine(
         sites.observeActiveSite(),
-        deepSkyObjects.observeDeepSkyObjects(),
+        objects(),
         images.observeImageUrls(),
         preferences.observeMinimumAltitude(),
         curation,

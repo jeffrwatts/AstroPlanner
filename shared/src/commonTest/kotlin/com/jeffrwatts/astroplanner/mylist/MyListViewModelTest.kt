@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.mylist
 
+import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
@@ -75,8 +76,10 @@ class MyListViewModelTest {
     private val now = Instant.parse("2025-01-02T08:00:00Z")
     private val clock = object : Clock { override fun now() = now }
 
+    private val photometry = FakePhotometryRepository()
+
     private fun TestScope.newViewModel() = MyListViewModel(
-        myList, catalog, images, equipment, sites, planning, ComputeSkyTonightUseCase(),
+        myList, ObserveObjectsUseCase(catalog, photometry), images, equipment, sites, planning, ComputeSkyTonightUseCase(),
         clock = clock,
         ticks = ticks,
         computeDispatcher = UnconfinedTestDispatcher(testScheduler),

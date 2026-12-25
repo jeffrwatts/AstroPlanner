@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
+import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
+import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.astro.GeoLocation
@@ -73,8 +75,10 @@ class ObjectDetailsViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
+    private val photometry = FakePhotometryRepository()
+
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, images, sites, preferences, hidden, myList, equipment, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, hidden, myList, equipment, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 

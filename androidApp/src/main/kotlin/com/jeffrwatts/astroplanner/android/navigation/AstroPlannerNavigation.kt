@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.android.navigation
 
+import com.jeffrwatts.astroplanner.android.photometry.PhotometryRoute
 import kotlin.time.Clock
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
@@ -46,6 +47,10 @@ data object SkyTonightKey : NavKey
 @Serializable
 data object MyListKey : NavKey
 
+/** Variable stars to time and standard fields to calibrate with. */
+@Serializable
+data object PhotometryKey : NavKey
+
 @Serializable
 data object SettingsKey : NavKey
 
@@ -76,6 +81,7 @@ data class JupiterKey(val timeEpochMillis: Long) : NavKey
 enum class TopLevel(val root: NavKey, @StringRes val label: Int) {
     TONIGHT(SkyTonightKey, R.string.tab_tonight),
     MY_LIST(MyListKey, R.string.tab_my_list),
+    PHOTOMETRY(PhotometryKey, R.string.tab_photometry),
     ALIGNMENT(PolarAlignmentKey, R.string.tab_alignment),
 }
 
@@ -99,6 +105,7 @@ fun AstroPlannerNavigation() {
         TopLevel.TONIGHT to rememberNavBackStack(SkyTonightKey),
         TopLevel.MY_LIST to rememberNavBackStack(MyListKey),
         TopLevel.ALIGNMENT to rememberNavBackStack(PolarAlignmentKey),
+        TopLevel.PHOTOMETRY to rememberNavBackStack(PhotometryKey),
     )
     val entries: Map<TopLevel, List<NavEntry<NavKey>>> = TopLevel.entries.associateWith { tab ->
         val stack = stacks.getValue(tab)
@@ -145,6 +152,7 @@ private val TopLevel.icon: ImageVector
     get() = when (this) {
         TopLevel.TONIGHT -> NightIcon
         TopLevel.MY_LIST -> Icons.AutoMirrored.Filled.List
+        TopLevel.PHOTOMETRY -> LightCurveIcon
         TopLevel.ALIGNMENT -> CompassIcon
     }
 
@@ -165,6 +173,12 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
     }
     entry<MyListKey> {
         MyListRoute(
+            onOpenSettings = openSettings,
+            onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
+        )
+    }
+    entry<PhotometryKey> {
+        PhotometryRoute(
             onOpenSettings = openSettings,
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
         )
