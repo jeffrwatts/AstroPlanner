@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.mylist
 
+import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
@@ -150,7 +151,7 @@ class MyListViewModelTest {
         myList.addObject("m3", "M 3")
         val vm = newViewModel()
         val tonight = SkyTonightViewModel(
-            catalog, images, sites, FakeHiddenObjectRepository(), planning, ComputeSkyTonightUseCase(),
+            catalog, images, FakePhotometryRepository(), sites, FakeHiddenObjectRepository(), planning, ComputeSkyTonightUseCase(),
             clock = clock, ticks = ticks, computeDispatcher = UnconfinedTestDispatcher(testScheduler),
         ).also { t -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { t.uiState.collect {} } }
 

@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.skytonight
 
+import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.core.data.RefreshError
@@ -61,9 +62,12 @@ class SkyTonightViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
+    private val photometry = FakePhotometryRepository()
+
     private fun TestScope.newViewModel() = SkyTonightViewModel(
         deepSkyObjects = catalog,
         images = images,
+        photometry = photometry,
         sites = sites,
         hidden = hidden,
         planning = planning,
@@ -288,6 +292,18 @@ class SkyTonightViewModelTest {
         vm.refresh()
 
         assertEquals(before + 1, images.refreshCount)
+    }
+
+    @Test
+    fun refreshAlsoRefreshesThePhotometryTargets() = runTest {
+        selectMaunaKea()
+        val vm = newViewModel()
+        val before = photometry.refreshCount
+        catalog.completeRefresh(RefreshResult.Success(0))
+
+        vm.refresh()
+
+        assertEquals(before + 1, photometry.refreshCount)
     }
 
     @Test
