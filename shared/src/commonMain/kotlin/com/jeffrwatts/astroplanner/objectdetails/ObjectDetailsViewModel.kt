@@ -102,7 +102,10 @@ data class ObjectDetailsUiState(
     val equipmentSetups: List<SetupOption> = emptyList(),
     /** AstroBin's image search for the object, to see how others have photographed it. */
     val astroBinUrl: String? = null,
-)
+) {
+    /** The More menu has something to offer; an unsaved photometry target has nothing to hide, rename or delete. */
+    val hasMoreActions: Boolean get() = isOnMyList || isHidden || canHide || isCustom
+}
 
 /** An equipment setup as a choice: its id and the name the user gave it. */
 data class SetupOption(val id: Long, val name: String)

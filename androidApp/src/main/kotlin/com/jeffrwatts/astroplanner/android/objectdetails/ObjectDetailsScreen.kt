@@ -182,8 +182,7 @@ fun ObjectDetailsScreen(
                                 contentDescription = stringResource(if (uiState.isOnMyList) R.string.details_remove_from_list else R.string.details_save),
                             )
                         }
-                        // An unsaved photometry target has nothing to hide, rename or delete.
-                        if (uiState.isOnMyList || uiState.isHidden || uiState.canHide || uiState.isCustom) MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onRename = { tried = null; renaming = true }, onDelete = { confirmingRemove = true })
+                        if (uiState.hasMoreActions) MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onRename = { tried = null; renaming = true }, onDelete = { confirmingRemove = true })
                     }
                 },
             )

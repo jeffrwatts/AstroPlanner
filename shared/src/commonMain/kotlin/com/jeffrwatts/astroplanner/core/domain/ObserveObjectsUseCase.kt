@@ -14,8 +14,9 @@ import kotlinx.coroutines.flow.combine
 /**
  * Every fixed object a screen can open by id: the catalog, the user's saved objects and the
  * photometry targets (ADR 0031). Photometry targets come as [DeepSkyObject]s of type
- * [ObjectType.VARIABLE_STAR] or [ObjectType.STANDARD_FIELD], so details, the field of view and My list treat them like any other object;
- * what is particular to photometry is read from [PhotometryRepository] by id.
+ * [ObjectType.VARIABLE_STAR] or [ObjectType.STANDARD_FIELD], so details, the field of view and
+ * My list treat them like any other object; what is particular to photometry is read from
+ * [PhotometryRepository] by id.
  */
 class ObserveObjectsUseCase(
     private val deepSky: DeepSkyObjectRepository,

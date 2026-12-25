@@ -59,7 +59,6 @@ import com.jeffrwatts.astroplanner.photometry.PhotometryRow
 import com.jeffrwatts.astroplanner.photometry.PhotometryUiState
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
-import com.jeffrwatts.astroplanner.photometry.model.objectType
 import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toJavaLocalDate
@@ -168,7 +167,7 @@ private fun TargetRow(row: PhotometryRow, zone: ZoneId?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            painterResource(defaultPicture(SkyObjectKind.DEEP_SKY, row.kind.objectType)),
+            painterResource(defaultPicture(SkyObjectKind.DEEP_SKY, row.objectType)),
             contentDescription = null,
             modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
         )

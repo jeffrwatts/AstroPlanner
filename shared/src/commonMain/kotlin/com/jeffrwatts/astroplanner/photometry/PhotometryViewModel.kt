@@ -10,7 +10,9 @@ import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
+import com.jeffrwatts.astroplanner.photometry.model.objectType
 import com.jeffrwatts.astroplanner.photometry.model.typeLabel
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.skytonight.ComputeSkyTonightUseCase
@@ -42,6 +44,8 @@ data class PhotometryRow(
     val description: String,
     /** Which drawn picture the row shows: survey thumbnails of star fields are nearly black at row size. */
     val kind: PhotometryKind,
+    /** The object type it shows as, for the drawn picture. */
+    val objectType: ObjectType = kind.objectType,
     /** Where it is at the time shown; null without a location. */
     val position: SkyPosition? = null,
     /** Its transit during the night shown. */

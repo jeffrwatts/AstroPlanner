@@ -49,8 +49,7 @@ struct ObjectDetailsView: View {
                 // The less used actions, kept out of the way. A saved object isn't hidden, since
                 // saving says it is wanted: it offers Remove from My list instead. Hiding and
                 // removing are reversible; deleting an object added by lookup asks first.
-                // An unsaved photometry target has nothing to hide, rename or delete.
-                if state.isOnMyList || state.isHidden || state.canHide || state.isCustom {
+                if state.hasMoreActions {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             if state.isOnMyList {

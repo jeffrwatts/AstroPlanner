@@ -104,7 +104,7 @@ private struct PhotometryRowView: View {
     var body: some View {
         HStack(spacing: 12) {
             // Drawn pictures rather than survey thumbnails, which are nearly black at this size.
-            Image(defaultPictureName(kind: .deepSky, deepSkyType: row.kind.objectType))
+            Image(defaultPictureName(kind: .deepSky, deepSkyType: row.objectType))
                 .resizable()
                 .scaledToFill()
                 .frame(width: 56, height: 56)
