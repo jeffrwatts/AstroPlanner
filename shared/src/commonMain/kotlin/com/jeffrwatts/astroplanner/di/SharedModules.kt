@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.di
 
+import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
+import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.OfflineFirstPhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
@@ -123,6 +125,7 @@ internal val photometryModule = module {
     single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
     single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get()) }
+    factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }
 }
 
 internal val alignmentModule = module {
@@ -144,17 +147,18 @@ internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), hidden = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
-    viewModel { MyListViewModel(myList = get(), deepSkyObjects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { PhotometryViewModel(photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { MyListViewModel(myList = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     // Created per object: the screen passes the object id.
     viewModel { (objectId: String) ->
-        FieldOfViewViewModel(objectId, deepSkyObjects = get(), equipment = get(), skyImages = get(), myList = get())
+        FieldOfViewViewModel(objectId, objects = get(), equipment = get(), skyImages = get(), myList = get())
     }
     // Created per visit: the screen passes the time the details screen was showing.
     viewModel { (time: Instant) ->
         JupiterViewModel(time, sites = get(), redSpot = get(), preferences = get(), computeNight = get())
     }
     viewModel { (objectId: String, time: Instant) ->
-        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), images = get(), sites = get(), preferences = get(), hidden = get(), myList = get(), equipment = get(), computeObjectNight = get())
+        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), hidden = get(), myList = get(), equipment = get(), computeObjectNight = get())
     }
     // Created per visit: the screen passes what was typed in the Sky Tonight search.
     viewModel { (query: String) -> AddObjectViewModel(query, lookup = get(), deepSkyObjects = get()) }

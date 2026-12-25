@@ -32,7 +32,7 @@ struct AstroPlannerApp: App {
 /// The tabs, in bar order (ADR 0028). Each has its own navigation stack; Settings is not a tab,
 /// each tab's toolbar opens it on that tab's stack.
 enum AppTab: Hashable {
-    case tonight, myList, alignment
+    case tonight, myList, photometry, alignment
 }
 
 /// The screens pushed within a tab (ADR 0020: navigation is SwiftUI's NavigationStack).
@@ -54,6 +54,7 @@ struct RootView: View {
     @State private var selected: AppTab = .tonight
     @State private var tonightPath: [Route] = []
     @State private var myListPath: [Route] = []
+    @State private var photometryPath: [Route] = []
     @State private var alignmentPath: [Route] = []
 
     var body: some View {
@@ -78,6 +79,13 @@ struct RootView: View {
             .tabItem { Label("My list", systemImage: "list.bullet") }
             .tag(AppTab.myList)
 
+            NavigationStack(path: $photometryPath) {
+                PhotometryView(open: { photometryPath.append($0) }, openSettings: { photometryPath.append(.settings) })
+                    .navigationDestination(for: Route.self) { destination($0, path: $photometryPath) }
+            }
+            .tabItem { Label("Photometry", systemImage: "chart.xyaxis.line") }
+            .tag(AppTab.photometry)
+
             NavigationStack(path: $alignmentPath) {
                 PolarAlignmentView(openSettings: { alignmentPath.append(.settings) })
                     .navigationDestination(for: Route.self) { destination($0, path: $alignmentPath) }
@@ -100,6 +108,7 @@ struct RootView: View {
             if environment["AP_OPEN_SETTINGS"] != nil, tonightPath.isEmpty { tonightPath.append(.settings) }
             if environment["AP_OPEN_ALIGNMENT"] != nil { selected = .alignment }
             if environment["AP_OPEN_MY_LIST"] != nil { selected = .myList }
+            if environment["AP_OPEN_PHOTOMETRY"] != nil { selected = .photometry }
             if let query = environment["AP_OPEN_ADD_OBJECT"], tonightPath.isEmpty {
                 tonightPath.append(.addObject(query: query, openedAtMillis: now))
             }
@@ -111,6 +120,7 @@ struct RootView: View {
         switch tab {
         case .tonight: $tonightPath
         case .myList: $myListPath
+        case .photometry: $photometryPath
         case .alignment: $alignmentPath
         }
     }

@@ -1,0 +1,227 @@
+package com.jeffrwatts.astroplanner.android.photometry
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.jeffrwatts.astroplanner.android.R
+import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
+import com.jeffrwatts.astroplanner.android.ui.AltitudeText
+import com.jeffrwatts.astroplanner.android.ui.AzimuthText
+import com.jeffrwatts.astroplanner.android.ui.CLOCK
+import com.jeffrwatts.astroplanner.android.ui.NightDatePicker
+import com.jeffrwatts.astroplanner.android.ui.NightHeader
+import com.jeffrwatts.astroplanner.android.ui.NightHeaderActions
+import com.jeffrwatts.astroplanner.android.ui.at
+import com.jeffrwatts.astroplanner.android.ui.defaultPicture
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+import com.jeffrwatts.astroplanner.photometry.PhotometryRow
+import com.jeffrwatts.astroplanner.photometry.PhotometryUiState
+import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
+import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toKotlinTimeZone
+import org.koin.compose.viewmodel.koinViewModel
+import java.time.ZoneId
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+/**
+ * The Photometry tab (ADR 0031): variable stars to time, and standard fields when asked for, with
+ * the same date, time and Moon header as Tonight (the time is shared), those up first.
+ */
+@Composable
+fun PhotometryRoute(
+    onOpenSettings: () -> Unit,
+    onOpenObject: (objectId: String, time: Instant) -> Unit,
+    viewModel: PhotometryViewModel = koinViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    PhotometryScreen(
+        uiState,
+        onOpenSettings = onOpenSettings,
+        onOpenObject = { id -> onOpenObject(id, uiState.nightView?.time ?: Clock.System.now()) },
+        onShowFields = viewModel::showFields,
+        header = NightHeaderActions(viewModel::shiftNights, viewModel::scrubNight, viewModel::showTonight, viewModel::returnToNow),
+        onSelectNight = viewModel::selectNight,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PhotometryScreen(
+    uiState: PhotometryUiState,
+    onOpenSettings: () -> Unit,
+    onOpenObject: (objectId: String) -> Unit = {},
+    onShowFields: (Boolean) -> Unit = {},
+    header: NightHeaderActions = NightHeaderActions(),
+    onSelectNight: (LocalDate) -> Unit = {},
+) {
+    var pickingDate by remember { mutableStateOf(false) }
+    val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.photometry_title)) },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            val view = uiState.nightView
+            if (view != null && zone != null) {
+                NightHeader(view, zone, header, onPickDate = { pickingDate = true })
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                val options = listOf(false to R.string.photometry_targets, true to R.string.photometry_targets_and_fields)
+                options.forEachIndexed { index, (fields, label) ->
+                    SegmentedButton(
+                        selected = uiState.showFields == fields,
+                        onClick = { onShowFields(fields) },
+                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    ) { Text(stringResource(label)) }
+                }
+            }
+            val rows = uiState.rows
+            when {
+                rows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                rows.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.photometry_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                }
+                else -> LazyColumn(Modifier.fillMaxSize()) {
+                    items(rows, key = { it.id }) { row ->
+                        TargetRow(row, zone, onClick = { onOpenObject(row.id) })
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+    }
+    val view = uiState.nightView
+    if (pickingDate && zone != null && view != null) {
+        NightDatePicker(
+            initial = view.eveningDate(zone.toKotlinTimeZone()).toJavaLocalDate(),
+            onConfirm = { date -> onSelectNight(date); pickingDate = false },
+            onDismiss = { pickingDate = false },
+        )
+    }
+}
+
+/** A target as My list shows an object: picture, name, type, transit, and altitude or rise time. */
+@Composable
+private fun TargetRow(row: PhotometryRow, zone: ZoneId?, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .alpha(if (row.position != null && !row.isUp) 0.6f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val fallback = painterResource(defaultPicture(SkyObjectKind.DEEP_SKY, ObjectType.STAR))
+        AsyncImage(
+            model = row.thumbnailUrl,
+            contentDescription = null,
+            placeholder = fallback,
+            error = fallback,
+            fallback = fallback,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(row.name, style = MaterialTheme.typography.titleMedium)
+            Text(row.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (row.transit != null && zone != null) {
+                Text(
+                    stringResource(R.string.sky_transit, row.transit!!.at(zone).format(CLOCK)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val position = row.position
+        if (position != null) {
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
+                if (row.isUp) {
+                    AltitudeText(position)
+                    AzimuthText(position)
+                } else {
+                    Text(
+                        row.rises?.takeIf { zone != null }?.let { stringResource(R.string.my_list_rises, it.at(zone!!).format(CLOCK)) }
+                            ?: stringResource(R.string.my_list_never_rises),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.End,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PhotometryScreenPreview() {
+    AstroPlannerTheme {
+        PhotometryScreen(
+            PhotometryUiState(
+                rows = listOf(
+                    PhotometryRow("atoj1030204082002", "ATO J103.0204-08.2002", "δ Scuti variable · Monoceros (Mon)", PhotometryKind.VARIABLE, null),
+                    PhotometryRow("sa98", "SA 98", "Landolt standard field · Monoceros (Mon)", PhotometryKind.STANDARD_FIELD, null),
+                ),
+                showFields = true,
+            ),
+            onOpenSettings = {},
+        )
+    }
+}

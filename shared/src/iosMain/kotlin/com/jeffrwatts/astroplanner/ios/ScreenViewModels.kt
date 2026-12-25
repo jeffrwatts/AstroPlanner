@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.ios
 
+import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -43,6 +44,8 @@ class ScreenViewModels : KoinComponent {
     fun polarAlignment(): PolarAlignmentViewModel = provide { get() }
 
     fun myList(): MyListViewModel = provide { get() }
+
+    fun photometry(): PhotometryViewModel = provide { get() }
 
     fun fieldOfView(objectId: String): FieldOfViewViewModel = provide { get { parametersOf(objectId) } }
 

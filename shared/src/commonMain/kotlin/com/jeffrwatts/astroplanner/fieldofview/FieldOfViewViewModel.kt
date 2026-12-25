@@ -1,11 +1,12 @@
 package com.jeffrwatts.astroplanner.fieldofview
 
+import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import com.jeffrwatts.astroplanner.astro.FieldOfViewMath
 import com.jeffrwatts.astroplanner.astro.SkyOffset
-import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
+
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
@@ -59,7 +60,7 @@ data class FieldOfViewUiState(
  */
 class FieldOfViewViewModel(
     private val objectId: String,
-    deepSkyObjects: DeepSkyObjectRepository,
+    objects: ObserveObjectsUseCase,
     private val equipment: EquipmentRepository,
     private val skyImages: SkyImageSource,
     private val myList: MyListRepository,
@@ -75,7 +76,7 @@ class FieldOfViewViewModel(
             var pending = item?.framing
             item?.equipmentSetupId?.let { equipment.selectSetup(it) }
             combine(
-                deepSkyObjects.observeDeepSkyObjects(),
+                objects(),
                 equipment.observeSetups(),
                 equipment.observeActiveSetup(),
             ) { objects, setups, active -> Triple(objects.firstOrNull { it.id == objectId }, setups, active) }
