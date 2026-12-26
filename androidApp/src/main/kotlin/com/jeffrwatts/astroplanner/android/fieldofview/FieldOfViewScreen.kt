@@ -244,7 +244,9 @@ private fun SkyView(
             viewWidth = size.width
             drawRect(Color.Black)
             if (loaded) drawSkyImage(painter, image, framing, uiState.contrast, background)
-            uiState.activeSetup?.let { setup ->
+            // The frame and star labels only make sense over the picture; without it they would
+            // cover the loading or "no picture yet" text.
+            if (loaded) uiState.activeSetup?.let { setup ->
                 val scale = framing.pixelsPerDegree(size.width).toFloat()
                 val w = (setup.fieldOfView.widthDegrees * scale).toFloat()
                 val h = (setup.fieldOfView.heightDegrees * scale).toFloat()
@@ -255,7 +257,7 @@ private fun SkyView(
                     style = Stroke(width = 2.dp.toPx()),
                 )
             }
-            if (uiState.showMarkers) drawMarkers(uiState.markers, framing, textMeasurer)
+            if (loaded && uiState.showMarkers) drawMarkers(uiState.markers, framing, textMeasurer)
             drawCompass(framing, textMeasurer, markerColor)
         }
         when (painterState) {
