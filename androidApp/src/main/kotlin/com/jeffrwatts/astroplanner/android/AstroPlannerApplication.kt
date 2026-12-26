@@ -4,9 +4,11 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.annotation.ExperimentalCoilApi
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
+import com.jeffrwatts.astroplanner.android.image.SuccessOnlyCacheStrategy
 import com.jeffrwatts.astroplanner.skyimage.data.SKY_IMAGE_USER_AGENT
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -40,8 +42,10 @@ class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
     /**
      * The app's image loader. SkyView renders survey images on request and can take 10–20 seconds
      * before the first byte, past OkHttp's 10-second default, so reads get a minute. Every image
-     * request names the app, so image services can see who is asking.
+     * request names the app, so image services can see who is asking. Only images are kept on
+     * disk, never error answers ([SuccessOnlyCacheStrategy]).
      */
+    @OptIn(ExperimentalCoilApi::class)
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components {
             add(
@@ -54,6 +58,7 @@ class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
                             }
                             .build()
                     },
+                    cacheStrategy = { SuccessOnlyCacheStrategy() },
                 ),
             )
         }
