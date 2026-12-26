@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -481,7 +482,7 @@ private fun Night(
         NightSummary(night, zone)
         uiState.photometry?.let { PredictedEvents(it, zone) }
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.weight(1f) else Modifier.height(280.dp))) {
+        Box(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.weight(1f).heightIn(min = 120.dp) else Modifier.height(280.dp))) {
             NightAltitudeChart(
                 night = night,
                 zone = zone,

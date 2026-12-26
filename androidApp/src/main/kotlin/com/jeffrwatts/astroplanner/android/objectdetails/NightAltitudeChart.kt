@@ -88,7 +88,7 @@ fun NightAltitudeChart(
             val yy = y(alt)
             drawLine(Color.White.copy(alpha = if (alt == 0.0) 0.6f else 0.2f), Offset(left, yy), Offset(left + width, yy), strokeWidth = if (alt == 0.0) thin * 1.5f else thin)
             val label = textMeasurer.measure("${alt.toInt()}°", labelStyle)
-            drawText(label, topLeft = Offset(0f, (yy - label.size.height / 2f).coerceIn(0f, size.height - label.size.height)))
+            drawText(label, topLeft = Offset(0f, clampLabel(yy - label.size.height / 2f, 0f, size.height - label.size.height)))
         }
         // Every hour if the labels fit, else every 2, 3, 4 or 6 hours.
         val hourWidth = width / ((night.chartEnd - night.chartStart).inWholeMinutes / 60f)
@@ -98,7 +98,7 @@ fun NightAltitudeChart(
             val xx = x(tick.time)
             drawLine(Color.White.copy(alpha = 0.12f), Offset(xx, top), Offset(xx, bottom), strokeWidth = thin)
             val label = textMeasurer.measure(tick.time.at(zone).format(HOUR), labelStyle)
-            drawText(label, topLeft = Offset((xx - label.size.width / 2f).coerceIn(left, size.width - label.size.width), bottom + (bottomPad - label.size.height) / 2f))
+            drawText(label, topLeft = Offset(clampLabel(xx - label.size.width / 2f, left, size.width - label.size.width), bottom + (bottomPad - label.size.height) / 2f))
         }
 
         clipRect(left, top, left + width, bottom) {
@@ -118,6 +118,12 @@ fun NightAltitudeChart(
         }
     }
 }
+
+/**
+ * Keeps a label's position within [min]..[max]. When the canvas is smaller than the label the range
+ * is empty ([max] < [min]); `coerceIn` throws then, so the label is pinned to [min] instead.
+ */
+internal fun clampLabel(value: Float, min: Float, max: Float): Float = value.coerceIn(min, max.coerceAtLeast(min))
 
 /** Words for the event labels, from string resources; [predicted] names a variable's events ("Max"). */
 class EventLabels(val meridian: String, val rising: String, val setting: String, val minimum: String, val predicted: String? = null)
@@ -147,7 +153,7 @@ private fun DrawScope.drawPredicted(
         val yy = y(event.altitudeDegrees)
         if (label != null) {
             val text = textMeasurer.measure("$label ${event.time.at(zone).format(CLOCK)}", style)
-            val labelLeft = (xx - text.size.width / 2f).coerceIn(left, left + width - text.size.width)
+            val labelLeft = clampLabel(xx - text.size.width / 2f, left, left + width - text.size.width)
             lifted = labelLeft < previousRight && !lifted
             val labelTop = bottom - text.size.height * (if (lifted) 2 else 1) - 6f
             // The line stops above its label rather than running through the text.
@@ -202,7 +208,7 @@ private fun DrawScope.drawEvents(
             ChartEventKind.SETS_BELOW_MINIMUM -> labels.setting.format(minimum.roundToInt())
         }
         val text = textMeasurer.measure("$name\n${event.time.at(zone).format(CLOCK)}", labelStyle)
-        val labelLeft = (xx - text.size.width / 2f).coerceIn(left, left + width - text.size.width)
+        val labelLeft = clampLabel(xx - text.size.width / 2f, left, left + width - text.size.width)
         lifted = labelLeft < previousRight && !lifted
         val lift = if (lifted) text.size.height + 6f else 0f
         val labelTop = (yy - text.size.height - 10f - lift).coerceAtLeast(top)
