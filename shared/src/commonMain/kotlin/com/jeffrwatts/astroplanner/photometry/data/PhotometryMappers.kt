@@ -4,6 +4,9 @@ import com.jeffrwatts.astroplanner.astro.Ephemeris
 import com.jeffrwatts.astroplanner.photometry.data.local.ComparisonStarEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryTargetEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.VariableStarEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PreparedComparisonStarEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PreparedStarEntity
+import com.jeffrwatts.astroplanner.photometry.data.network.NetworkStarFile
 import com.jeffrwatts.astroplanner.photometry.data.network.NetworkBand
 import com.jeffrwatts.astroplanner.photometry.data.network.NetworkPhotometryTarget
 import com.jeffrwatts.astroplanner.photometry.data.network.NetworkVariable
@@ -74,12 +77,25 @@ internal fun NetworkVariable.toEntity() = VariableStarEntity(
  * A list star as a target. Until the backend prepares it (backend ADR 0008) it has no AAVSO chart, so no
  * comparison stars ([PhotometryTarget.chartId] empty) and no survey pictures (frame 0).
  */
-internal fun VariableStarEntity.toDomain() = PhotometryTarget(
+internal fun VariableStarEntity.toDomain(prepared: PreparedStarEntity? = null) = PhotometryTarget(
     id = starId, name = displayName, kind = PhotometryKind.VARIABLE,
     rightAscensionHours = raHours, declinationDegrees = decDegrees, frameArcmin = 0,
     vsxOid = vsxOid, variableType = variableType,
     magnitudeBright = magnitudeBright, magnitudeFaint = magnitudeFaint, magnitudeBand = magnitudeBand,
     ephemeris = Ephemeris(epochHjd, periodDays, periodUncertaintyDays),
     eventKind = if (epochKind == "min") EventKind.MINIMUM else EventKind.MAXIMUM,
-    chartId = "",
+    auid = prepared?.auid,
+    // Blank until the backend has prepared the star: no comparison stars yet.
+    chartId = prepared?.chartId.orEmpty(),
+)
+
+internal fun NetworkStarFile.toEntity() = PreparedStarEntity(starId = star.id, chartId = star.chartId, auid = star.auid, fetchedAt = fetchedAt)
+
+internal fun NetworkStarFile.comparisonEntities() = star.comparisonStars.mapIndexed { i, s ->
+    PreparedComparisonStarEntity(star.id, s.auid, s.raHours, s.decDegrees, s.label, json.encodeToString(bandsSerializer, s.bands), i)
+}
+
+internal fun PreparedComparisonStarEntity.toDomain() = ComparisonStar(
+    auid = auid, rightAscensionHours = raHours, declinationDegrees = decDegrees, label = label,
+    magnitudes = json.decodeFromString(bandsSerializer, bandsJson).map { BandMagnitude(it.band, it.mag, it.error) },
 )

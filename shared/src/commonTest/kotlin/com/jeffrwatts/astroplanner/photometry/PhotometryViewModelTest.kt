@@ -108,6 +108,7 @@ class PhotometryViewModelTest {
     fun openingTheTabRefreshesTheTargets() = runTest {
         newViewModel()
         assertEquals(1, photometry.refreshCount)
+        assertEquals(1, photometry.prepareCount, "added stars' comparison stars are asked for too")
     }
 
     @Test

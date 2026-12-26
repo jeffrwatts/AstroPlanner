@@ -9,6 +9,10 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
+import com.jeffrwatts.astroplanner.core.appcheck.NoAppCheckTokenSource
+import com.jeffrwatts.astroplanner.lookup.data.network.LOOKUP_SERVICE_URL
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -48,6 +52,37 @@ class KtorPhotometryNetworkDataSourceTest {
         assertEquals("2026-10-18", file.vsxVersion)
         assertEquals("GM And", file.variables.single().name)
         assertEquals(5e-8, file.variables.single().periodUncertaintyDays)
+    }
+
+    @Test
+    fun aStarIsPreparingThenReady() = runTest {
+        var ready = false
+        val engine = MockEngine { request ->
+            assertEquals("$LOOKUP_SERVICE_URL/v1/photometry/stars/vsx136545", request.url.toString())
+            assertEquals("POST", request.method.value)
+            if (!ready) {
+                respond("""{"status":"preparing","retryAfterSeconds":60}""", HttpStatusCode.Accepted, headersOf(HttpHeaders.ContentType, "application/json"))
+            } else {
+                respond(
+                    """{"version":1,"fetchedAt":"2027-01-15","credits":[],"star":${starJson()}}""",
+                    HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            }
+        }
+        val source = KtorPreparedStarNetworkDataSource(createHttpClient(engine), NoAppCheckTokenSource)
+
+        assertEquals(PreparedStarReply.Preparing(60), source.requestStar("vsx136545"))
+        ready = true
+        val file = (source.requestStar("vsx136545") as PreparedStarReply.Ready).file
+        assertEquals("2027-01-15", file.fetchedAt)
+        assertEquals("X43505SJB", file.star.chartId)
+        assertEquals(1, file.star.comparisonStars.size)
+    }
+
+    /** MP UMa from [SAMPLE], as the backend writes a star. */
+    private fun starJson(): String {
+        val objects = kotlinx.serialization.json.Json.parseToJsonElement(SAMPLE).jsonObject.getValue("objects").jsonArray
+        return objects.first().toString()
     }
 
     @Test

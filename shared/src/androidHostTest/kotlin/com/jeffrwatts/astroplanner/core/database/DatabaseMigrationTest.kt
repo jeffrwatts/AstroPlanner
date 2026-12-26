@@ -177,6 +177,20 @@ class DatabaseMigrationTest {
         assertEquals(null, migrated.variableStarDao().info())
     }
 
+    @Test
+    fun version12To13KeepsAddedStarsAndAddsEmptyPreparedTables() = runTest {
+        createDatabaseAtVersion(12) { db ->
+            db.execSQL("INSERT INTO added_variables (starId, addedAtEpochMillis) VALUES ('vsx7', 1)")
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(listOf("vsx7"), migrated.variableStarDao().observeAddedIds().first())
+        assertEquals(emptyList(), migrated.preparedStarDao().stars())
+        assertEquals(emptyList(), migrated.preparedStarDao().observeComparisonStars("vsx7").first())
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),

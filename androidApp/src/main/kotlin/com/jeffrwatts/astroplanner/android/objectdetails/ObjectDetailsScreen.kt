@@ -469,9 +469,15 @@ private fun About(uiState: ObjectDetailsUiState, padding: PaddingValues) {
                 )
             }
             p.chartId?.let { Fact(stringResource(R.string.details_aavso_chart), it) }
-            if (p.comparisonsPending) {
+            val note = when {
+                p.comparisonsPending && uiState.isInPhotometry -> R.string.details_comparisons_preparing
+                p.comparisonsPending -> R.string.details_comparisons_pending
+                p.noComparisons -> R.string.details_no_comparisons
+                else -> null
+            }
+            if (note != null) {
                 Text(
-                    stringResource(R.string.details_comparisons_pending),
+                    stringResource(note),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
