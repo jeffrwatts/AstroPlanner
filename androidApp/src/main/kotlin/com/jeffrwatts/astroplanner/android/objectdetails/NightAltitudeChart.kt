@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
+import com.jeffrwatts.astroplanner.photometry.NightEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ fun NightAltitudeChart(
     modifier: Modifier = Modifier,
     showEvents: Boolean = false,
     eventLabels: EventLabels? = null,
+    predicted: List<NightEvent> = emptyList(),
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -105,6 +107,7 @@ fun NightAltitudeChart(
             if (showEvents && eventLabels != null) {
                 drawEvents(night, zone, eventLabels, ::x, ::y, top, bottom, left, width, textMeasurer, thin)
             }
+            drawPredicted(predicted, zone, eventLabels?.predicted.takeIf { showEvents }, ::x, ::y, bottom, left, width, textMeasurer, thin)
             if (shownTime != null && shownTime in night.chartStart..night.chartEnd) {
                 val xx = x(shownTime)
                 drawLine(
@@ -116,8 +119,48 @@ fun NightAltitudeChart(
     }
 }
 
-/** Words for the event labels, from string resources. */
-class EventLabels(val meridian: String, val rising: String, val setting: String, val minimum: String)
+/** Words for the event labels, from string resources; [predicted] names a variable's events ("Max"). */
+class EventLabels(val meridian: String, val rising: String, val setting: String, val minimum: String, val predicted: String? = null)
+
+/**
+ * A variable star's predicted maxima or minima: a blue dot on the object's track. With [label]
+ * (the full-screen view), a blue dotted line to the time axis and the time, just above the axis,
+ * clear of the labels over the track; a label that would overlap the previous one is lifted a line.
+ */
+private fun DrawScope.drawPredicted(
+    events: List<NightEvent>,
+    zone: ZoneId,
+    label: String?,
+    x: (Instant) -> Float,
+    y: (Double) -> Float,
+    bottom: Float,
+    left: Float,
+    width: Float,
+    textMeasurer: androidx.compose.ui.text.TextMeasurer,
+    thin: Float,
+) {
+    val style = TextStyle(fontSize = 13.sp, color = SkyColors.PredictedEvent)
+    var previousRight = Float.NEGATIVE_INFINITY
+    var lifted = false
+    events.forEach { event ->
+        val xx = x(event.time)
+        val yy = y(event.altitudeDegrees)
+        if (label != null) {
+            val text = textMeasurer.measure("$label ${event.time.at(zone).format(CLOCK)}", style)
+            val labelLeft = (xx - text.size.width / 2f).coerceIn(left, left + width - text.size.width)
+            lifted = labelLeft < previousRight && !lifted
+            val labelTop = bottom - text.size.height * (if (lifted) 2 else 1) - 6f
+            // The line stops above its label rather than running through the text.
+            if (labelTop - 4f > yy) {
+                drawLine(SkyColors.PredictedEvent.copy(alpha = 0.6f), Offset(xx, yy), Offset(xx, labelTop - 4f), strokeWidth = thin * 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f)))
+            }
+            drawText(text, topLeft = Offset(labelLeft, labelTop))
+            previousRight = labelLeft + text.size.width + 12f
+        }
+        drawCircle(Color.Black, radius = thin * 5.5f, center = Offset(xx, yy))
+        drawCircle(SkyColors.PredictedEvent, radius = thin * 4, center = Offset(xx, yy))
+    }
+}
 
 /**
  * The minimum-altitude line, then each event: a dotted line from the object's track down to the

@@ -2,6 +2,8 @@ package com.jeffrwatts.astroplanner.objectdetails
 
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
+import com.jeffrwatts.astroplanner.astro.Ephemeris
+import com.jeffrwatts.astroplanner.photometry.model.EventKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
 import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
@@ -80,7 +82,7 @@ class ObjectDetailsViewModelTest {
     private val photometry = FakePhotometryRepository()
 
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, hidden, myList, equipment, ComputeObjectNightUseCase(), UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, hidden, myList, equipment, ComputeObjectNightUseCase(), photometry, UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
@@ -195,6 +197,25 @@ class ObjectDetailsViewModelTest {
         assertEquals(ObjectType.STANDARD_FIELD, target.deepSkyType)
         assertFalse(target.canHide)
         assertTrue(newViewModel("m42").uiState.value.canHide)
+    }
+
+    @Test
+    fun aVariableShowsItsPredictedMaximaForTheNight() = runTest {
+        selectMaunaKea()
+        photometry.targets.value = listOf(
+            PhotometryTarget(
+                "mpuma", "MP UMa", PhotometryKind.VARIABLE, 11.3437978, 39.35017, 30,
+                ephemeris = Ephemeris(2456824.769, 0.0712805, 5e-8),
+                eventKind = EventKind.MAXIMUM, chartId = "X43505SJB",
+            ),
+        )
+
+        val state = newViewModel("mpuma").uiState.value
+        val details = assertNotNull(state.photometry)
+        val night = assertNotNull(state.night)
+        assertTrue(details.events.isNotEmpty())
+        assertTrue(details.events.all { it.time in night.chartStart..night.chartEnd })
+        assertNull(newViewModel("m42").uiState.value.photometry)
     }
 
     @Test

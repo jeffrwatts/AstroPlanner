@@ -1,5 +1,10 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
+import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
+import com.jeffrwatts.astroplanner.photometry.model.EventKind
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Image
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -150,7 +155,7 @@ fun ObjectDetailsScreen(
     var chartFullscreen by rememberSaveable { mutableStateOf(false) }
     val night = uiState.night
     if (chartFullscreen && night != null) {
-        FullscreenChart(uiState.name, night, zone, uiState.time, onClose = { chartFullscreen = false })
+        FullscreenChart(uiState.name, night, zone, uiState.time, onClose = { chartFullscreen = false }, photometry = uiState.photometry)
         return
     }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -421,6 +426,17 @@ private fun About(uiState: ObjectDetailsUiState, padding: PaddingValues) {
             Fact(stringResource(R.string.details_other_names), uiState.otherNames.joinToString(" · "))
         }
         uiState.sizeText?.let { Fact(stringResource(R.string.details_size), it) }
+        uiState.photometry?.let { p ->
+            p.periodText?.let { Fact(stringResource(R.string.details_period), it) }
+            p.rangeText?.let { Fact(stringResource(R.string.details_range), it) }
+            if (p.starCount > 0) {
+                Fact(
+                    stringResource(if (p.kind == PhotometryKind.STANDARD_FIELD) R.string.details_standard_stars else R.string.details_comparison_stars),
+                    stringResource(R.string.details_star_count, p.starCount, p.bands.joinToString(" ")),
+                )
+            }
+            Fact(stringResource(R.string.details_aavso_chart), p.chartId)
+        }
         uiState.coordinates?.let { c ->
             Fact(
                 stringResource(R.string.details_position),
@@ -463,6 +479,7 @@ private fun Night(
             return@Column
         }
         NightSummary(night, zone)
+        uiState.photometry?.let { PredictedEvents(it, zone) }
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.weight(1f) else Modifier.height(280.dp))) {
             NightAltitudeChart(
@@ -471,12 +488,35 @@ private fun Night(
                 shownTime = uiState.time,
                 description = stringResource(R.string.details_chart_description, uiState.name),
                 modifier = Modifier.fillMaxSize(),
+                predicted = uiState.photometry?.events.orEmpty(),
             )
             IconButton(onClick = onExpandChart, modifier = Modifier.align(Alignment.TopEnd)) {
                 Icon(FullscreenIcon, contentDescription = stringResource(R.string.details_chart_expand))
             }
         }
-        Legend(uiState.name)
+        Legend(uiState.name, uiState.photometry?.eventKind)
+    }
+}
+
+/** A variable's predicted maxima or minima during the night: time, uncertainty and altitude. */
+@Composable
+private fun PredictedEvents(photometry: PhotometryDetails, zone: ZoneId) {
+    val kind = photometry.eventKind ?: return
+    Spacer(Modifier.height(6.dp))
+    Text(
+        stringResource(if (kind == EventKind.MAXIMUM) R.string.details_predicted_maxima else R.string.details_predicted_minima),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    if (photometry.events.isEmpty()) {
+        Text(stringResource(R.string.details_no_maxima), style = MaterialTheme.typography.bodyLarge)
+    }
+    photometry.events.forEach { event ->
+        Text(
+            stringResource(R.string.details_predicted_event, event.time.at(zone).format(CLOCK), event.uncertaintyText, event.altitudeDegrees.roundToInt()),
+            style = MaterialTheme.typography.bodyLarge,
+            // Below the horizon it can't be observed; still listed, so the cadence is clear.
+            color = if (event.altitudeDegrees > 0) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -549,11 +589,27 @@ private fun NightSummary(night: ObjectNight, zone: ZoneId) {
 }
 
 @Composable
-private fun Legend(name: String) {
+private fun Legend(name: String, predicted: EventKind? = null) {
     // One entry per line: side by side, a long object name squeezed "Moon" into a narrow column.
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LegendItem(SkyColors.ObjectTrack, name)
         LegendItem(SkyColors.MoonTrack, stringResource(R.string.details_moon))
+        predicted?.let { PredictedLegendItem(it) }
+    }
+}
+
+/** The blue dot that marks a predicted maximum or minimum on the chart. */
+@Composable
+internal fun PredictedLegendItem(kind: EventKind) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(SkyColors.PredictedEvent))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(if (kind == EventKind.MAXIMUM) R.string.details_predicted_maximum else R.string.details_predicted_minimum),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
