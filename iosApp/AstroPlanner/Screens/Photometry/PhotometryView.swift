@@ -1,9 +1,10 @@
 import Shared
 import SwiftUI
 
-/// The Photometry tab (ADR 0031): variable stars to time, and standard fields when asked for, with
-/// the same date, time and Moon header as Tonight (the time is shared), those up first. Matches
-/// Android over the same shared ViewModel.
+/// The Photometry tab (ADR 0031, ADR 0032): the variable stars and standard fields the user added,
+/// with the same date, time and Moon header as Tonight (the time is shared), those up first. Empty
+/// until the user finds a variable star or browses the standard fields. Matches Android over the
+/// same shared ViewModel.
 struct PhotometryView: View {
     let open: (Route) -> Void
     let openSettings: () -> Void
@@ -17,8 +18,18 @@ struct PhotometryView: View {
         let viewModel = scope.viewModels.photometry()
         VStack(spacing: 0) {
             if searchOpen {
-                VariableSearchField(query: state?.query ?? "", onChange: { viewModel.search(text: $0) })
-                VariableSearch(state: state, openStar: openObject)
+                TargetSearchField(query: state?.query ?? "", kind: state?.searchKind ?? .variable, onChange: { viewModel.search(text: $0) })
+                Picker("Search", selection: Binding(
+                    get: { state?.searchKind ?? .variable },
+                    set: { viewModel.searchKind(kind: $0) }
+                )) {
+                    Text("Variable stars").tag(PhotometryKind.variable)
+                    Text("Standard fields").tag(PhotometryKind.standardField)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+                TargetSearch(state: state, openTarget: openObject)
             } else {
                 targets(viewModel)
             }
@@ -72,17 +83,7 @@ struct PhotometryView: View {
             )
             Divider()
         }
-        Picker("Show", selection: Binding(
-            get: { state?.showFields ?? false },
-            set: { viewModel.showFields(show: $0) }
-        )) {
-            Text("Targets").tag(false)
-            Text("Targets + fields").tag(true)
-        }
-        .pickerStyle(.segmented)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        list
+        list(viewModel)
     }
 
     private func openObject(_ id: String) {
@@ -91,16 +92,29 @@ struct PhotometryView: View {
     }
 
     @ViewBuilder
-    private var list: some View {
+    private func list(_ viewModel: PhotometryViewModel) -> some View {
         Group {
             if let rows = state?.rows {
                 if rows.isEmpty {
-                    Text("No targets yet. They download with the catalog; pull to refresh on Tonight when online.")
-                        .font(.body)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                        .padding(24)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Nothing added yet: the two ways to start.
+                    VStack(spacing: 16) {
+                        Text("Nothing here yet. Add variable stars to time, and standard fields if you calibrate.")
+                            .font(.body)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.secondary)
+                        Button("Find a variable star") {
+                            viewModel.searchKind(kind: .variable)
+                            searchOpen = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("Browse standard fields") {
+                            viewModel.searchKind(kind: .standardField)
+                            searchOpen = true
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .padding(24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(rows, id: \.id) { row in
                         Button {
@@ -162,15 +176,16 @@ private struct PhotometryRowView: View {
     }
 }
 
-private struct VariableSearchField: View {
+private struct TargetSearchField: View {
     let query: String
+    let kind: PhotometryKind
     let onChange: (String) -> Void
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("Variable star name, e.g. DY Peg", text: Binding(get: { query }, set: onChange))
+            TextField(kind == .standardField ? "Field name, e.g. SA 98" : "Variable star name, e.g. DY Peg", text: Binding(get: { query }, set: onChange))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -184,10 +199,11 @@ private struct VariableSearchField: View {
     }
 }
 
-/// Stars of the variable list matching the query (backend ADR 0008), or why there are none yet.
-private struct VariableSearch: View {
+/// Entries of the index matching the query, every standard field when browsing them, or why there
+/// are none yet.
+private struct TargetSearch: View {
     let state: PhotometryUiState?
-    let openStar: (String) -> Void
+    let openTarget: (String) -> Void
 
     var body: some View {
         Group {
@@ -200,7 +216,7 @@ private struct VariableSearch: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 List(state?.matches ?? [], id: \.id) { match in
-                    Button { openStar(match.id) } label: { MatchRow(match: match) }
+                    Button { openTarget(match.id) } label: { MatchRow(match: match) }
                         .buttonStyle(.plain)
                 }
                 .listStyle(.plain)
@@ -210,25 +226,29 @@ private struct VariableSearch: View {
     }
 
     private var message: String? {
-        guard let state else { return "Downloading the variable star list…" }
+        guard let state else { return "Downloading the list of variable stars and fields…" }
         switch state.listStatus {
-        case .loading: return "Downloading the variable star list…"
-        case .unavailable: return "The variable star list downloads the next time you open this tab online. After that, search works offline."
+        case .loading: return "Downloading the list of variable stars and fields…"
+        case .unavailable: return "The list of variable stars and fields downloads the next time you open this tab online. After that, search works offline."
         default: break
         }
-        if !state.isSearching {
+        let fields = state.searchKind == .standardField
+        if !state.isSearching && !fields {
             return "Type a name to search about 16,000 variable stars you can time: δ Scuti, RR Lyrae, Cepheids and eclipsing binaries."
         }
-        return state.matches.isEmpty ? "No variable star in the list matches." : nil
+        if state.matches.isEmpty {
+            return fields ? "No standard field matches." : "No variable star in the list matches."
+        }
+        return nil
     }
 }
 
 private struct MatchRow: View {
-    let match: VariableMatch
+    let match: TargetMatch
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(defaultPictureName(kind: .deepSky, deepSkyType: .variableStar))
+            Image(defaultPictureName(kind: .deepSky, deepSkyType: match.kind == .standardField ? .standardField : .variableStar))
                 .resizable()
                 .scaledToFill()
                 .frame(width: 56, height: 56)

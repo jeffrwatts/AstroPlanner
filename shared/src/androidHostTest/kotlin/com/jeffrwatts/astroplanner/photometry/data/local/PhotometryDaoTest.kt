@@ -10,8 +10,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
-/** The DAO's real SQL against an in-memory database (platform SQLite from Robolectric). */
+/** The DAO's real SQL against an in-memory database (platform SQLite from Robolectric), foreign keys on. */
 @RunWith(RobolectricTestRunner::class)
 class PhotometryDaoTest {
 
@@ -22,25 +23,69 @@ class PhotometryDaoTest {
     fun closeDatabase() = database.close()
 
     @Test
-    fun replaceAllKeepsThePublishedOrderAndDropsWhatIsGone() = runTest {
-        dao.replaceAll(listOf(target("old", 0)), listOf(star("old", "000-AAA-001", 0)))
+    fun theTabListsAddedEntriesInTheOrderAddedWithDetailsOnceFetched() = runTest {
+        dao.replaceIndex(listOf(entry("vsx1"), entry("sa95", "standard_field"), entry("vsx2")), PhotometryIndexInfoEntity(vsxVersion = "v", downloadedAtEpochMillis = 1))
+        dao.insertAdded(AddedTargetEntity("sa95", 2))
+        dao.insertAdded(AddedTargetEntity("vsx1", 1))
 
-        dao.replaceAll(
-            listOf(target("sa98", 1), target("mpuma", 0)),
-            listOf(star("sa98", "000-BBB-002", 1), star("sa98", "000-BBB-001", 0), star("mpuma", "000-BBB-001", 0)),
-        )
+        dao.replaceDetails(TargetDetailsEntity("vsx1", "X1", "000-AAA-001", "2027-01-15"), listOf(star("vsx1", "000-BBB-002", 1), star("vsx1", "000-BBB-001", 0)))
 
-        assertEquals(listOf("mpuma", "sa98"), dao.observeTargets().first().map { it.targetId })
-        assertEquals(listOf("000-BBB-001", "000-BBB-002"), dao.observeComparisonStars("sa98").first().map { it.auid })
-        assertEquals(emptyList(), dao.observeComparisonStars("old").first())
+        val added = dao.observeAdded().first()
+        assertEquals(listOf("vsx1", "sa95"), added.map { it.entry.targetId })
+        assertEquals("X1", added[0].chartId)
+        assertNull(added[1].chartId)
+        assertEquals(listOf("000-BBB-001", "000-BBB-002"), dao.observeComparisonStars("vsx1").first().map { it.auid })
+        assertNull(dao.observeEntry("vsx2").first()!!.chartId, "an entry not added opens without details")
     }
 
-    private fun target(id: String, position: Int) = PhotometryTargetEntity(
-        targetId = id, displayName = id, kind = "variable", raHours = 1.0, decDegrees = 2.0, frameArcmin = 30,
-        auid = null, vsxOid = null, variableType = null, magnitudeBright = null, magnitudeFaint = null, magnitudeBand = null,
-        periodDays = null, periodUncertaintyDays = null, epochHjd = null, epochKind = null, chartId = "X1", position = position,
+    @Test
+    fun removingATargetTakesItsDetailsAndStars() = runTest {
+        dao.replaceIndex(listOf(entry("vsx1")), PhotometryIndexInfoEntity(vsxVersion = "v", downloadedAtEpochMillis = 1))
+        dao.insertAdded(AddedTargetEntity("vsx1", 1))
+        dao.replaceDetails(TargetDetailsEntity("vsx1", "X1", null, "2027-01-15"), listOf(star("vsx1", "000-BBB-001", 0)))
+
+        dao.deleteAdded("vsx1")
+
+        assertEquals(emptyList(), dao.observeComparisonStars("vsx1").first())
+        assertNull(dao.observeEntry("vsx1").first()!!.chartId)
+    }
+
+    @Test
+    fun detailsForATargetRemovedMeanwhileAreDropped() = runTest {
+        dao.replaceDetails(TargetDetailsEntity("vsx1", "X1", null, "2027-01-15"), listOf(star("vsx1", "000-BBB-001", 0)))
+
+        assertEquals(emptyList(), dao.observeComparisonStars("vsx1").first())
+    }
+
+    @Test
+    fun aNewIndexKeepsAddedTargetsAndTheirDetails() = runTest {
+        dao.replaceIndex(listOf(entry("vsx1")), PhotometryIndexInfoEntity(vsxVersion = "v1", downloadedAtEpochMillis = 1))
+        dao.insertAdded(AddedTargetEntity("vsx1", 1))
+        dao.replaceDetails(TargetDetailsEntity("vsx1", "X1", null, "2027-01-15"), emptyList())
+
+        dao.replaceIndex(listOf(entry("vsx1"), entry("vsx3")), PhotometryIndexInfoEntity(vsxVersion = "v2", downloadedAtEpochMillis = 2))
+
+        assertEquals("X1", dao.observeAdded().first().single().chartId)
+        assertEquals("v2", dao.indexInfo()?.vsxVersion)
+    }
+
+    @Test
+    fun searchFiltersByKindAndPutsNamesStartingWithTheKeyFirst() = runTest {
+        dao.replaceIndex(
+            listOf(entry("vsx1", name = "XY Sa95"), entry("sa95", "standard_field", name = "SA 95"), entry("sa950", "standard_field", name = "SA 950")),
+            PhotometryIndexInfoEntity(vsxVersion = "v", downloadedAtEpochMillis = 1),
+        )
+
+        assertEquals(listOf("sa95", "sa950", "vsx1"), dao.search("sa95", null, 10).map { it.targetId })
+        assertEquals(listOf("vsx1"), dao.search("sa95", "variable", 10).map { it.targetId })
+        assertEquals(listOf("sa95", "sa950"), dao.entriesOfKind("standard_field").map { it.targetId }.sorted())
+    }
+
+    private fun entry(id: String, kind: String = "variable", name: String = id) = PhotometryIndexEntity(
+        targetId = id, kind = kind, displayName = name, searchKey = name.lowercase().filter { it.isLetterOrDigit() },
+        raHours = 1.0, decDegrees = 2.0, frameArcmin = 30, vsxOid = null, variableType = null, magnitudeBright = null,
+        magnitudeFaint = null, magnitudeBand = null, periodDays = null, periodUncertaintyDays = null, epochHjd = null, epochKind = null,
     )
 
-    private fun star(targetId: String, auid: String, position: Int) =
-        ComparisonStarEntity(targetId, auid, 1.0, 2.0, "100", "[]", position)
+    private fun star(targetId: String, auid: String, position: Int) = ComparisonStarEntity(targetId, auid, 1.0, 2.0, "100", "[]", position)
 }

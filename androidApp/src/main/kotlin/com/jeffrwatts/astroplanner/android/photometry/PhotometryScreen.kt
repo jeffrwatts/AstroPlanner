@@ -1,7 +1,8 @@
 package com.jeffrwatts.astroplanner.android.photometry
 
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
-import com.jeffrwatts.astroplanner.photometry.model.VariableMatch
+import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
+import com.jeffrwatts.astroplanner.photometry.model.objectType
 import com.jeffrwatts.astroplanner.photometry.VariableListStatus
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -32,7 +33,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -83,8 +86,9 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * The Photometry tab (ADR 0031): variable stars to time, and standard fields when asked for, with
- * the same date, time and Moon header as Tonight (the time is shared), those up first.
+ * The Photometry tab (ADR 0031, ADR 0032): the variable stars and standard fields the user added,
+ * with the same date, time and Moon header as Tonight (the time is shared), those up first. Empty
+ * until the user finds a variable star or browses the standard fields.
  */
 @Composable
 fun PhotometryRoute(
@@ -97,7 +101,7 @@ fun PhotometryRoute(
         uiState,
         onOpenSettings = onOpenSettings,
         onOpenObject = { id -> onOpenObject(id, uiState.nightView?.time ?: Clock.System.now()) },
-        onShowFields = viewModel::showFields,
+        onSearchKind = viewModel::searchKind,
         onSearch = viewModel::search,
         header = NightHeaderActions(viewModel::shiftNights, viewModel::scrubNight, viewModel::showTonight, viewModel::returnToNow),
         onSelectNight = viewModel::selectNight,
@@ -110,7 +114,7 @@ fun PhotometryScreen(
     uiState: PhotometryUiState,
     onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String) -> Unit = {},
-    onShowFields: (Boolean) -> Unit = {},
+    onSearchKind: (PhotometryKind) -> Unit = {},
     onSearch: (String) -> Unit = {},
     header: NightHeaderActions = NightHeaderActions(),
     onSelectNight: (LocalDate) -> Unit = {},
@@ -141,8 +145,9 @@ fun PhotometryScreen(
     ) { padding ->
         if (searchOpen) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                SearchField(uiState.query, onSearch)
-                VariableSearch(uiState, onOpenObject)
+                SearchField(uiState.query, uiState.searchKind, onSearch)
+                KindChoice(uiState.searchKind, onSearchKind)
+                TargetSearch(uiState, onOpenObject)
             }
             return@Scaffold
         }
@@ -152,22 +157,13 @@ fun PhotometryScreen(
                 NightHeader(view, zone, header, onPickDate = { pickingDate = true })
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                val options = listOf(false to R.string.photometry_targets, true to R.string.photometry_targets_and_fields)
-                options.forEachIndexed { index, (fields, label) ->
-                    SegmentedButton(
-                        selected = uiState.showFields == fields,
-                        onClick = { onShowFields(fields) },
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                    ) { Text(stringResource(label)) }
-                }
-            }
             val rows = uiState.rows
             when {
                 rows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                rows.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.photometry_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                }
+                rows.isEmpty() -> EmptyTab(
+                    onFindVariable = { onSearchKind(PhotometryKind.VARIABLE); searchOpen = true },
+                    onBrowseFields = { onSearchKind(PhotometryKind.STANDARD_FIELD); searchOpen = true },
+                )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(rows, key = { it.id }) { row ->
                         TargetRow(row, zone, onClick = { onOpenObject(row.id) })
@@ -187,14 +183,45 @@ fun PhotometryScreen(
     }
 }
 
+/** Nothing added yet: the two ways to start. */
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+private fun EmptyTab(onFindVariable: () -> Unit, onBrowseFields: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.photometry_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        Button(onClick = onFindVariable) { Text(stringResource(R.string.photometry_search)) }
+        OutlinedButton(onClick = onBrowseFields) { Text(stringResource(R.string.photometry_browse_fields)) }
+    }
+}
+
+/** What the search looks for: variable stars, or standard fields. */
+@Composable
+private fun KindChoice(kind: PhotometryKind, onChoose: (PhotometryKind) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        val options = listOf(PhotometryKind.VARIABLE to R.string.photometry_kind_variables, PhotometryKind.STANDARD_FIELD to R.string.photometry_kind_fields)
+        options.forEachIndexed { index, (option, label) ->
+            SegmentedButton(
+                selected = kind == option,
+                onClick = { onChoose(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) { Text(stringResource(label)) }
+        }
+    }
+}
+
+@Composable
+private fun SearchField(query: String, kind: PhotometryKind, onQueryChange: (String) -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.photometry_search_hint)) },
+        placeholder = {
+            Text(stringResource(if (kind == PhotometryKind.STANDARD_FIELD) R.string.photometry_search_hint_fields else R.string.photometry_search_hint))
+        },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -205,14 +232,15 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
 
-/** Stars of the variable list matching the query (backend ADR 0008), or why there are none yet. */
+/** Entries of the index matching the query, every standard field when browsing them, or why there are none yet. */
 @Composable
-private fun VariableSearch(uiState: PhotometryUiState, onOpenObject: (String) -> Unit) {
+private fun TargetSearch(uiState: PhotometryUiState, onOpenObject: (String) -> Unit) {
+    val fields = uiState.searchKind == PhotometryKind.STANDARD_FIELD
     val message = when {
         uiState.listStatus == VariableListStatus.LOADING -> R.string.photometry_list_loading
         uiState.listStatus == VariableListStatus.UNAVAILABLE -> R.string.photometry_list_unavailable
-        !uiState.isSearching -> R.string.photometry_search_prompt
-        uiState.matches.isEmpty() -> R.string.photometry_search_none
+        !uiState.isSearching && !fields -> R.string.photometry_search_prompt
+        uiState.matches.isEmpty() -> if (fields) R.string.photometry_search_none_fields else R.string.photometry_search_none
         else -> null
     }
     if (message != null) {
@@ -230,13 +258,13 @@ private fun VariableSearch(uiState: PhotometryUiState, onOpenObject: (String) ->
 }
 
 @Composable
-private fun MatchRow(match: VariableMatch, onClick: () -> Unit) {
+private fun MatchRow(match: TargetMatch, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            painterResource(defaultPicture(SkyObjectKind.DEEP_SKY, ObjectType.VARIABLE_STAR)),
+            painterResource(defaultPicture(SkyObjectKind.DEEP_SKY, match.kind.objectType)),
             contentDescription = null,
             modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
         )
@@ -315,7 +343,6 @@ private fun PhotometryScreenPreview() {
                     PhotometryRow("atoj1030204082002", "ATO J103.0204-08.2002", "δ Scuti variable · Monoceros (Mon)", PhotometryKind.VARIABLE),
                     PhotometryRow("sa98", "SA 98", "Landolt standard field · Monoceros (Mon)", PhotometryKind.STANDARD_FIELD),
                 ),
-                showFields = true,
             ),
             onOpenSettings = {},
         )

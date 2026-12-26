@@ -131,9 +131,9 @@ class SkyTonightViewModel(
     }
 
     /**
-     * Downloads the catalog again; the list updates from the database. The photo list and the
-     * photometry targets are refreshed alongside it, so they are cached for offline use without
-     * opening their screens; a failure there isn't reported here.
+     * Downloads the catalog again; the list updates from the database. The photo list, the
+     * photometry index and the added photometry targets' files are refreshed alongside it, so they
+     * are cached for offline use without opening their screens; a failure there isn't reported here.
      */
     fun refresh() {
         if (isRefreshing.value) return

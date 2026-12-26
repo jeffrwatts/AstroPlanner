@@ -245,11 +245,11 @@ class ObjectDetailsViewModelTest {
     }
 
     @Test
-    fun aStarOfTheVariableListOpensBeforeItIsAddedAndCanBeAdded() = runTest {
+    fun anEntryOfTheIndexOpensBeforeItIsAddedAndCanBeAdded() = runTest {
         selectMaunaKea()
-        photometry.variableList.value = listOf(
+        photometry.index.value = listOf(
             PhotometryTarget(
-                "vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 0, vsxOid = 7, variableType = "SXPHE",
+                "vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 30, vsxOid = 7, variableType = "SXPHE",
                 ephemeris = Ephemeris(2447681.7623, 0.072926, 5e-7), eventKind = EventKind.MAXIMUM, chartId = "",
             ),
         )
@@ -257,17 +257,17 @@ class ObjectDetailsViewModelTest {
 
         val state = vm.uiState.value
         assertEquals("DY Peg", state.name)
-        assertTrue(state.isListVariable)
+        assertTrue(state.isPhotometryTarget)
         assertFalse(state.isInPhotometry)
         val details = assertNotNull(state.photometry)
-        assertTrue(details.comparisonsPending, "comparison stars come once the backend prepares the chart")
+        assertTrue(details.comparisonsPending, "comparison stars come with its file")
         assertNull(details.chartId)
-        assertNull(state.imageUrl, "no survey picture yet: the drawn one shows")
+        assertNotNull(state.imageUrl, "the bucket's picture, found by the naming rule")
         assertFalse(state.canSaveToMyList, "My list keeps only objects the app keeps")
 
         vm.addToPhotometry()
         assertTrue(vm.uiState.value.isInPhotometry)
-        assertEquals(1, photometry.prepareCount, "adding asks for the comparison stars")
+        assertEquals(1, photometry.addCount)
         assertTrue(vm.uiState.value.canSaveToMyList)
         vm.removeFromPhotometry()
         assertFalse(vm.uiState.value.isInPhotometry)

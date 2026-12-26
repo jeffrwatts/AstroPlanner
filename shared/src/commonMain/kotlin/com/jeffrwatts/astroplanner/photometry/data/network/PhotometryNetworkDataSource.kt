@@ -4,38 +4,49 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.SerializationException
 
-internal const val PHOTOMETRY_URL = "https://storage.googleapis.com/astroplanner-sky-images/photometry/v1/targets.json"
-
-/** The variable list the app searches (backend ADR 0008): about 0.7 MB gzipped, which the engines decompress. */
-internal const val VARIABLE_LIST_URL = "https://storage.googleapis.com/astroplanner-sky-images/photometry/v1/variables.json"
+/** The public bucket's photometry files (ADR 0032): read directly, with no backend call. */
+internal const val PHOTOMETRY_BASE_URL = "https://storage.googleapis.com/astroplanner-sky-images/photometry/v1"
 
 /** The format this app reads. A later, incompatible format is published at a new path. */
 internal const val PHOTOMETRY_VERSION = 1
 
-/** Reads the published photometry files from the bucket: the targets, and the variable list. */
+/** Reads the published photometry files: the index, and each target's own file. */
 internal interface PhotometryNetworkDataSource {
-    suspend fun fetchTargets(): List<NetworkPhotometryTarget>
+    /** About 0.7 MB gzipped, which the engines decompress. */
+    suspend fun fetchIndex(): NetworkIndexFile
 
-    suspend fun fetchVariableList(): NetworkVariableFile
+    /** The file of [id], a target of [kind]; null when it doesn't exist (a variable no one has added yet). */
+    suspend fun fetchTargetFile(id: String, kind: String): NetworkTargetFile?
 }
 
 internal class KtorPhotometryNetworkDataSource(
     private val client: HttpClient,
-    private val url: String = PHOTOMETRY_URL,
-    private val variableListUrl: String = VARIABLE_LIST_URL,
+    private val baseUrl: String = PHOTOMETRY_BASE_URL,
 ) : PhotometryNetworkDataSource {
-    override suspend fun fetchTargets(): List<NetworkPhotometryTarget> {
-        val file: NetworkPhotometryFile = client.get(url).body()
-        if (file.version != PHOTOMETRY_VERSION) throw SerializationException("photometry format ${file.version}, expected $PHOTOMETRY_VERSION")
-        return file.objects
+    override suspend fun fetchIndex(): NetworkIndexFile {
+        // A larger download than the other files: allow it more time on a slow connection.
+        val file: NetworkIndexFile = client.get("$baseUrl/index.json") { timeout { requestTimeoutMillis = 120_000 } }.body()
+        if (file.version != PHOTOMETRY_VERSION) throw SerializationException("photometry index format ${file.version}, expected $PHOTOMETRY_VERSION")
+        return file
     }
 
-    override suspend fun fetchVariableList(): NetworkVariableFile {
-        // A larger download than the other files: allow it more time on a slow connection.
-        val file: NetworkVariableFile = client.get(variableListUrl) { timeout { requestTimeoutMillis = 120_000 } }.body()
-        if (file.version != PHOTOMETRY_VERSION) throw SerializationException("variable list format ${file.version}, expected $PHOTOMETRY_VERSION")
+    override suspend fun fetchTargetFile(id: String, kind: String): NetworkTargetFile? {
+        // The client throws for any non-2xx answer; only "not there" is an answer here.
+        val file: NetworkTargetFile = try {
+            client.get(targetFileUrl(baseUrl, id, kind)).body()
+        } catch (e: ClientRequestException) {
+            if (e.response.status == HttpStatusCode.NotFound) return null
+            throw e
+        }
+        if (file.version != PHOTOMETRY_VERSION) throw SerializationException("target file format ${file.version}, expected $PHOTOMETRY_VERSION")
         return file
     }
 }
+
+/** Variables' files are under `stars/`, standard fields' under `fields/` (backend `specs/photometry-index-v1.md`). */
+internal fun targetFileUrl(baseUrl: String, id: String, kind: String): String =
+    "$baseUrl/${if (kind == "standard_field") "fields" else "stars"}/$id.json"

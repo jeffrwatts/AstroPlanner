@@ -1,15 +1,11 @@
 package com.jeffrwatts.astroplanner.core.database
 
+import com.jeffrwatts.astroplanner.photometry.data.local.AddedTargetEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.ComparisonStarEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
-import com.jeffrwatts.astroplanner.photometry.data.local.AddedVariableEntity
-import com.jeffrwatts.astroplanner.photometry.data.local.VariableListInfoEntity
-import com.jeffrwatts.astroplanner.photometry.data.local.VariableStarDao
-import com.jeffrwatts.astroplanner.photometry.data.local.PreparedComparisonStarEntity
-import com.jeffrwatts.astroplanner.photometry.data.local.PreparedStarDao
-import com.jeffrwatts.astroplanner.photometry.data.local.PreparedStarEntity
-import com.jeffrwatts.astroplanner.photometry.data.local.VariableStarEntity
-import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryTargetEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryIndexEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryIndexInfoEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.TargetDetailsEntity
 import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
@@ -70,17 +66,18 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *     (new tables; automatic migration). Empty until the list is downloaded or a star is added.
  * 13. What the backend prepared for added list stars: their AAVSO chart and comparison stars
  *     (backend ADR 0008).
+ * 14. Photometry read from the bucket (ADR 0032): five tables replace seven ([MIGRATION_13_14],
+ *     a manual migration).
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
         RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class, MyListItemEntity::class,
-        PhotometryTargetEntity::class, ComparisonStarEntity::class,
-        VariableStarEntity::class, AddedVariableEntity::class, VariableListInfoEntity::class,
-        PreparedStarEntity::class, PreparedComparisonStarEntity::class,
+        PhotometryIndexEntity::class, PhotometryIndexInfoEntity::class, AddedTargetEntity::class,
+        TargetDetailsEntity::class, ComparisonStarEntity::class,
     ],
-    version = 13,
+    version = 14,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -108,9 +105,6 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun hiddenObjectDao(): HiddenObjectDao
     abstract fun myListDao(): MyListDao
     abstract fun photometryDao(): PhotometryDao
-    abstract fun variableStarDao(): VariableStarDao
-
-    abstract fun preparedStarDao(): PreparedStarDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadDefaults]. */
@@ -146,4 +140,5 @@ internal fun RoomDatabase.Builder<AstroPlannerDatabase>.buildAstroPlannerDatabas
     setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .addCallback(PreloadDefaults)
+        .addMigrations(MIGRATION_13_14)
         .build()

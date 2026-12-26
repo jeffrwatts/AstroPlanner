@@ -5,7 +5,6 @@ import com.jeffrwatts.astroplanner.fieldofview.photometryMarkers
 import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.details
-import com.jeffrwatts.astroplanner.photometry.prepareUntilReady
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.image.data.photosByObjectId
 import androidx.lifecycle.ViewModel
@@ -117,15 +116,18 @@ data class ObjectDetailsUiState(
      * labeled over it as in field of view; empty for other objects.
      */
     val heroMarkers: List<FieldMarker> = emptyList(),
-    /** A star of the variable list (backend ADR 0008): [isInPhotometry] when the user added it to the Photometry tab. */
-    val isListVariable: Boolean = false,
+    /**
+     * An entry of the photometry index, a variable star or a standard field (ADR 0032), which can be
+     * added to the Photometry tab; [isInPhotometry] when the user added it.
+     */
+    val isPhotometryTarget: Boolean = false,
     val isInPhotometry: Boolean = false,
 ) {
     /**
-     * The bookmark is offered: not for a list star until it is added to Photometry, since My list
-     * shows only objects the app keeps (the whole variable list is not one of them).
+     * The bookmark is offered: not for a photometry target until it is added to Photometry, since
+     * My list shows only objects the app keeps (the whole index is not one of them).
      */
-    val canSaveToMyList: Boolean get() = !isListVariable || isInPhotometry || isOnMyList
+    val canSaveToMyList: Boolean get() = !isPhotometryTarget || isInPhotometry || isOnMyList
 
     /** The More menu has something to offer; an unsaved photometry target has nothing to hide, rename or delete. */
     val hasMoreActions: Boolean get() = isOnMyList || isHidden || canHide || isCustom
@@ -245,16 +247,14 @@ class ObjectDetailsViewModel(
     }.combine(combine(photometryTarget, sites.observeActiveSite(), photometry.observeAddedIds(), ::Triple)) { state, (target, site, added) ->
         target ?: return@combine state
         val (t, stars) = target
-        // List stars' ids are `vsx<oid>`, never a published target's (specs/variables-v1.md).
-        val isListVariable = t.id.startsWith(LIST_ID_PREFIX)
         val heroMarkers = state.heroHeightDegrees?.let { height ->
             photometryMarkers(t, stars, EquatorialPosition(t.rightAscensionHours, t.declinationDegrees), height * HERO_ASPECT / 2, height / 2)
         }.orEmpty()
         state.copy(
             photometry = t.details(stars, state.night?.chartStart, state.night?.chartEnd, site.location),
             heroMarkers = heroMarkers,
-            isListVariable = isListVariable,
-            isInPhotometry = isListVariable && t.id in added,
+            isPhotometryTarget = true,
+            isInPhotometry = t.id in added,
         )
     }.flowOn(computeDispatcher)
         .combine(nameProblem) { state, problem -> state.copy(nameProblem = problem) }
@@ -280,17 +280,13 @@ class ObjectDetailsViewModel(
      * Hides the object from the user's lists (ADR 0027); it stays open here. A saved object is
      * not hidden: it is taken off My list first ([removeFromMyList]).
      */
-    /** Adds this star of the variable list to the Photometry tab. */
+    /** Adds this variable star or standard field to the Photometry tab; its chart arrives with its file. */
     fun addToPhotometry() {
-        viewModelScope.launch {
-            photometryRepository.addVariable(objectId)
-            // The backend prepares a new star's comparison stars in the background; they appear when ready.
-            photometryRepository.prepareUntilReady()
-        }
+        viewModelScope.launch { photometryRepository.add(objectId) }
     }
 
     fun removeFromPhotometry() {
-        viewModelScope.launch { photometryRepository.removeVariable(objectId) }
+        viewModelScope.launch { photometryRepository.remove(objectId) }
     }
 
     fun hide() {
@@ -367,4 +363,3 @@ class ObjectDetailsViewModel(
 /** The survey picture's width over its height (`specs/sky-images.md`). */
 private const val HERO_ASPECT = 16.0 / 9.0
 
-private const val LIST_ID_PREFIX = "vsx"

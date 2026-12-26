@@ -2,30 +2,26 @@ package com.jeffrwatts.astroplanner.photometry.data
 
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
-import com.jeffrwatts.astroplanner.photometry.data.local.AddedVariableEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.AddedTargetEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
-import com.jeffrwatts.astroplanner.photometry.data.local.VariableListInfoEntity
-import com.jeffrwatts.astroplanner.photometry.data.local.VariableStarDao
+import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryIndexInfoEntity
 import com.jeffrwatts.astroplanner.photometry.data.network.PhotometryNetworkDataSource
-import com.jeffrwatts.astroplanner.photometry.data.network.PreparedStarNetworkDataSource
-import com.jeffrwatts.astroplanner.photometry.data.network.PreparedStarReply
-import com.jeffrwatts.astroplanner.photometry.data.local.PreparedStarDao
-import io.ktor.http.HttpStatusCode
+import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
+import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
+import com.jeffrwatts.astroplanner.photometry.model.typeLabel
+import com.jeffrwatts.astroplanner.photometry.model.variableSearchKey
+import com.jeffrwatts.astroplanner.photometry.model.variableSummary
+import io.ktor.client.plugins.ResponseException
+import io.ktor.serialization.ContentConvertException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime
-import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
-import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
-import com.jeffrwatts.astroplanner.photometry.model.VariableMatch
-import com.jeffrwatts.astroplanner.photometry.model.typeLabel
-import com.jeffrwatts.astroplanner.photometry.model.variableSearchKey
-import io.ktor.client.plugins.ResponseException
-import io.ktor.serialization.ContentConvertException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlin.time.Clock
@@ -33,182 +29,147 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 
 /**
- * The Photometry tab's targets and their comparison stars, and the variable list the user searches
- * to add more (backend ADR 0008). The local database is the source of truth.
+ * The Photometry tab (ADR 0032): the index of everything that can be added, the targets the user
+ * added, and each added target's chart and comparison stars. Everything comes from public files in
+ * the bucket; the local database is the source of truth.
  */
 interface PhotometryRepository {
-    /** The published targets in their order, then the variables the user added, in the order added. */
+    /** The targets the user added, variables and standard fields, in the order added. */
     fun observeTargets(): Flow<List<PhotometryTarget>>
 
-    /** One target by id: a published or added one, or any star of the variable list (to preview it); null if none. */
+    /** One entry of the index by id, added or not (to preview it); null if none. */
     fun observeTarget(id: String): Flow<PhotometryTarget?>
 
-    /** The stars of [targetId]'s AAVSO chart, brightest first by V; empty for an unknown id or a star not yet prepared. */
+    /** The stars of [targetId]'s AAVSO chart, brightest first by V; empty until its file is fetched. */
     fun observeComparisonStars(targetId: String): Flow<List<ComparisonStar>>
 
-    /** The ids of the variables the user added. */
+    /** The ids of the targets the user added. */
     fun observeAddedIds(): Flow<Set<String>>
 
-    /** How many stars of the variable list are cached; 0 before the first download. */
-    suspend fun cachedVariableCount(): Int
+    /** How many entries of the index are cached; 0 before the first download. */
+    suspend fun cachedIndexCount(): Int
 
-    /** Up to [limit] stars of the variable list whose name matches [query]; empty for a blank query. */
-    suspend fun searchVariables(query: String, limit: Int = 50): List<VariableMatch>
+    /** Up to [limit] entries whose name matches [query], of [kind] when given; empty for a blank query. */
+    suspend fun search(query: String, kind: PhotometryKind? = null, limit: Int = 50): List<TargetMatch>
 
-    /**
-     * Adds a star of the variable list to the Photometry tab (nothing for an id already added) and
-     * asks the backend for its comparison stars; [prepareAddedStars] picks up what isn't ready yet.
-     */
-    suspend fun addVariable(id: String)
+    /** Every standard field in the index, for the fields browser. */
+    suspend fun standardFields(): List<PhotometryTarget>
 
-    /**
-     * Asks the backend for each added star that has no comparison stars yet, or whose copy is older
-     * than [STAR_REFRESH_AGE], and stores what is ready. Returns how many are still being prepared.
-     */
-    suspend fun prepareAddedStars(): Int
+    /** Adds an entry of the index to the tab (nothing for one already added) and fetches its file. */
+    suspend fun add(id: String)
 
-    suspend fun removeVariable(id: String)
-
-    /** Downloads the targets and replaces the cached copy. Cached data is kept on failure. */
-    suspend fun refresh(): RefreshResult
+    /** Removes it from the tab, with its chart and comparison stars. */
+    suspend fun remove(id: String)
 
     /**
-     * Downloads the variable list when none is cached or the cached one is older than [maxAge];
-     * otherwise does nothing and succeeds. Added variables are kept either way.
+     * Downloads the index when none is cached or the cached one is older than [maxIndexAge], then
+     * fetches the file of each added target that has none yet or one older than [STAR_REFRESH_AGE].
+     * Cached data is kept on failure.
      */
-    suspend fun refreshVariableList(maxAge: Duration = VARIABLE_LIST_MAX_AGE): RefreshResult
+    suspend fun refresh(maxIndexAge: Duration = INDEX_MAX_AGE): RefreshResult
 }
 
-/** The list changes only with a VSX release or a change to its rules, so a month is fresh enough. */
-val VARIABLE_LIST_MAX_AGE = 30.days
+/** The index changes with a VSX release or a new field, so a week is fresh enough. */
+val INDEX_MAX_AGE = 7.days
 
-/** The backend refreshes a star's comparison stars after 60 days; a phone asks again after as long. */
+/** The backend refreshes a star's comparison stars after 60 days; a phone fetches the file again after as long. */
 val STAR_REFRESH_AGE = 60.days
 
 /**
- * Reads always come from the database; the refreshes write network data into it. Expected
- * failures are mapped to [RefreshError] here, at the data-layer boundary.
+ * Reads always come from the database; [refresh] and [add] write the bucket's files into it.
+ * Expected failures are mapped to [RefreshError] here, at the data-layer boundary.
  */
 internal class OfflineFirstPhotometryRepository(
     private val network: PhotometryNetworkDataSource,
     private val dao: PhotometryDao,
-    private val variables: VariableStarDao,
-    private val prepared: PreparedStarDao,
-    private val stars: PreparedStarNetworkDataSource,
     private val clock: Clock = Clock.System,
 ) : PhotometryRepository {
 
-    override fun observeTargets(): Flow<List<PhotometryTarget>> =
-        combine(dao.observeTargets(), variables.observeAddedStars(), prepared.observeStars()) { published, added, charts ->
-            val publishedOids = published.mapNotNull { it.vsxOid }.toSet()
-            val chartOf = charts.associateBy { it.starId }
-            published.map { it.toDomain() } + added.filter { it.vsxOid !in publishedOids }.map { it.toDomain(chartOf[it.starId]) }
-        }
+    override fun observeTargets(): Flow<List<PhotometryTarget>> = dao.observeAdded().map { rows -> rows.map { it.toDomain() } }
 
-    override fun observeTarget(id: String): Flow<PhotometryTarget?> =
-        combine(dao.observeTargets(), variables.observeStar(id), prepared.observeStar(id)) { published, star, chart ->
-            published.firstOrNull { it.targetId == id }?.toDomain() ?: star?.toDomain(chart)
-        }
+    override fun observeTarget(id: String): Flow<PhotometryTarget?> = dao.observeEntry(id).map { it?.toDomain() }
 
-    /** Ids never overlap: published targets have their own, list stars are `vsx<oid>`. */
     override fun observeComparisonStars(targetId: String): Flow<List<ComparisonStar>> =
-        combine(dao.observeComparisonStars(targetId), prepared.observeComparisonStars(targetId)) { published, list ->
-            published.map { it.toDomain() } + list.map { it.toDomain() }
-        }
+        dao.observeComparisonStars(targetId).map { rows -> rows.map { it.toDomain() } }
 
-    override fun observeAddedIds(): Flow<Set<String>> = variables.observeAddedIds().map { it.toSet() }
+    override fun observeAddedIds(): Flow<Set<String>> = dao.observeAddedIds().map { it.toSet() }
 
-    override suspend fun cachedVariableCount(): Int = variables.count()
+    override suspend fun cachedIndexCount(): Int = dao.indexCount()
 
-    override suspend fun searchVariables(query: String, limit: Int): List<VariableMatch> {
+    override suspend fun search(query: String, kind: PhotometryKind?, limit: Int): List<TargetMatch> {
         val key = variableSearchKey(query)
         if (key.isEmpty()) return emptyList()
-        val publishedByOid = dao.observeTargets().first().filter { it.vsxOid != null }.associateBy { it.vsxOid }
-        val added = variables.observeAddedIds().first().toSet()
-        return variables.search(key, limit).map { star ->
-            val published = publishedByOid[star.vsxOid]
-            val target = star.toDomain()
-            VariableMatch(
-                id = published?.targetId ?: star.starId,
-                name = star.displayName,
+        val added = dao.observeAddedIds().first().toSet()
+        return dao.search(key, kind?.code(), limit).map { entry ->
+            val target = entry.toDomain()
+            TargetMatch(
+                id = target.id,
+                name = target.name,
+                kind = target.kind,
                 typeLabel = target.typeLabel,
-                magnitudeBright = star.magnitudeBright,
-                magnitudeFaint = star.magnitudeFaint,
-                magnitudeBand = star.magnitudeBand,
-                periodDays = star.periodDays,
-                inPhotometry = published != null || star.starId in added,
+                summary = when (target.kind) {
+                    PhotometryKind.VARIABLE -> variableSummary(target.magnitudeBright, target.magnitudeFaint, target.magnitudeBand, target.ephemeris?.periodDays)
+                    PhotometryKind.STANDARD_FIELD -> fieldSummary(target)
+                },
+                inPhotometry = target.id in added,
             )
         }
     }
 
-    override suspend fun addVariable(id: String) {
-        variables.insertAdded(AddedVariableEntity(id, clock.now().toEpochMilliseconds()))
-        prepare(id)
+    override suspend fun standardFields(): List<PhotometryTarget> = dao.entriesOfKind(KIND_STANDARD_FIELD).map { it.toDomain() }
+
+    override suspend fun add(id: String) {
+        val entry = dao.observeEntry(id).first()?.entry ?: return
+        dao.insertAdded(AddedTargetEntity(id, clock.now().toEpochMilliseconds()))
+        // Offline or failed: the next refresh fetches it.
+        runCatching { fetchFile(id, entry.kind) }
     }
 
-    override suspend fun prepareAddedStars(): Int {
-        val charts = prepared.stars().associateBy { it.starId }
+    override suspend fun remove(id: String) {
+        dao.deleteAdded(id)
+    }
+
+    override suspend fun refresh(maxIndexAge: Duration): RefreshResult {
+        val index = try {
+            refreshIndex(maxIndexAge)
+        } catch (e: Exception) {
+            failureOf(e) ?: throw e
+        }
+        val files = try {
+            fetchDueFiles()
+        } catch (e: Exception) {
+            failureOf(e) ?: throw e
+        }
+        return index as? RefreshResult.Failure ?: files
+    }
+
+    private suspend fun refreshIndex(maxAge: Duration): RefreshResult {
+        val info = dao.indexInfo()
+        val now = clock.now().toEpochMilliseconds()
+        val count = dao.indexCount()
+        if (info != null && now - info.downloadedAtEpochMillis < maxAge.inWholeMilliseconds && count > 0) return RefreshResult.Success(count)
+        val file = network.fetchIndex()
+        val entries = file.targets.usable().map { it.toEntity() }
+        dao.replaceIndex(entries, PhotometryIndexInfoEntity(vsxVersion = file.vsxVersion, downloadedAtEpochMillis = now))
+        return RefreshResult.Success(entries.size)
+    }
+
+    /** Fetches the files of added targets that have none, or one due a refresh. Returns how many were stored. */
+    private suspend fun fetchDueFiles(): RefreshResult {
         val today = clock.now().toLocalDateTime(TimeZone.UTC).date
-        val due = variables.observeAddedIds().first().filter { id ->
-            val chart = charts[id] ?: return@filter true
-            val fetched = runCatching { LocalDate.parse(chart.fetchedAt) }.getOrNull() ?: return@filter true
+        val due = dao.addedFetchDates().filter { added ->
+            val fetched = added.fetchedAt?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return@filter true
             fetched.daysUntil(today) >= STAR_REFRESH_AGE.inWholeDays
         }
-        // Only stars never prepared count as pending; a refresh shows the copy it has meanwhile.
-        return due.count { id -> !prepare(id) && id !in charts }
+        return RefreshResult.Success(due.count { fetchFile(it.targetId, it.kind) })
     }
 
-    /**
-     * True when the star's chart is stored; false while the backend prepares it, or when it can't be
-     * reached (tried again on the next pass). A star the backend doesn't know is not retried.
-     */
-    private suspend fun prepare(id: String): Boolean {
-        val reply = try {
-            stars.requestStar(id)
-        } catch (e: ResponseException) {
-            return e.response.status == HttpStatusCode.NotFound
-        } catch (e: Exception) {
-            if (failureOf(e) == null) throw e
-            return false
-        }
-        return when (reply) {
-            is PreparedStarReply.Preparing -> false
-            is PreparedStarReply.Ready -> {
-                val file = reply.file
-                if (file.star.id == id) prepared.replace(file.toEntity(), file.comparisonEntities())
-                true
-            }
-        }
-    }
-
-    override suspend fun removeVariable(id: String) {
-        variables.deleteAdded(id)
-    }
-
-    override suspend fun refresh(): RefreshResult {
-        val targets = try {
-            network.fetchTargets().known()
-        } catch (e: Exception) {
-            return failureOf(e) ?: throw e
-        }
-        dao.replaceAll(targets.mapIndexed { i, t -> t.toEntity(i) }, targets.flatMap { it.comparisonStarEntities() })
-        return RefreshResult.Success(targets.size)
-    }
-
-    override suspend fun refreshVariableList(maxAge: Duration): RefreshResult {
-        val info = variables.info()
-        val now = clock.now().toEpochMilliseconds()
-        if (info != null && now - info.downloadedAtEpochMillis < maxAge.inWholeMilliseconds && variables.count() > 0) {
-            return RefreshResult.Success(variables.count())
-        }
-        val file = try {
-            network.fetchVariableList()
-        } catch (e: Exception) {
-            return failureOf(e) ?: throw e
-        }
-        val stars = file.variables.predictable().map { it.toEntity() }
-        variables.replaceList(stars, VariableListInfoEntity(vsxVersion = file.vsxVersion, downloadedAtEpochMillis = now))
-        return RefreshResult.Success(stars.size)
+    /** True when the file was stored; false when there is none yet (a variable no one has prepared). */
+    private suspend fun fetchFile(id: String, kind: String): Boolean {
+        val file = network.fetchTargetFile(id, kind) ?: return false
+        if (file.star.id != id) return false
+        dao.replaceDetails(file.toDetails(), file.comparisonEntities())
+        return true
     }
 
     /** The expected failures, as the error the UI shows; null for anything else, which is a bug and rethrown. */
@@ -218,3 +179,6 @@ internal class OfflineFirstPhotometryRepository(
         else -> null
     }
 }
+
+/** "60′ field": what a standard field's result row shows under the name. */
+internal fun fieldSummary(target: PhotometryTarget): String = "${target.frameArcmin}′ field"

@@ -231,8 +231,8 @@ private struct Header: View {
             }
             // Side by side, wrapping only when they do not fit: at large text sizes each takes its own line.
             FlowLayout(spacing: 8, lineSpacing: 8) {
-                // A star found in the variable list (backend ADR 0008) joins the Photometry tab here.
-                if state.isListVariable {
+                // A variable star or standard field of the photometry index (ADR 0032) joins the Photometry tab here.
+                if state.isPhotometryTarget {
                     if state.isInPhotometry {
                         Button("Remove from Photometry") { onPhotometry(false) }
                     } else {
@@ -291,8 +291,8 @@ private struct AboutSection: View {
     private func comparisonNote(_ p: PhotometryDetails) -> String? {
         if p.comparisonsPending {
             return state.isInPhotometry
-                ? "Fetching comparison stars from AAVSO… They appear here when ready, usually within a minute."
-                : "Add this star to fetch its comparison stars from AAVSO. Predicted maxima and minima work now."
+                ? "Its AAVSO chart and stars aren't available yet. They download when they are, while you're online."
+                : "Add it to Photometry to download its AAVSO chart and stars."
         }
         return p.noComparisons ? "AAVSO has no comparison stars for this star yet." : nil
     }
