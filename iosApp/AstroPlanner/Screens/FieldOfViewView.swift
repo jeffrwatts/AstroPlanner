@@ -116,12 +116,14 @@ private struct SkyView: View {
                         Text("Fetching the survey image…").multilineTextAlignment(.center).foregroundStyle(.white)
                     }
                 }
-                if let setup = state.activeSetup {
+                // The frame and star labels only make sense over the picture; without it they would
+                // cover the loading or "no picture yet" text.
+                if uiImage != nil, let setup = state.activeSetup {
                     Rectangle()
                         .stroke(SkyColors.accent, lineWidth: 2)
                         .frame(width: setup.fieldOfView.widthDegrees * scale, height: setup.fieldOfView.heightDegrees * scale)
                 }
-                if state.showMarkers && !state.markers.isEmpty {
+                if uiImage != nil && state.showMarkers && !state.markers.isEmpty {
                     Markers(markers: state.markers, framing: framing)
                 }
                 Compass(framing: framing)
