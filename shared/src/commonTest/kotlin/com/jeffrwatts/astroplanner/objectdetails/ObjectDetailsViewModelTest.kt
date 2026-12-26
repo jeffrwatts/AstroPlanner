@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
+import com.jeffrwatts.astroplanner.photometry.model.BandMagnitude
+import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
+import com.jeffrwatts.astroplanner.fieldofview.FieldMarkerKind
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.astro.Ephemeris
@@ -216,6 +219,28 @@ class ObjectDetailsViewModelTest {
         assertTrue(details.events.isNotEmpty())
         assertTrue(details.events.all { it.time in night.chartStart..night.chartEnd })
         assertNull(newViewModel("m42").uiState.value.photometry)
+    }
+
+    @Test
+    fun aVariablesSurveyPictureMarksTheStarsInsideIts16By9Frame() = runTest {
+        photometry.targets.value = listOf(PhotometryTarget("mpuma", "MP UMa", PhotometryKind.VARIABLE, 11.3437978, 39.35017, 30, chartId = "X43505SJB"))
+        photometry.comparisonStars.value = mapOf(
+            "mpuma" to listOf(
+                // 0.2° north: inside the 0.25° half height.
+                ComparisonStar("000-n", 11.3437978, 39.55, "105", listOf(BandMagnitude("V", 10.5))),
+                // 0.4° east: beyond the half height, but inside the 0.44° half width.
+                ComparisonStar("000-e", 11.3783, 39.35017, "98", listOf(BandMagnitude("V", 9.8))),
+                // 0.35° north: above the picture.
+                ComparisonStar("000-o", 11.3437978, 39.70, "120", listOf(BandMagnitude("V", 12.0))),
+            ),
+        )
+
+        val state = newViewModel("mpuma").uiState.value
+
+        assertEquals(0.5, state.heroHeightDegrees)
+        assertEquals(listOf("105", "98", "MP UMa"), state.heroMarkers.map { it.label })
+        assertEquals(FieldMarkerKind.TARGET, state.heroMarkers.last().kind)
+        assertTrue(newViewModel("m42").uiState.value.heroMarkers.isEmpty())
     }
 
     @Test
