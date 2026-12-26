@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
+import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
+import com.jeffrwatts.astroplanner.photometry.model.EventKind
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,7 @@ fun FullscreenChart(
     zone: ZoneId,
     shownTime: Instant?,
     onClose: () -> Unit,
+    photometry: PhotometryDetails? = null,
 ) {
     LandscapeImmersive()
     BackHandler(onBack = onClose)
@@ -68,6 +71,7 @@ fun FullscreenChart(
                     Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         LegendItem(SkyColors.ObjectTrack, stringResource(R.string.details_object))
                         LegendItem(SkyColors.MoonTrack, stringResource(R.string.details_moon))
+                        photometry?.eventKind?.let { PredictedLegendItem(it) }
                     }
                 }
                 IconButton(onClick = onClose) {
@@ -86,7 +90,9 @@ fun FullscreenChart(
                     rising = stringResource(R.string.chart_rises_above),
                     setting = stringResource(R.string.chart_sinks_below),
                     minimum = stringResource(R.string.chart_minimum),
+                    predicted = photometry?.eventKind?.let { stringResource(if (it == EventKind.MAXIMUM) R.string.chart_max else R.string.chart_min) },
                 ),
+                predicted = photometry?.events.orEmpty(),
             )
         }
     }
