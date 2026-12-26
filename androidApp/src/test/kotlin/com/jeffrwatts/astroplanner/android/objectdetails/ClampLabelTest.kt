@@ -1,6 +1,6 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
-import kotlin.test.Test
+import org.junit.Test
 import kotlin.test.assertEquals
 
 /** A chart label must never crash the draw pass when the canvas is smaller than the label. */
