@@ -107,6 +107,8 @@ fun AstroPlannerNavigation() {
         TopLevel.ALIGNMENT to rememberNavBackStack(PolarAlignmentKey),
         TopLevel.PHOTOMETRY to rememberNavBackStack(PhotometryKey),
     )
+    // State saved while a stack was empty must not reach NavDisplay: reseed it with its root.
+    TopLevel.entries.forEach { tab -> stacks.getValue(tab).ensureRoot(tab.root) }
     val entries: Map<TopLevel, List<NavEntry<NavKey>>> = TopLevel.entries.associateWith { tab ->
         val stack = stacks.getValue(tab)
         rememberDecoratedNavEntries(
@@ -140,7 +142,7 @@ fun AstroPlannerNavigation() {
             entries = shown,
             onBack = {
                 val stack = stacks.getValue(selected)
-                if (stack.size > 1) stack.removeLastOrNull() else selected = TopLevel.TONIGHT
+                if (!stack.popOrKeepRoot()) selected = TopLevel.TONIGHT
             },
         )
     }
@@ -156,14 +158,10 @@ private val TopLevel.icon: ImageVector
         TopLevel.ALIGNMENT -> CompassIcon
     }
 
-private fun NavBackStack<NavKey>.popToRoot() {
-    while (size > 1) removeLastOrNull()
-}
-
 /** Every screen, as it opens on [stack]: the tab it was reached from. */
 private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
     val openSettings: () -> Unit = { stack.add(SettingsKey) }
-    val back: () -> Unit = { stack.removeLastOrNull() }
+    val back: () -> Unit = { stack.popOrKeepRoot() }
     entry<SkyTonightKey> {
         SkyTonightRoute(
             onOpenSettings = openSettings,
@@ -192,7 +190,7 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
             onBack = back,
             onOpenObject = { id, replace ->
                 // Once saved, Back from the details returns to where the lookup started, not to it.
-                if (replace) stack.removeLastOrNull()
+                if (replace) stack.popOrKeepRoot()
                 stack.add(ObjectDetailsKey(id, key.timeEpochMillis))
             },
         )
