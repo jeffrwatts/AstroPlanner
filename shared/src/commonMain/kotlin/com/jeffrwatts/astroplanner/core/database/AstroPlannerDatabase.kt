@@ -5,6 +5,9 @@ import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
 import com.jeffrwatts.astroplanner.photometry.data.local.AddedVariableEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.VariableListInfoEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.VariableStarDao
+import com.jeffrwatts.astroplanner.photometry.data.local.PreparedComparisonStarEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PreparedStarDao
+import com.jeffrwatts.astroplanner.photometry.data.local.PreparedStarEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.VariableStarEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryTargetEntity
 import androidx.room.AutoMigration
@@ -65,6 +68,8 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *     the first refresh fills them.
  * 12. The searchable variable list, the variables the user added, and which list release is cached
  *     (new tables; automatic migration). Empty until the list is downloaded or a star is added.
+ * 13. What the backend prepared for added list stars: their AAVSO chart and comparison stars
+ *     (backend ADR 0008).
  */
 @Database(
     entities = [
@@ -73,8 +78,9 @@ internal const val DATABASE_NAME = "astroplanner.db"
         RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class, MyListItemEntity::class,
         PhotometryTargetEntity::class, ComparisonStarEntity::class,
         VariableStarEntity::class, AddedVariableEntity::class, VariableListInfoEntity::class,
+        PreparedStarEntity::class, PreparedComparisonStarEntity::class,
     ],
-    version = 12,
+    version = 13,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -87,6 +93,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -102,6 +109,8 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun myListDao(): MyListDao
     abstract fun photometryDao(): PhotometryDao
     abstract fun variableStarDao(): VariableStarDao
+
+    abstract fun preparedStarDao(): PreparedStarDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadDefaults]. */

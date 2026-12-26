@@ -121,7 +121,9 @@
     <string name="details_range">Range</string>
     <string name="details_add_to_photometry">Add to Photometry</string>
     <string name="details_remove_from_photometry">Remove from Photometry</string>
-    <string name="details_comparisons_pending">Comparison stars and survey pictures for this star are not available yet. Predicted maxima and minima work now.</string>
+    <string name="details_comparisons_pending">Add this star to fetch its comparison stars from AAVSO. Predicted maxima and minima work now.</string>
+    <string name="details_comparisons_preparing">Fetching comparison stars from AAVSO… They appear here when ready, usually within a minute.</string>
+    <string name="details_no_comparisons">AAVSO has no comparison stars for this star yet.</string>
     <string name="details_aavso_chart">AAVSO chart</string>
     <string name="details_comparison_stars">Comparison stars</string>
     <string name="details_standard_stars">Standard stars</string>

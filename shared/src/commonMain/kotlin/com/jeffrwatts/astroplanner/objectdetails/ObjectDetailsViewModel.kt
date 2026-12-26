@@ -5,6 +5,7 @@ import com.jeffrwatts.astroplanner.fieldofview.photometryMarkers
 import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.details
+import com.jeffrwatts.astroplanner.photometry.prepareUntilReady
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.image.data.photosByObjectId
 import androidx.lifecycle.ViewModel
@@ -281,7 +282,11 @@ class ObjectDetailsViewModel(
      */
     /** Adds this star of the variable list to the Photometry tab. */
     fun addToPhotometry() {
-        viewModelScope.launch { photometryRepository.addVariable(objectId) }
+        viewModelScope.launch {
+            photometryRepository.addVariable(objectId)
+            // The backend prepares a new star's comparison stars in the background; they appear when ready.
+            photometryRepository.prepareUntilReady()
+        }
     }
 
     fun removeFromPhotometry() {

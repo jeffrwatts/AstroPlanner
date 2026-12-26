@@ -72,3 +72,14 @@ internal data class NetworkVariable(
     /** `max` or `min`; others are skipped. */
     val epochKind: String,
 )
+
+/** A star prepared by the backend (backend `specs/photometry-stars-v1.md`). */
+@Serializable
+internal data class NetworkStarFile(
+    val version: Int,
+    val fetchedAt: String,
+    val star: NetworkPhotometryTarget,
+)
+
+@Serializable
+internal data class NetworkPreparing(val status: String, val retryAfterSeconds: Int = 60)

@@ -288,6 +288,15 @@ private struct SetupChooser: View {
 private struct AboutSection: View {
     let state: ObjectDetailsUiState
 
+    private func comparisonNote(_ p: PhotometryDetails) -> String? {
+        if p.comparisonsPending {
+            return state.isInPhotometry
+                ? "Fetching comparison stars from AAVSO… They appear here when ready, usually within a minute."
+                : "Add this star to fetch its comparison stars from AAVSO. Predicted maxima and minima work now."
+        }
+        return p.noComparisons ? "AAVSO has no comparison stars for this star yet." : nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("About").font(.headline)
@@ -304,8 +313,8 @@ private struct AboutSection: View {
                     fact(p.kind == .standardField ? "Standard stars" : "Comparison stars", "\(p.starCount) · \(p.bands.joined(separator: " "))")
                 }
                 if let chart = p.chartId { fact("AAVSO chart", chart) }
-                if p.comparisonsPending {
-                    Text("Comparison stars and survey pictures for this star are not available yet. Predicted maxima and minima work now.")
+                if let note = comparisonNote(p) {
+                    Text(note)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

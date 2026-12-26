@@ -148,6 +148,8 @@ class PhotometryViewModel(
     init {
         // The targets are also refreshed with the catalog; this catches a first open after a failed launch refresh.
         viewModelScope.launch { photometry.refresh() }
+        // Comparison stars for added stars still being prepared, or due a refresh (backend ADR 0008).
+        viewModelScope.launch { photometry.prepareUntilReady() }
         viewModelScope.launch {
             listStatus.value = when (photometry.refreshVariableList()) {
                 is RefreshResult.Success -> VariableListStatus.READY

@@ -267,6 +267,7 @@ class ObjectDetailsViewModelTest {
 
         vm.addToPhotometry()
         assertTrue(vm.uiState.value.isInPhotometry)
+        assertEquals(1, photometry.prepareCount, "adding asks for the comparison stars")
         assertTrue(vm.uiState.value.canSaveToMyList)
         vm.removeFromPhotometry()
         assertFalse(vm.uiState.value.isInPhotometry)

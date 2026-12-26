@@ -48,8 +48,18 @@ class FakePhotometryRepository(
         }
     }
 
+    /** What [prepareAddedStars] answers: how many are still being prepared. */
+    var pendingStars = 0
+    var prepareCount = 0
+        private set
+
     override suspend fun addVariable(id: String) {
         if (id !in added.value) added.value += id
+    }
+
+    override suspend fun prepareAddedStars(): Int {
+        prepareCount++
+        return pendingStars
     }
 
     override suspend fun removeVariable(id: String) {

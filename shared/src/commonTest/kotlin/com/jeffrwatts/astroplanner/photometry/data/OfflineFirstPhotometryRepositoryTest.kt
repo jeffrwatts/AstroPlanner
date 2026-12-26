@@ -3,6 +3,12 @@ package com.jeffrwatts.astroplanner.photometry.data
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.local.ComparisonStarEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PreparedComparisonStarEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PreparedStarDao
+import com.jeffrwatts.astroplanner.photometry.data.local.PreparedStarEntity
+import com.jeffrwatts.astroplanner.photometry.data.network.NetworkStarFile
+import com.jeffrwatts.astroplanner.photometry.data.network.PreparedStarNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.data.network.PreparedStarReply
 import com.jeffrwatts.astroplanner.photometry.data.local.AddedVariableEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.VariableListInfoEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.VariableStarDao
@@ -69,6 +75,32 @@ class OfflineFirstPhotometryRepositoryTest {
         override suspend fun upsertInfo(info: VariableListInfoEntity) { this.info = info }
     }
 
+    private class InMemoryPreparedDao : PreparedStarDao {
+        val stars = MutableStateFlow<List<PreparedStarEntity>>(emptyList())
+        val comparisons = MutableStateFlow<List<PreparedComparisonStarEntity>>(emptyList())
+        override fun observeStar(starId: String) = stars.map { s -> s.firstOrNull { it.starId == starId } }
+        override fun observeStars() = stars
+        override suspend fun stars() = stars.value
+        override fun observeComparisonStars(starId: String) = comparisons.map { c -> c.filter { it.starId == starId }.sortedBy { it.position } }
+        override suspend fun upsertStar(star: PreparedStarEntity) { stars.value = stars.value.filter { it.starId != star.starId } + star }
+        override suspend fun deleteComparisonStars(starId: String) { comparisons.value = comparisons.value.filter { it.starId != starId } }
+        override suspend fun insertComparisonStars(stars: List<PreparedComparisonStarEntity>) { comparisons.value += stars }
+    }
+
+    /** The lookup service: [replies] by star id, a 202 for anything else. */
+    private class FakeStars(val replies: MutableMap<String, () -> PreparedStarReply> = mutableMapOf()) : PreparedStarNetworkDataSource {
+        val requests = mutableListOf<String>()
+        override suspend fun requestStar(id: String): PreparedStarReply {
+            requests += id
+            return replies[id]?.invoke() ?: PreparedStarReply.Preparing(60)
+        }
+    }
+
+    private fun starFile(id: String, fetchedAt: String = "2027-01-01", chartId: String = "X55555AB") = NetworkStarFile(
+        version = 1, fetchedAt = fetchedAt,
+        star = sample[0].copy(id = id, name = "DY Peg", chartId = chartId),
+    )
+
     private class FixedClock(var now: Instant) : Clock {
         override fun now() = now
     }
@@ -92,7 +124,7 @@ class OfflineFirstPhotometryRepositoryTest {
 
     @Test
     fun refreshStoresTargetsWithTheirEphemerisAndStars() = runTest {
-        val repository = OfflineFirstPhotometryRepository(FakeNetwork({ sample }), InMemoryDao(), InMemoryVariableDao())
+        val repository = OfflineFirstPhotometryRepository(FakeNetwork({ sample }), InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars())
 
         assertEquals(RefreshResult.Success(2), repository.refresh())
 
@@ -112,7 +144,7 @@ class OfflineFirstPhotometryRepositoryTest {
     @Test
     fun aFailedRefreshKeepsWhatWasCached() = runTest {
         val network = FakeNetwork({ sample })
-        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao())
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars())
         repository.refresh()
         network.result = { throw IOException("offline") }
 
@@ -122,7 +154,7 @@ class OfflineFirstPhotometryRepositoryTest {
 
     @Test
     fun kindsThisAppDoesNotKnowAreSkipped() = runTest {
-        val repository = OfflineFirstPhotometryRepository(FakeNetwork({ sample + sample[0].copy(id = "future", kind = "exoplanet") }), InMemoryDao(), InMemoryVariableDao())
+        val repository = OfflineFirstPhotometryRepository(FakeNetwork({ sample + sample[0].copy(id = "future", kind = "exoplanet") }), InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars())
 
         repository.refresh()
 
@@ -133,7 +165,7 @@ class OfflineFirstPhotometryRepositoryTest {
     fun theVariableListIsDownloadedOnceAndAgainWhenAMonthOld() = runTest {
         val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(1, "V0703 Sco"), variable(2, "DY Peg"))) })
         val clock = FixedClock(Instant.parse("2027-01-01T00:00:00Z"))
-        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), clock)
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars(), clock)
 
         assertEquals(RefreshResult.Success(2), repository.refreshVariableList())
         assertEquals(RefreshResult.Success(2), repository.refreshVariableList())
@@ -147,7 +179,7 @@ class OfflineFirstPhotometryRepositoryTest {
     @Test
     fun searchMatchesNamesHoweverTheyAreTyped() = runTest {
         val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(1, "V0703 Sco"), variable(2, "V0703 Oph"), variable(3, "DY Peg"))) })
-        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao())
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars())
         repository.refreshVariableList()
 
         assertEquals(listOf("V0703 Sco"), repository.searchVariables("v703 sco").map { it.name })
@@ -160,7 +192,7 @@ class OfflineFirstPhotometryRepositoryTest {
     fun anAddedVariableJoinsTheTargetsAndSurvivesANewList() = runTest {
         val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(7, "DY Peg"))) })
         val clock = FixedClock(Instant.parse("2027-01-01T00:00:00Z"))
-        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), clock)
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars(), clock)
         repository.refresh()
         repository.refreshVariableList()
 
@@ -184,7 +216,7 @@ class OfflineFirstPhotometryRepositoryTest {
     fun aPublishedTargetFoundInTheListOpensAsItselfAndIsNotListedTwice() = runTest {
         // MP UMa is a phase-zero target (vsxOid 136545) and also in the list.
         val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(136545, "MP UMa"))) })
-        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao())
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars())
         repository.refresh()
         repository.refreshVariableList()
 
@@ -198,7 +230,7 @@ class OfflineFirstPhotometryRepositoryTest {
     @Test
     fun aListStarCanBePreviewedBeforeItIsAdded() = runTest {
         val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(7, "DY Peg"))) })
-        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao())
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars())
         repository.refreshVariableList()
 
         assertEquals("DY Peg", repository.observeTarget("vsx7").first()?.name)
@@ -209,7 +241,7 @@ class OfflineFirstPhotometryRepositoryTest {
     @Test
     fun aFailedListDownloadKeepsTheAddedStarsAndReportsTheNetwork() = runTest {
         val network = FakeNetwork({ sample }, { throw IOException("offline") })
-        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao())
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), FakeStars())
 
         assertEquals(RefreshResult.Failure(RefreshError.NETWORK), repository.refreshVariableList())
         assertEquals(0, repository.cachedVariableCount())
@@ -222,5 +254,75 @@ class OfflineFirstPhotometryRepositoryTest {
         assertEquals("gsc0338800261", variableSearchKey("GSC 03388-00261"))
         assertEquals("v10sco", variableSearchKey("V0010 Sco"))
         assertEquals("ypsc", variableSearchKey("Y Psc"))
+    }
+
+    @Test
+    fun addingAStarAsksForItsComparisonStarsAndStoresThemWhenReady() = runTest {
+        val stars = FakeStars()
+        val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(7, "DY Peg"))) })
+        val clock = FixedClock(Instant.parse("2027-01-15T00:00:00Z"))
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), stars, clock)
+        repository.refreshVariableList()
+
+        repository.addVariable("vsx7")
+        assertEquals(listOf("vsx7"), stars.requests, "asked as soon as it is added")
+        assertEquals("", repository.observeTarget("vsx7").first()?.chartId)
+        assertEquals(1, repository.prepareAddedStars(), "still being prepared")
+
+        stars.replies["vsx7"] = { PreparedStarReply.Ready(starFile("vsx7")) }
+        assertEquals(0, repository.prepareAddedStars())
+        assertEquals("X55555AB", repository.observeTarget("vsx7").first()?.chartId)
+        assertEquals("000-BFQ-621", repository.observeTarget("vsx7").first()?.auid)
+        assertEquals(listOf("109"), repository.observeComparisonStars("vsx7").first().map { it.label })
+        assertEquals("X55555AB", repository.observeTargets().first().single().chartId)
+
+        stars.requests.clear()
+        assertEquals(0, repository.prepareAddedStars())
+        assertEquals(emptyList(), stars.requests, "a prepared star is not asked for again")
+    }
+
+    @Test
+    fun aPreparedStarIsAskedForAgainAfter60DaysAndKeptMeanwhile() = runTest {
+        val stars = FakeStars(mutableMapOf("vsx7" to { PreparedStarReply.Ready(starFile("vsx7")) }))
+        val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(7, "DY Peg"))) })
+        val clock = FixedClock(Instant.parse("2027-01-15T00:00:00Z"))
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), stars, clock)
+        repository.refreshVariableList()
+        repository.addVariable("vsx7")
+
+        clock.now += 60.days
+        stars.replies["vsx7"] = { throw IOException("offline") }
+        assertEquals(0, repository.prepareAddedStars(), "a refresh that fails is not pending")
+        assertEquals("X55555AB", repository.observeTarget("vsx7").first()?.chartId)
+
+        stars.replies["vsx7"] = { PreparedStarReply.Ready(starFile("vsx7", fetchedAt = "2027-03-16", chartId = "X66666CD")) }
+        repository.prepareAddedStars()
+        assertEquals("X66666CD", repository.observeTarget("vsx7").first()?.chartId)
+        assertEquals(1, repository.observeComparisonStars("vsx7").first().size, "replaced, not added to")
+    }
+
+    @Test
+    fun preparedComparisonStarsSurviveARefreshOfThePublishedTargets() = runTest {
+        val stars = FakeStars(mutableMapOf("vsx7" to { PreparedStarReply.Ready(starFile("vsx7")) }))
+        val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(7, "DY Peg"))) })
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), stars)
+        repository.refreshVariableList()
+        repository.addVariable("vsx7")
+
+        repository.refresh()
+        assertEquals(1, repository.observeComparisonStars("vsx7").first().size)
+        assertEquals("109", repository.observeComparisonStars("mpuma").first().single().label)
+    }
+
+    @Test
+    fun offlineOrUnknownStarsAreHandled() = runTest {
+        val stars = FakeStars(mutableMapOf("vsx7" to { throw IOException("offline") }))
+        val network = FakeNetwork({ sample }, { NetworkVariableFile(1, "2026-10-18", listOf(variable(7, "DY Peg"))) })
+        val repository = OfflineFirstPhotometryRepository(network, InMemoryDao(), InMemoryVariableDao(), InMemoryPreparedDao(), stars)
+        repository.refreshVariableList()
+
+        repository.addVariable("vsx7")
+        assertEquals(listOf("vsx7"), repository.observeAddedIds().first().toList(), "added even offline")
+        assertEquals(1, repository.prepareAddedStars(), "tried again later")
     }
 }

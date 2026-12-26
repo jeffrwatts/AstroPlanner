@@ -28,6 +28,8 @@ import com.jeffrwatts.astroplanner.lookup.data.DefaultObjectLookupRepository
 import com.jeffrwatts.astroplanner.lookup.data.ObjectLookupRepository
 import com.jeffrwatts.astroplanner.lookup.data.network.KtorObjectLookupNetworkDataSource
 import com.jeffrwatts.astroplanner.lookup.data.network.ObjectLookupNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.data.network.KtorPreparedStarNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.data.network.PreparedStarNetworkDataSource
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
 import com.jeffrwatts.astroplanner.skyimage.data.CdnSkyImageSource
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
@@ -125,7 +127,9 @@ internal val photometryModule = module {
     single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
     single { get<AstroPlannerDatabase>().variableStarDao() }
-    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), variables = get()) }
+    single { get<AstroPlannerDatabase>().preparedStarDao() }
+    single<PreparedStarNetworkDataSource> { KtorPreparedStarNetworkDataSource(client = get(), appCheck = get()) }
+    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), variables = get(), prepared = get(), stars = get()) }
     factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }
 }
 
