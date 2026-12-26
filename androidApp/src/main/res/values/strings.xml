@@ -101,6 +101,7 @@
     <string name="fov_angle">Camera angle %1$d° (from north through east)</string>
     <string name="fov_flip_horizontal">Flip left–right</string>
     <string name="fov_flip_vertical">Flip top–bottom</string>
+    <string name="fov_star_labels">Star labels</string>
     <string name="fov_reset">Reset</string>
     <string name="fov_contrast">Contrast</string>
     <string name="fov_no_setup">No equipment setup</string>

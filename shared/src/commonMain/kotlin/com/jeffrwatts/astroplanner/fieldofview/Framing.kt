@@ -76,6 +76,16 @@ data class Framing(
     }
 
     /**
+     * Where the sky at [offset] from the image centre is on screen, relative to the view's
+     * centre, in pixels: for markers drawn over the image, upright whatever its turn.
+     */
+    fun screenPositionOf(offset: SkyOffset, viewWidthPixels: Float): Pair<Double, Double> {
+        val scale = pixelsPerDegree(viewWidthPixels)
+        val (x, y) = rotate(flip(frameOffset.eastDegrees - offset.eastDegrees, frameOffset.northDegrees - offset.northDegrees), rotationDegrees)
+        return x * scale to y * scale
+    }
+
+    /**
      * This framing pointed, turned and flipped as [other] is: the same sky under the frame, on an
      * image of either size, since both are centred on the object.
      */

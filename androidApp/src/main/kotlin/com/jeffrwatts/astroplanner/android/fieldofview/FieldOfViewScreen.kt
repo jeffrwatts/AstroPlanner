@@ -1,5 +1,9 @@
 package com.jeffrwatts.astroplanner.android.fieldofview
 
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Rect
+import com.jeffrwatts.astroplanner.fieldofview.FieldMarker
+import com.jeffrwatts.astroplanner.fieldofview.FieldMarkerKind
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -100,6 +104,7 @@ fun FieldOfViewRoute(
             onFlipVertical = viewModel::flipVertical,
             onReset = viewModel::resetView,
             onContrast = viewModel::setContrast,
+            onShowMarkers = viewModel::showMarkers,
             onSave = viewModel::save,
             onSavedShown = viewModel::savedShown,
         ),
@@ -113,6 +118,7 @@ class FieldOfViewActions(
     val onFlipVertical: () -> Unit = {},
     val onReset: () -> Unit = {},
     val onContrast: (Float) -> Unit = {},
+    val onShowMarkers: (Boolean) -> Unit = {},
     val onSave: () -> Unit = {},
     val onSavedShown: () -> Unit = {},
 )
@@ -239,6 +245,7 @@ private fun SkyView(
                     style = Stroke(width = 2.dp.toPx()),
                 )
             }
+            if (uiState.showMarkers) drawMarkers(uiState.markers, framing, textMeasurer)
             drawCompass(framing, textMeasurer, markerColor)
         }
         when (painterState) {
@@ -305,6 +312,58 @@ private fun stretchFilter(contrast: Float, background: Double?): ColorFilter? {
     )
 }
 
+/**
+ * The variable (blue, named) and its chart's comparison or standard stars (yellow, with the
+ * chart's labels) circled where they are on the image, upright however it is turned or flipped.
+ * Where stars crowd together (a field zoomed out) each circle shrinks to half the distance to its
+ * nearest neighbour, and a label that finds no corner clear of the circles and other labels is
+ * left out; zooming in brings them back. Labels have a dark shadow to read against stars.
+ */
+private fun DrawScope.drawMarkers(markers: List<FieldMarker>, framing: Framing, textMeasurer: TextMeasurer) {
+    val full = 12.dp.toPx()
+    val smallest = 4.dp.toPx()
+    val stroke = 2.dp.toPx()
+    val margin = full * 4
+    val shown = markers.map { marker ->
+        val (dx, dy) = framing.screenPositionOf(marker.offset, size.width)
+        marker to Offset(size.width / 2 + dx.toFloat(), size.height / 2 + dy.toFloat())
+    }.filter { (_, c) -> c.x > -margin && c.x < size.width + margin && c.y > -margin && c.y < size.height + margin }
+    val radii = shown.map { (marker, c) ->
+        val nearest = shown.minOfOrNull { (_, o) -> if (o == c) Float.MAX_VALUE else (o - c).getDistance() } ?: Float.MAX_VALUE
+        val base = if (marker.kind == FieldMarkerKind.TARGET) full * 1.3f else full
+        (nearest / 2).coerceIn(smallest, base)
+    }
+    shown.forEachIndexed { i, (marker, c) ->
+        val color = if (marker.kind == FieldMarkerKind.TARGET) TARGET_MARKER else COMPARISON_MARKER
+        drawCircle(Color.Black.copy(alpha = 0.6f), radius = radii[i], center = c, style = Stroke(width = stroke * 2.5f))
+        drawCircle(color, radius = radii[i], center = c, style = Stroke(width = stroke))
+    }
+    val taken = shown.mapIndexed { i, (_, c) -> Rect(c, radii[i]) }.toMutableList()
+    // The variable's label is placed first, so it gets the best spot.
+    shown.indices.sortedByDescending { shown[it].first.kind == FieldMarkerKind.TARGET }.forEach { i ->
+        val (marker, c) = shown[i]
+        val color = if (marker.kind == FieldMarkerKind.TARGET) TARGET_MARKER else COMPARISON_MARKER
+        val text = textMeasurer.measure(marker.label, TextStyle(color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold, shadow = Shadow(Color.Black, blurRadius = 6f)))
+        val w = text.size.width.toFloat()
+        val h = text.size.height.toFloat()
+        val near = radii[i] * 0.75f
+        // Upper right, upper left, lower right, lower left: the first clear of every circle and label.
+        val spot = listOf(
+            Offset(c.x + near, c.y - near - h),
+            Offset(c.x - near - w, c.y - near - h),
+            Offset(c.x + near, c.y + near),
+            Offset(c.x - near - w, c.y + near),
+        ).map { Rect(it, Size(w, h)) }.firstOrNull { candidate ->
+            taken.withIndex().none { (j, r) -> j != i && r.overlaps(candidate) }
+        } ?: return@forEach
+        taken += spot
+        drawText(text, topLeft = spot.topLeft)
+    }
+}
+
+private val COMPARISON_MARKER = Color(0xFFFFD700)
+private val TARGET_MARKER = Color(0xFF7FD4FF)
+
 /** N and E arms at right angles in the top-left corner, turning and mirroring with the image. */
 private fun DrawScope.drawCompass(framing: Framing, textMeasurer: TextMeasurer, color: Color) {
     val arm = 36.dp.toPx()
@@ -340,6 +399,9 @@ private fun Controls(uiState: FieldOfViewUiState, framing: Framing, actions: Fie
             FilterChip(selected = framing.flipHorizontal, onClick = actions.onFlipHorizontal, label = { Text(stringResource(R.string.fov_flip_horizontal)) })
             FilterChip(selected = framing.flipVertical, onClick = actions.onFlipVertical, label = { Text(stringResource(R.string.fov_flip_vertical)) })
             OutlinedButton(onClick = actions.onReset) { Text(stringResource(R.string.fov_reset)) }
+            if (uiState.markers.isNotEmpty()) {
+                FilterChip(selected = uiState.showMarkers, onClick = { actions.onShowMarkers(!uiState.showMarkers) }, label = { Text(stringResource(R.string.fov_star_labels)) })
+            }
         }
         Text(stringResource(R.string.fov_contrast), style = MaterialTheme.typography.titleSmall)
         Slider(
