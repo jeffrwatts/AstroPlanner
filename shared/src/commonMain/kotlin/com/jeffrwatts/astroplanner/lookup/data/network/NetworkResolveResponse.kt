@@ -25,4 +25,6 @@ internal data class NetworkResolvedObject(
     val sourceType: String? = null,
     val source: String,
     val catalogId: String? = null,
+    /** The square field of its thumbnail and hero (backend ADR 0006); absent from services before it. */
+    val frameArcmin: Int? = null,
 )

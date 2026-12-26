@@ -96,5 +96,6 @@ internal fun NetworkResolvedObject.toFoundObject(): FoundObject {
         constellation = if (valid) IauConstellations.name(Constellations.at(raHours, decDegrees).abbreviation) else null,
         source = source,
         catalogId = catalogId,
+        frameArcmin = frameArcmin?.takeIf { it in 3..300 },
     )
 }

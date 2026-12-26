@@ -225,6 +225,23 @@ class DatabaseMigrationTest {
         assertEquals(listOf("vsx136545"), migrated.myListDao().observeAll().first().map { it.objectId }, "My list follows MP UMa to its index id")
     }
 
+    @Test
+    fun version14To15KeepsSavedObjectsWithoutAFrame() = runTest {
+        createDatabaseAtVersion(14) { db ->
+            db.execSQL(
+                "INSERT INTO custom_objects (objectId, displayName, designation, raHours, decDegrees, type, subType, constellation, source, addedAtEpochMillis) " +
+                    "VALUES ('custom-ugc1810', 'Rose Galaxy', 'UGC 1810', 2.358, 39.38, 'galaxy', 'Interacting Galaxies', 'Andromeda', 'simbad', 1)",
+            )
+        }
+
+        val migrated = open()
+        database = migrated
+
+        val saved = migrated.customObjectDao().observeAll().first().single()
+        assertEquals("Rose Galaxy", saved.displayName)
+        assertEquals(null, saved.frameArcmin, "saved before lookups gave a frame")
+    }
+
     private fun open(): AstroPlannerDatabase =
         Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).addMigrations(MIGRATION_13_14).build()
 

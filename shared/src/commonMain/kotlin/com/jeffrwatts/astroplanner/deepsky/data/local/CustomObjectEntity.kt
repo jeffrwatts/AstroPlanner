@@ -22,4 +22,6 @@ internal data class CustomObjectEntity(
     /** Which source answered the lookup: "catalog", "openngc", "simbad" or "ned" ("sesame" on older answers). */
     val source: String,
     val addedAtEpochMillis: Long,
+    /** The lookup's frame (backend ADR 0006); null for objects saved before lookups gave one. */
+    val frameArcmin: Int? = null,
 )

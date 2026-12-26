@@ -77,7 +77,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         PhotometryIndexEntity::class, PhotometryIndexInfoEntity::class, AddedTargetEntity::class,
         TargetDetailsEntity::class, ComparisonStarEntity::class,
     ],
-    version = 14,
+    version = 15,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -91,6 +91,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 14, to = 15),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)

@@ -27,7 +27,7 @@ class OfflineFirstDeepSkyObjectRepositoryTest {
     private val customDao = FakeCustomObjectDao()
     private val repository = OfflineFirstDeepSkyObjectRepository(network, dao, customDao)
 
-    private val arp273 = FoundObject("UGC 1810", listOf("Arp 273"), 2.358, 39.38, ObjectType.GALAXY, "Interacting Galaxies", "Andromeda", "sesame", null)
+    private val arp273 = FoundObject("UGC 1810", listOf("Arp 273"), 2.358, 39.38, ObjectType.GALAXY, "Interacting Galaxies", "Andromeda", "sesame", null, frameArcmin = 30)
 
     @Test
     fun savedObjectsJoinTheCatalogAndSurviveARefresh() = runTest {
@@ -44,6 +44,7 @@ class OfflineFirstDeepSkyObjectRepositoryTest {
         assertEquals("UGC 1810", saved.designation)
         assertEquals(ObjectType.GALAXY, saved.type)
         assertEquals("And", saved.constellationAbbreviation)
+        assertEquals(30, saved.frameArcmin, "its pictures are found by the naming rule, as a catalog object's")
     }
 
     @Test

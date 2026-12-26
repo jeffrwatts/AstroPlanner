@@ -18,6 +18,11 @@ data class FoundObject(
     val source: String,
     /** Set when the object is already in the app's catalog: its catalog id. */
     val catalogId: String?,
+    /**
+     * The square field of its survey thumbnail and hero, in arcminutes, by the catalog's rule. The
+     * lookup asked for those pictures (backend ADR 0006), so a saved object shows them once made.
+     */
+    val frameArcmin: Int? = null,
 )
 
 /** The outcome of looking up a name, with every failure the UI explains differently. */
