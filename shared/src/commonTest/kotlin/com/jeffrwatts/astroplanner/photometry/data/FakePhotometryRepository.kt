@@ -2,6 +2,7 @@ package com.jeffrwatts.astroplanner.photometry.data
 
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
+import com.jeffrwatts.astroplanner.photometry.model.PendingState
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
 import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
@@ -73,5 +74,20 @@ class FakePhotometryRepository(
     override suspend fun refresh(maxIndexAge: Duration): RefreshResult {
         refreshCount++
         return refreshResult ?: RefreshResult.Success(0)
+    }
+
+    val pending = MutableStateFlow<Map<String, PendingState>>(emptyMap())
+
+    /** The ids each [fetchPending] call asked for (null for all). */
+    val fetchPendingCalls = mutableListOf<Set<String>?>()
+
+    /** What [fetchPending] answers: true when nothing is left waiting. */
+    var fetchPendingResult = true
+
+    override fun observePending(): Flow<Map<String, PendingState>> = pending
+
+    override suspend fun fetchPending(ids: Set<String>?): Boolean {
+        fetchPendingCalls += ids
+        return fetchPendingResult
     }
 }

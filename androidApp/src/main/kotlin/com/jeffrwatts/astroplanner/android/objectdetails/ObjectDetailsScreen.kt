@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.jeffrwatts.astroplanner.photometry.model.PendingState
 import com.jeffrwatts.astroplanner.fieldofview.FieldMarker
 import com.jeffrwatts.astroplanner.android.ui.drawStarMarkers
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -116,6 +118,11 @@ fun ObjectDetailsRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val removed by viewModel.isRemoved.collectAsStateWithLifecycle()
+    // ADR 0033: a pending target's file is tried for only while the screen is showing.
+    LifecycleStartEffect(viewModel) {
+        viewModel.startFetchingPending()
+        onStopOrDispose { viewModel.stopFetchingPending() }
+    }
     if (removed) {
         LaunchedEffect(Unit) { onBack() }
         return
@@ -469,11 +476,14 @@ private fun About(uiState: ObjectDetailsUiState, padding: PaddingValues) {
                 )
             }
             p.chartId?.let { Fact(stringResource(R.string.details_aavso_chart), it) }
-            val note = when {
-                p.comparisonsPending && uiState.isInPhotometry -> R.string.details_comparisons_preparing
-                p.comparisonsPending -> R.string.details_comparisons_pending
-                p.noComparisons -> R.string.details_no_comparisons
-                else -> null
+            val note = when (p.pending) {
+                PendingState.NOT_ADDED -> R.string.details_pending_not_added
+                PendingState.DOWNLOADING -> R.string.details_pending_downloading
+                PendingState.WAITING_FOR_CONNECTION -> R.string.details_pending_waiting
+                PendingState.PREPARING -> R.string.details_pending_preparing
+                PendingState.TAKING_LONGER -> R.string.details_pending_taking_longer
+                PendingState.PREPARED_TOMORROW -> R.string.details_pending_tomorrow
+                null -> R.string.details_no_comparisons.takeIf { p.noComparisons }
             }
             if (note != null) {
                 Text(

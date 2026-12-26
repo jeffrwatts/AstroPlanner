@@ -5,6 +5,10 @@ import com.jeffrwatts.astroplanner.fieldofview.photometryMarkers
 import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.details
+import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
+import com.jeffrwatts.astroplanner.photometry.model.PendingState
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
+import com.jeffrwatts.astroplanner.core.retry.retryWithBackoff
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.image.data.photosByObjectId
 import androidx.lifecycle.ViewModel
@@ -33,10 +37,13 @@ import com.jeffrwatts.astroplanner.skytonight.SolarSystemObjects
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import com.jeffrwatts.astroplanner.core.format.formatAngularSize
@@ -244,14 +251,16 @@ class ObjectDetailsViewModel(
                 AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso))
             },
         )
-    }.combine(combine(photometryTarget, sites.observeActiveSite(), photometry.observeAddedIds(), ::Triple)) { state, (target, site, added) ->
+    }.combine(combine(photometryTarget, sites.observeActiveSite(), photometry.observeAddedIds(), photometry.observePending(), ::PhotometryInputs)) { state, inputs ->
+        val (target, site, added, pending) = inputs
         target ?: return@combine state
         val (t, stars) = target
+        val pendingState = if (t.id in added) pending[t.id] ?: PendingState.DOWNLOADING else PendingState.NOT_ADDED
         val heroMarkers = state.heroHeightDegrees?.let { height ->
             photometryMarkers(t, stars, EquatorialPosition(t.rightAscensionHours, t.declinationDegrees), height * HERO_ASPECT / 2, height / 2)
         }.orEmpty()
         state.copy(
-            photometry = t.details(stars, state.night?.chartStart, state.night?.chartEnd, site.location),
+            photometry = t.details(stars, state.night?.chartStart, state.night?.chartEnd, site.location, pendingState),
             heroMarkers = heroMarkers,
             isPhotometryTarget = true,
             isInPhotometry = t.id in added,
@@ -276,10 +285,6 @@ class ObjectDetailsViewModel(
         }
     }
 
-    /**
-     * Hides the object from the user's lists (ADR 0027); it stays open here. A saved object is
-     * not hidden: it is taken off My list first ([removeFromMyList]).
-     */
     /** Adds this variable star or standard field to the Photometry tab; its chart arrives with its file. */
     fun addToPhotometry() {
         viewModelScope.launch { photometryRepository.add(objectId) }
@@ -289,6 +294,34 @@ class ObjectDetailsViewModel(
         viewModelScope.launch { photometryRepository.remove(objectId) }
     }
 
+    private var fetchingPending: Job? = null
+
+    /**
+     * The screen is showing (ADR 0033): keep trying, with backoff, for this target's file while any is
+     * added and has none. Retries stop at [stopFetchingPending]; nothing runs in the background.
+     */
+    fun startFetchingPending() {
+        if (fetchingPending?.isActive == true) return
+        fetchingPending = viewModelScope.launch { keepFetchingPending() }
+    }
+
+    /** The screen stopped showing: no more attempts until it shows again. */
+    fun stopFetchingPending() {
+        fetchingPending?.cancel()
+        fetchingPending = null
+    }
+
+    private suspend fun keepFetchingPending() {
+        photometryRepository.observeAddedIds()
+            .combine(photometryRepository.observeTarget(objectId)) { added, target -> objectId in added && target != null && target.chartId.isBlank() }
+            .distinctUntilChanged()
+            .collectLatest { waiting -> if (waiting) retryWithBackoff { photometryRepository.fetchPending(setOf(objectId)) } }
+    }
+
+    /**
+     * Hides the object from the user's lists (ADR 0027); it stays open here. A saved object is
+     * not hidden: it is taken off My list first ([removeFromMyList]).
+     */
     fun hide() {
         viewModelScope.launch {
             if (savedItem() == null) hidden.hide(objectId)
@@ -363,3 +396,10 @@ class ObjectDetailsViewModel(
 /** The survey picture's width over its height (`specs/sky-images.md`). */
 private const val HERO_ASPECT = 16.0 / 9.0
 
+/** What the details screen needs from the photometry side, in one value for `combine`. */
+private data class PhotometryInputs(
+    val target: Pair<PhotometryTarget, List<ComparisonStar>>?,
+    val site: ActiveSite,
+    val added: Set<String>,
+    val pending: Map<String, PendingState>,
+)

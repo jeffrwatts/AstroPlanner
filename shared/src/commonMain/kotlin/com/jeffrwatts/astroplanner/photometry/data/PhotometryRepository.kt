@@ -6,7 +6,10 @@ import com.jeffrwatts.astroplanner.photometry.data.local.AddedTargetEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryIndexInfoEntity
 import com.jeffrwatts.astroplanner.photometry.data.network.PhotometryNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.data.network.PreparationAnswer
+import com.jeffrwatts.astroplanner.photometry.data.network.PreparationNetworkDataSource
 import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
+import com.jeffrwatts.astroplanner.photometry.model.PendingState
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
 import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
@@ -16,6 +19,10 @@ import com.jeffrwatts.astroplanner.photometry.model.variableSummary
 import io.ktor.client.plugins.ResponseException
 import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -27,6 +34,8 @@ import kotlinx.serialization.SerializationException
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /**
  * The Photometry tab (ADR 0032): the index of everything that can be added, the targets the user
@@ -55,7 +64,7 @@ interface PhotometryRepository {
     /** Every standard field in the index, for the fields browser. */
     suspend fun standardFields(): List<PhotometryTarget>
 
-    /** Adds an entry of the index to the tab (nothing for one already added) and fetches its file. */
+    /** Adds an entry of the index to the tab (nothing for one already added) and makes one attempt for its file, as [fetchPending]. */
     suspend fun add(id: String)
 
     /** Removes it from the tab, with its chart and comparison stars. */
@@ -67,7 +76,23 @@ interface PhotometryRepository {
      * Cached data is kept on failure.
      */
     suspend fun refresh(maxIndexAge: Duration = INDEX_MAX_AGE): RefreshResult
+
+    /**
+     * Where each added target still without its file stands (ADR 0033), by id. A target is listed
+     * once an attempt for it has started, and leaves when its file arrives or it is removed.
+     */
+    fun observePending(): Flow<Map<String, PendingState>>
+
+    /**
+     * One attempt for each added target without its file, of [ids] only when given: fetch the file,
+     * and on its first absence ask for the star to be prepared. True when none of them is left
+     * waiting. Screens call it again with backoff while they show.
+     */
+    suspend fun fetchPending(ids: Set<String>? = null): Boolean
 }
+
+/** A star still being prepared after this long is shown as taking longer than usual (ADR 0033). */
+val TAKING_LONGER_AFTER = 5.minutes
 
 /** The index changes with a VSX release or a new field, so a week is fresh enough. */
 val INDEX_MAX_AGE = 7.days
@@ -82,8 +107,20 @@ val STAR_REFRESH_AGE = 60.days
 internal class OfflineFirstPhotometryRepository(
     private val network: PhotometryNetworkDataSource,
     private val dao: PhotometryDao,
+    private val preparation: PreparationNetworkDataSource,
     private val clock: Clock = Clock.System,
 ) : PhotometryRepository {
+
+    private val pending = MutableStateFlow<Map<String, PendingState>>(emptyMap())
+
+    /** When this launch asked for each star to be prepared; asked once a launch, as the service merges repeats anyway. */
+    private val preparationAskedAt = mutableMapOf<String, Instant>()
+
+    /** Stars refused for the daily quota this launch: not asked again until the next. */
+    private val refusedToday = mutableSetOf<String>()
+
+    /** One attempt pass at a time, from whichever screen. */
+    private val attempts = Mutex()
 
     override fun observeTargets(): Flow<List<PhotometryTarget>> = dao.observeAdded().map { rows -> rows.map { it.toDomain() } }
 
@@ -121,8 +158,54 @@ internal class OfflineFirstPhotometryRepository(
     override suspend fun add(id: String) {
         val entry = dao.observeEntry(id).first()?.entry ?: return
         dao.insertAdded(AddedTargetEntity(id, clock.now().toEpochMilliseconds()))
-        // Offline or failed: the next refresh fetches it.
-        runCatching { fetchFile(id, entry.kind) }
+        fetchPending(setOf(entry.targetId))
+    }
+
+    override fun observePending(): Flow<Map<String, PendingState>> = pending
+
+    override suspend fun fetchPending(ids: Set<String>?): Boolean = attempts.withLock {
+        val withoutFile = dao.addedFetchDates().filter { it.fetchedAt == null }
+        // Forget targets that arrived through a refresh or were removed meanwhile.
+        val stillPending = withoutFile.map { it.targetId }.toSet()
+        pending.update { it.filterKeys { id -> id in stillPending } }
+        val waiting = withoutFile.filter { ids == null || it.targetId in ids }
+        var left = 0
+        for (target in waiting) {
+            val id = target.targetId
+            pending.update { it + (id to (it[id] ?: PendingState.DOWNLOADING)) }
+            val state = try {
+                if (fetchFile(id, target.kind)) null else afterMissing(id, target.kind)
+            } catch (e: Exception) {
+                when (failureOf(e)?.error) {
+                    null -> throw e
+                    // Offline or a timeout. A refusal or a bad answer from the service is no lack of
+                    // a connection: it stays "being prepared", and an unsent request is sent again.
+                    RefreshError.NETWORK -> if (e is IOException) PendingState.WAITING_FOR_CONNECTION else PendingState.PREPARING
+                    else -> PendingState.PREPARING
+                }
+            }
+            pending.update { if (state == null) it - id else it + (id to state) }
+            if (state != null) left++
+        }
+        left == 0
+    }
+
+    /** The bucket has no file for [id] yet: ask once for a variable to be prepared, and say how long it has been. */
+    private suspend fun afterMissing(id: String, kind: String): PendingState {
+        // Standard fields are all built ahead of time; there is nothing to ask for.
+        if (kind != KIND_VARIABLE) return PendingState.PREPARING
+        if (id in refusedToday) return PendingState.PREPARED_TOMORROW
+        if (id !in preparationAskedAt) {
+            when (preparation.requestPreparation(id)) {
+                PreparationAnswer.ACCEPTED -> preparationAskedAt[id] = clock.now()
+                PreparationAnswer.DAILY_LIMIT -> {
+                    refusedToday += id
+                    return PendingState.PREPARED_TOMORROW
+                }
+            }
+        }
+        val waited = clock.now() - preparationAskedAt.getValue(id)
+        return if (waited >= TAKING_LONGER_AFTER) PendingState.TAKING_LONGER else PendingState.PREPARING
     }
 
     override suspend fun remove(id: String) {

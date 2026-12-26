@@ -24,7 +24,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
+import com.jeffrwatts.astroplanner.photometry.data.network.PreparationAnswer
+import com.jeffrwatts.astroplanner.photometry.data.network.PreparationNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.model.PendingState
 import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.minutes
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -52,6 +57,18 @@ class OfflineFirstPhotometryRepositoryTest {
             if (fail) throw IOException("offline")
             fileRequests += id to kind
             return files[id]
+        }
+    }
+
+    /** The lookup service's prepare route: [answer] each time, or an [IOException] when [fail]. */
+    private class FakePreparation : PreparationNetworkDataSource {
+        var answer = PreparationAnswer.ACCEPTED
+        var fail = false
+        val requests = mutableListOf<String>()
+        override suspend fun requestPreparation(id: String): PreparationAnswer {
+            if (fail) throw IOException("offline")
+            requests += id
+            return answer
         }
     }
 
@@ -102,7 +119,8 @@ class OfflineFirstPhotometryRepositoryTest {
     private val network = FakeNetwork(index, mutableMapOf("vsx136545" to starFile, "sa95" to fieldFile))
     private val dao = InMemoryDao()
     private val clock = FixedClock(Instant.parse("2027-01-20T08:00:00Z"))
-    private val repository = OfflineFirstPhotometryRepository(network, dao, clock)
+    private val preparation = FakePreparation()
+    private val repository = OfflineFirstPhotometryRepository(network, dao, preparation, clock)
 
     @Test
     fun theTabStartsEmptyAndTheIndexHoldsBothKinds() = runTest {
@@ -148,15 +166,77 @@ class OfflineFirstPhotometryRepositoryTest {
     }
 
     @Test
-    fun aVariableNoOneHasPreparedStaysWithoutAChart() = runTest {
-        network.files.remove("vsx136545")
+    fun aVariableNotPreparedIsAskedForOnceThenArrives() = runTest {
+        val file = network.files.remove("vsx136545")!!
         repository.refresh()
 
         repository.add("vsx136545")
 
-        val star = repository.observeTargets().first().single()
-        assertEquals("", star.chartId)
-        assertEquals(emptyList(), repository.observeComparisonStars("vsx136545").first())
+        assertEquals("", repository.observeTargets().first().single().chartId)
+        assertEquals(listOf("vsx136545"), preparation.requests)
+        assertEquals(mapOf("vsx136545" to PendingState.PREPARING), repository.observePending().first())
+
+        assertFalse(repository.fetchPending())
+        assertEquals(listOf("vsx136545"), preparation.requests, "asked once a launch")
+
+        network.files["vsx136545"] = file
+        assertTrue(repository.fetchPending())
+        assertEquals("X43505SJB", repository.observeTargets().first().single().chartId)
+        assertEquals(emptyMap(), repository.observePending().first())
+    }
+
+    @Test
+    fun aStarStillPreparedAfterFiveMinutesIsTakingLonger() = runTest {
+        network.files.remove("vsx136545")
+        repository.refresh()
+        repository.add("vsx136545")
+
+        clock.now += 5.minutes
+        repository.fetchPending()
+
+        assertEquals(PendingState.TAKING_LONGER, repository.observePending().first()["vsx136545"])
+    }
+
+    @Test
+    fun theDailyQuotaIsShownAndNotAskedAgainThisLaunch() = runTest {
+        network.files.remove("vsx136545")
+        preparation.answer = PreparationAnswer.DAILY_LIMIT
+        repository.refresh()
+        repository.add("vsx136545")
+        repository.fetchPending()
+
+        assertEquals(PendingState.PREPARED_TOMORROW, repository.observePending().first()["vsx136545"])
+        assertEquals(listOf("vsx136545"), preparation.requests)
+    }
+
+    @Test
+    fun offlineIsWaitingAndAFailedRequestIsSentAgain() = runTest {
+        network.files.remove("vsx136545")
+        repository.refresh()
+        preparation.fail = true
+        repository.add("vsx136545")
+        assertEquals(PendingState.WAITING_FOR_CONNECTION, repository.observePending().first()["vsx136545"])
+
+        preparation.fail = false
+        repository.fetchPending()
+        assertEquals(listOf("vsx136545"), preparation.requests)
+        assertEquals(PendingState.PREPARING, repository.observePending().first()["vsx136545"])
+    }
+
+    @Test
+    fun onlyTheIdsAskedForAreTriedAndRemovedOnesAreForgotten() = runTest {
+        network.files.clear()
+        repository.refresh()
+        repository.add("vsx136545")
+        repository.add("sa95")
+        network.fileRequests.clear()
+
+        repository.remove("sa95")
+        repository.fetchPending(setOf("vsx136545"))
+
+        assertEquals(listOf("vsx136545" to "variable"), network.fileRequests)
+        assertEquals(setOf("vsx136545"), repository.observePending().first().keys)
+        assertEquals(listOf("vsx136545"), preparation.requests, "a standard field is never asked for: all are built ahead")
     }
 
     @Test

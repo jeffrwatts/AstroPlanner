@@ -121,8 +121,12 @@
     <string name="details_range">Range</string>
     <string name="details_add_to_photometry">Add to Photometry</string>
     <string name="details_remove_from_photometry">Remove from Photometry</string>
-    <string name="details_comparisons_pending">Add it to Photometry to download its AAVSO chart and stars.</string>
-    <string name="details_comparisons_preparing">Its AAVSO chart and stars aren\'t available yet. They download when they are, while you\'re online.</string>
+    <string name="details_pending_not_added">Add it to Photometry to get its images and comparison stars.</string>
+    <string name="details_pending_downloading">Downloading its AAVSO chart and stars…</string>
+    <string name="details_pending_waiting">Waiting for a connection to download its AAVSO chart and stars.</string>
+    <string name="details_pending_preparing">Being prepared. Comparison stars usually arrive within a minute, pictures within a few minutes.</string>
+    <string name="details_pending_taking_longer">Taking longer than usual. It will appear when ready.</string>
+    <string name="details_pending_tomorrow">Too many new stars were asked for today. This one will be prepared tomorrow.</string>
     <string name="details_no_comparisons">AAVSO has no comparison stars for this star yet.</string>
     <string name="details_aavso_chart">AAVSO chart</string>
     <string name="details_comparison_stars">Comparison stars</string>
