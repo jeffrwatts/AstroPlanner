@@ -1,5 +1,10 @@
 package com.jeffrwatts.astroplanner.fieldofview
 
+import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
+import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
+import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -48,7 +53,25 @@ data class FieldOfViewUiState(
     val notFound: Boolean = false,
     /** A save just finished; the screen confirms it, then calls `savedShown`. */
     val justSaved: Boolean = false,
+    /**
+     * A photometry target's variable and its chart's comparison or standard stars (ADR 0031),
+     * circled and labeled over the image; empty for other objects.
+     */
+    val markers: List<FieldMarker> = emptyList(),
+    /** The markers are drawn; the user can turn them off to see the field plainly. */
+    val showMarkers: Boolean = true,
 )
+
+/** A star circled over the field: where it is from the image centre, and its label. */
+data class FieldMarker(val offset: SkyOffset, val label: String, val kind: FieldMarkerKind)
+
+enum class FieldMarkerKind {
+    /** The variable being measured, labeled with its name. */
+    TARGET,
+
+    /** A comparison or standard star, labeled as on the AAVSO chart (V × 10: "89" is 8.9). */
+    COMPARISON,
+}
 
 /**
  * State holder for one object's field-of-view preview: a survey image under the active setup's
@@ -64,7 +87,13 @@ class FieldOfViewViewModel(
     private val equipment: EquipmentRepository,
     private val skyImages: SkyImageSource,
     private val myList: MyListRepository,
+    photometry: PhotometryRepository,
 ) : ViewModel() {
+
+    /** This object as a photometry target, with its chart's stars; null for other objects. */
+    private val photometryTarget = combine(photometry.observeTargets(), photometry.observeComparisonStars(objectId)) { targets, stars ->
+        targets.firstOrNull { it.id == objectId }?.let { it to stars }
+    }
 
     private val state = MutableStateFlow(FieldOfViewUiState())
     val uiState: StateFlow<FieldOfViewUiState> = state.asStateFlow()
@@ -79,8 +108,9 @@ class FieldOfViewViewModel(
                 objects(),
                 equipment.observeSetups(),
                 equipment.observeActiveSetup(),
-            ) { objects, setups, active -> Triple(objects.firstOrNull { it.id == objectId }, setups, active) }
-                .collect { (dso, setups, active) ->
+                photometryTarget,
+            ) { objects, setups, active, target -> Loaded(objects.firstOrNull { it.id == objectId }, setups, active, target) }
+                .collect { (dso, setups, active, target) ->
                     state.update { current ->
                         if (dso == null) return@update current.copy(notFound = true, image = null, framing = null)
                         // The field size suits the active frame: a frame too big to turn in 5° gets 10°.
@@ -106,6 +136,7 @@ class FieldOfViewViewModel(
                             activeSetup = active,
                             notFound = false,
                             designation = dso.designation ?: dso.designations.firstOrNull(),
+                            markers = target?.let { (t, stars) -> markersFor(t, stars, image) }.orEmpty(),
                         ).withFraming(shown)
                     }
                 }
@@ -127,6 +158,9 @@ class FieldOfViewViewModel(
         val width = state.value.activeSetup?.fieldOfView?.widthDegrees ?: current.imageSizeDegrees
         Framing.fitting(width, current.imageSizeDegrees).copy(flipHorizontal = current.flipHorizontal, flipVertical = current.flipVertical)
     }
+
+    /** Draws the variable and comparison-star markers ([show] true), or hides them. */
+    fun showMarkers(show: Boolean) = state.update { it.copy(showMarkers = show) }
 
     fun setContrast(contrast: Float) = state.update { it.copy(contrast = contrast.coerceIn(MIN_CONTRAST, MAX_CONTRAST)) }
 
@@ -167,7 +201,33 @@ class FieldOfViewViewModel(
     private fun FieldOfViewUiState.withFraming(framing: Framing) =
         copy(framing = framing, frameCenter = image?.let { framing.frameCenter(it.center) })
 
+    private data class Loaded(
+        val dso: DeepSkyObject?,
+        val setups: List<EquipmentSetup>,
+        val active: EquipmentSetup?,
+        val target: Pair<PhotometryTarget, List<ComparisonStar>>?,
+    )
+
     companion object {
+        /**
+         * The markers inside [image]: the variable (a standard field's centre is not a star, so it
+         * gets none) and each chart star, faintest first so the brighter ones draw on top.
+         */
+        internal fun markersFor(target: PhotometryTarget, stars: List<ComparisonStar>, image: SkyImage): List<FieldMarker> {
+            val half = image.sizeDegrees / 2
+            fun offset(ra: Double, dec: Double) = FieldOfViewMath.offsetOf(EquatorialPosition(ra, dec), image.center)
+                ?.takeIf { kotlin.math.abs(it.eastDegrees) <= half && kotlin.math.abs(it.northDegrees) <= half }
+            val comparisons = stars.sortedByDescending { it.v ?: Double.MAX_VALUE }.mapNotNull { star ->
+                offset(star.rightAscensionHours, star.declinationDegrees)?.let { FieldMarker(it, star.label, FieldMarkerKind.COMPARISON) }
+            }
+            val variable = if (target.kind == PhotometryKind.VARIABLE) {
+                offset(target.rightAscensionHours, target.declinationDegrees)?.let { FieldMarker(it, target.name, FieldMarkerKind.TARGET) }
+            } else {
+                null
+            }
+            return comparisons + listOfNotNull(variable)
+        }
+
         /** The zoom stays as fitted to the setup; where the frame points, its angle and flips come from [saved]. */
         internal fun Framing.restoring(saved: SavedFraming, imageCenter: EquatorialPosition): Framing {
             val center = EquatorialPosition(saved.centerRaDegrees / 15.0, saved.centerDecDegrees)

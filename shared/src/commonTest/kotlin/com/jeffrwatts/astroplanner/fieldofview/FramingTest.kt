@@ -97,4 +97,22 @@ class FramingTest {
         assertEquals(0.86 * 1.4, Framing.fitting(0.86, 5.0).viewWidthDegrees, 1e-9)
         assertTrue(Framing.fitting(4.48, 5.0).viewWidthDegrees <= 5.0, "never wider than the image")
     }
+
+    @Test
+    fun markersSitWhereTheImageDrawsTheirSky() {
+        // 1000 px across 2°: 500 px per degree.
+        val framing = Framing(imageSizeDegrees = 5.0, viewWidthDegrees = 2.0)
+        assertVector(0.0, 0.0, framing.screenPositionOf(SkyOffset(0.0, 0.0), 1000f))
+        // North up, east left.
+        assertVector(-500.0, 0.0, framing.screenPositionOf(SkyOffset(1.0, 0.0), 1000f))
+        assertVector(0.0, -250.0, framing.screenPositionOf(SkyOffset(0.0, 0.5), 1000f))
+        // The frame moved 1° east: a star there is at the centre, and the image centre is to the right.
+        val panned = framing.copy(frameOffset = SkyOffset(1.0, 0.0))
+        assertVector(0.0, 0.0, panned.screenPositionOf(SkyOffset(1.0, 0.0), 1000f))
+        val center = panned.imageCenterOnScreen(1000f)
+        assertVector(center.first, center.second, panned.screenPositionOf(SkyOffset(0.0, 0.0), 1000f))
+        // Turned 90° clockwise, north points right; flipped left–right, east points right.
+        assertVector(500.0, 0.0, framing.copy(rotationDegrees = 90.0).screenPositionOf(SkyOffset(0.0, 1.0), 1000f))
+        assertVector(500.0, 0.0, framing.copy(flipHorizontal = true).screenPositionOf(SkyOffset(1.0, 0.0), 1000f))
+    }
 }

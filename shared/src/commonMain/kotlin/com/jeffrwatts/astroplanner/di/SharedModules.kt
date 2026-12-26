@@ -151,7 +151,7 @@ internal val viewModelModule = module {
     viewModel { MyListViewModel(myList = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     // Created per object: the screen passes the object id.
     viewModel { (objectId: String) ->
-        FieldOfViewViewModel(objectId, objects = get(), equipment = get(), skyImages = get(), myList = get())
+        FieldOfViewViewModel(objectId, objects = get(), equipment = get(), skyImages = get(), myList = get(), photometry = get())
     }
     // Created per visit: the screen passes the time the details screen was showing.
     viewModel { (time: Instant) ->
