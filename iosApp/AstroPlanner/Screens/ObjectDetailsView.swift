@@ -186,7 +186,7 @@ private struct DetailsPicture: View {
         } else if let url = state.imageUrl, state.imageIsSurvey {
             ZStack(alignment: .bottomTrailing) {
                 Color.black
-                RemoteImage(url: url, contentMode: .fit, onLoaded: { _ in surveyLoaded = true }) { fallback }
+                RemoteImage(url: url, retry: state.retryPicture, contentMode: .fit, onLoaded: { _ in surveyLoaded = true }) { fallback }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if surveyLoaded, let height = state.heroHeightDegrees?.doubleValue, !state.heroMarkers.isEmpty {
                     // The picture fits 16:9 in the box, north up and east left, `height` degrees tall.

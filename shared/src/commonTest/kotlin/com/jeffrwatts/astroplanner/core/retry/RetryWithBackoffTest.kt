@@ -17,6 +17,11 @@ class RetryWithBackoffTest {
     }
 
     @Test
+    fun screensThatRetryThemselvesUseTheSameSchedule() {
+        assertEquals(listOf(5_000L, 15_000, 30_000, 60_000, 60_000), (0..4).map { pendingRetryDelayMillis(it) })
+    }
+
+    @Test
     fun stopsWhenItsCallerIsCancelled() = runTest {
         var attempts = 0
         val job = launch { retryWithBackoff { attempts++; false } }

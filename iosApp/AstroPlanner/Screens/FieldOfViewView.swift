@@ -80,7 +80,6 @@ private struct SkyView: View {
 
     @State private var uiImage: UIImage?
     @State private var failed = false
-    @State private var attempt = 0
     @State private var background: Double?
     @State private var lastDrag: CGSize = .zero
     @State private var lastZoom: CGFloat = 1
@@ -106,16 +105,15 @@ private struct SkyView: View {
                         .rotationEffect(.degrees(framing.rotationDegrees))
                         .offset(x: (center.first as? Double) ?? 0, y: (center.second as? Double) ?? 0)
                 } else if failed {
-                    VStack(spacing: 12) {
-                        Text("The survey image could not be fetched. SkyView is sometimes slow or unavailable.")
-                            .multilineTextAlignment(.center).foregroundStyle(.white)
-                        Button("Retry") { failed = false; attempt += 1 }.buttonStyle(.borderedProminent)
-                    }
-                    .padding(24)
+                    Text(state.addToGetPicture
+                         ? "Add it to Photometry to get its images and comparison stars."
+                         : "No picture for this field yet. Pictures usually arrive within a few minutes; it will appear here when ready.")
+                        .multilineTextAlignment(.center).foregroundStyle(.white)
+                        .padding(24)
                 } else {
                     VStack(spacing: 12) {
                         ProgressView()
-                        Text("Fetching the survey image…\nThis can take 10–20 seconds.").multilineTextAlignment(.center).foregroundStyle(.white)
+                        Text("Fetching the survey image…").multilineTextAlignment(.center).foregroundStyle(.white)
                     }
                 }
                 if let setup = state.activeSetup {
@@ -135,12 +133,19 @@ private struct SkyView: View {
             .accessibilityElement()
             .accessibilityLabel("Survey image of \(state.name) under the \(state.activeSetup?.name ?? "") camera frame. Drag to move, pinch to zoom, twist to rotate.")
         }
-        .task(id: "\(image.url)#\(attempt)") { await load() }
+        .task(id: "\(image.url)#\(state.addToGetPicture)") { await load() }
     }
 
+    /// ADR 0033: a picture not made yet is tried again with backoff while the view shows, unless
+    /// it is made only once the target is added to Photometry.
     private func load() async {
         guard let url = URL(string: image.url) else { return }
-        let loaded = await ImageLoader.shared.image(url, fallback: image.fallbackUrl.flatMap(URL.init(string:)))
+        var loaded = await ImageLoader.shared.image(url)
+        if loaded == nil {
+            failed = true
+            if !state.addToGetPicture { loaded = await ImageLoader.shared.imageWhenReady(url) }
+        }
+        guard !Task.isCancelled else { return }
         uiImage = loaded
         failed = loaded == nil
         if let loaded {

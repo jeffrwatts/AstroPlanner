@@ -1,5 +1,13 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
+import coil3.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
+import com.jeffrwatts.astroplanner.core.retry.pendingRetryDelayMillis
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.jeffrwatts.astroplanner.photometry.model.PendingState
 import com.jeffrwatts.astroplanner.fieldofview.FieldMarker
@@ -571,13 +579,29 @@ private fun Picture(uiState: ObjectDetailsUiState, modifier: Modifier) {
     if (uiState.imageUrl != null && uiState.imageIsSurvey) {
         // Credited only once the survey picture is shown, not over the drawn picture it falls back to.
         var loaded by remember(uiState.imageUrl) { mutableStateOf(false) }
+        // ADR 0033: a picture not made yet is tried again with backoff while the screen is started.
+        var attempt by remember(uiState.imageUrl) { mutableIntStateOf(0) }
+        var failed by remember(uiState.imageUrl, attempt) { mutableStateOf(false) }
+        val lifecycleOwner = LocalLifecycleOwner.current
+        LaunchedEffect(failed, uiState.retryPicture) {
+            if (!failed || !uiState.retryPicture) return@LaunchedEffect
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                delay(pendingRetryDelayMillis(attempt))
+                attempt++
+            }
+        }
+        val context = LocalContext.current
+        val request = remember(uiState.imageUrl, attempt) {
+            ImageRequest.Builder(context).data(uiState.imageUrl).memoryCacheKey("${uiState.imageUrl}#$attempt").build()
+        }
         Box(modifier.background(Color.Black)) {
             AsyncImage(
-                model = uiState.imageUrl,
+                model = request,
                 contentDescription = description,
                 placeholder = fallback,
                 error = fallback,
                 onSuccess = { loaded = true },
+                onError = { failed = true },
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )

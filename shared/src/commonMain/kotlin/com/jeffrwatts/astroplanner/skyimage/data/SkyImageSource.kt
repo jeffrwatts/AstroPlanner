@@ -4,20 +4,18 @@ import com.jeffrwatts.astroplanner.image.data.photosByObjectId
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.core.format.formatDecimal
-import kotlin.math.roundToLong
 
 /**
  * A survey image of the sky: square, [sizeDegrees] across, north up and east left, centred on
  * [center] (J2000) in the gnomonic (TAN) projection, so offsets on the tangent plane map
- * linearly to pixels. [url] is fetched by the image loader, which also caches it; if that fails,
- * the loader tries [fallbackUrl], the same field from another service.
+ * linearly to pixels. [url] is fetched by the image loader, which also caches it. A position
+ * without a picture yet answers 404; the screen says so and tries again while it shows (ADR 0033).
  */
 data class SkyImage(
     val url: String,
     val center: EquatorialPosition,
     val sizeDegrees: Double,
     val pixels: Int,
-    val fallbackUrl: String? = null,
 )
 
 /**
@@ -48,49 +46,23 @@ fun fieldDegreesFor(widthDegrees: Double?, heightDegrees: Double?): Int {
 /** Sent with every image request so the service can see who is asking and how to reach us. */
 const val SKY_IMAGE_USER_AGENT = "AstroPlanner (+https://github.com/jeffrwatts/AstroPlanner)"
 
-internal const val SKYVIEW_URL = "https://skyview.gsfc.nasa.gov/current/cgi/runquery.pl"
-
-/**
- * NASA SkyView's Digitized Sky Survey cut-outs at 3000 pixels, the fallback for positions the
- * bucket has no image for yet. Compared on M51, 5° keeps a C8-sized 1° view about as sharp as a
- * 2° request; 10° renders more slowly. JPEG is a quarter of the PNG's size with no
- * visible difference. Positions are rounded to 0.0001° so the same object always gives the same
- * URL, and so the same cache entry.
- */
-internal class SkyViewImageSource(
-    private val pixels: Int = 3000,
-) : SkyImageSource {
-    override fun imageAround(center: EquatorialPosition, fieldDegrees: Int): SkyImage {
-        val ra = rounded(center.rightAscensionHours * 15.0)
-        val dec = rounded(center.declinationDegrees)
-        val sizeDegrees = fieldDegrees.toDouble()
-        val url = "$SKYVIEW_URL?Survey=DSS&Position=$ra,$dec&coordinates=J2000&Projection=Tan" +
-            "&Size=$sizeDegrees&Pixels=$pixels&Scaling=Log&Return=JPEG"
-        return SkyImage(url, center, sizeDegrees, pixels)
-    }
-
-    private fun rounded(value: Double): String = ((value * 10_000).roundToLong() / 10_000.0).toString()
-}
-
 /** AstroPlanner's own sky images: a public Cloud Storage bucket filled by the backend's image job. */
 internal const val SKY_IMAGE_BASE_URL = "https://storage.googleapis.com/astroplanner-sky-images"
 
 /**
  * Precomputed images served as static files (AstroPlannerBackend `specs/sky-images.md`): DSS2
  * colour, 5° or 10° at 3000 pixels, made once per position, so they load in about a second instead of being
- * rendered on request. A position without an image yet answers 404, and the loader falls back to
- * [fallback]'s image of the same field (greyscale DSS from SkyView).
+ * rendered on request. A position without an image yet answers 404 (ADR 0033: no other service
+ * stands in for it).
  */
 internal class CdnSkyImageSource(
     private val baseUrl: String = SKY_IMAGE_BASE_URL,
-    private val fallback: SkyImageSource = SkyViewImageSource(),
 ) : SkyImageSource {
     override fun imageAround(center: EquatorialPosition, fieldDegrees: Int): SkyImage = SkyImage(
         url = "$baseUrl/${skyImagePath(center, fieldDegrees)}",
         center = center,
         sizeDegrees = fieldDegrees.toDouble(),
         pixels = 3000,
-        fallbackUrl = fallback.imageAround(center, fieldDegrees).url,
     )
 }
 

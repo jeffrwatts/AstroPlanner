@@ -91,6 +91,18 @@ class FieldOfViewViewModelTest {
     }
 
     @Test
+    fun aStarOutsideThePhotometryTabGetsItsPictureOnlyOnceAdded() = runTest {
+        photometry.index.value = listOf(PhotometryTarget("vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 30, chartId = ""))
+        val vm = FieldOfViewViewModel("vsx7", objects, equipment, images, myList, photometry)
+        assertTrue(vm.uiState.value.addToGetPicture, "not made until added: say so, don't retry")
+
+        photometry.add("vsx7")
+
+        assertFalse(vm.uiState.value.addToGetPicture, "added: a missing picture is on its way")
+        assertFalse(FieldOfViewViewModel("m51", objects, equipment, images, myList, photometry).uiState.value.addToGetPicture)
+    }
+
+    @Test
     fun aCatalogObjectHasNoMarkers() = runTest {
         assertEquals(emptyList(), FieldOfViewViewModel("m51", objects, equipment, images, myList, photometry).uiState.value.markers)
     }

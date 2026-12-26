@@ -94,8 +94,9 @@
     <string name="jupiter_event_eclipse_start">%1$s enters Jupiter\'s shadow</string>
     <string name="jupiter_event_eclipse_end">%1$s leaves Jupiter\'s shadow</string>
     <string name="fov_view_description">Survey image of %1$s under the %2$s camera frame. Drag to move, pinch to zoom, twist to rotate.</string>
-    <string name="fov_loading">Fetching the survey image…\nThis can take 10–20 seconds.</string>
-    <string name="fov_load_failed">The survey image could not be fetched. SkyView is sometimes slow or unavailable.</string>
+    <string name="fov_loading">Fetching the survey image…</string>
+    <string name="fov_picture_pending">No picture for this field yet. Pictures usually arrive within a few minutes; it will appear here when ready.</string>
+    <string name="fov_add_to_photometry">Add it to Photometry to get its images and comparison stars.</string>
     <string name="fov_frame">Frame %1$s · %2$s″/px</string>
     <string name="fov_center">Centre RA %1$s · Dec %2$s</string>
     <string name="fov_angle">Camera angle %1$d° (from north through east)</string>
@@ -139,7 +140,7 @@
     <string name="settings_about_header">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_sky_images">Sky images</string>
-    <string name="settings_sky_images_credit">Sky images (the field-of-view preview, and the pictures of objects without a photo) are from the Digitized Sky Survey. The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. The images of these surveys are based on photographic data obtained using the Oschin Schmidt Telescope on Palomar Mountain and the UK Schmidt Telescope. The plates were processed into the present compressed digital form with the permission of these institutions. Plate copyrights: POSS-I © AURA; POSS-II © California Institute of Technology; southern second-epoch survey © Anglo-Australian Observatory Board; UK Schmidt © STFC/ROE. DSS data and derived products are licensed CC BY-NC-SA 4.0; the images shown here are offered under the same licence, for non-commercial use. Cut-outs made with hips2fits, a service provided by CDS, Strasbourg, and NASA\'s SkyView facility, located at NASA Goddard Space Flight Center.</string>
+    <string name="settings_sky_images_credit">Sky images (the field-of-view preview, and the pictures of objects without a photo) are from the Digitized Sky Survey. The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. The images of these surveys are based on photographic data obtained using the Oschin Schmidt Telescope on Palomar Mountain and the UK Schmidt Telescope. The plates were processed into the present compressed digital form with the permission of these institutions. Plate copyrights: POSS-I © AURA; POSS-II © California Institute of Technology; southern second-epoch survey © Anglo-Australian Observatory Board; UK Schmidt © STFC/ROE. DSS data and derived products are licensed CC BY-NC-SA 4.0; the images shown here are offered under the same licence, for non-commercial use. Cut-outs made with hips2fits, a service provided by CDS, Strasbourg.</string>
     <string name="settings_minimum_altitude">Minimum altitude</string>
     <string name="settings_minimum_altitude_hint">The altitude you don\'t image below. The full-screen night chart marks when objects cross it.</string>
     <string name="settings_minimum_altitude_value">%1$d°</string>

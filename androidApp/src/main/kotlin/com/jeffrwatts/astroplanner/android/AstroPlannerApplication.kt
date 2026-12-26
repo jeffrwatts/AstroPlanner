@@ -40,10 +40,10 @@ class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
     }
 
     /**
-     * The app's image loader. SkyView renders survey images on request and can take 10–20 seconds
-     * before the first byte, past OkHttp's 10-second default, so reads get a minute. Every image
-     * request names the app, so image services can see who is asking. Only images are kept on
-     * disk, never error answers ([SuccessOnlyCacheStrategy]).
+     * The app's image loader. A 3000-pixel survey image is a few megabytes, so reads get a minute
+     * on a slow connection rather than OkHttp's 10-second default. Every image request names the
+     * app, so image services can see who is asking. Only images are kept on disk, never error
+     * answers ([SuccessOnlyCacheStrategy]).
      */
     @OptIn(ExperimentalCoilApi::class)
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)

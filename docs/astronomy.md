@@ -101,7 +101,7 @@ A camera's field of view follows from the focal length and the sensor size:
 
 To draw the frame on a sky image, positions are converted to offsets on the **tangent plane**: the
 flat plane touching the sky at the image centre, reached by the gnomonic (TAN) projection. Survey
-images such as SkyView's DSS cut-outs use the same projection, so an offset there is a fixed
+images such as the bucket's DSS cut-outs use the same projection, so an offset there is a fixed
 number of pixels per degree across the whole image, and the frame can be moved and rotated on
 the device without asking for a new image. The simpler `ΔRA = Δx / cos(dec)` agrees for small
 offsets near the equator, but drifts for larger fields and near the poles, where the tangent
