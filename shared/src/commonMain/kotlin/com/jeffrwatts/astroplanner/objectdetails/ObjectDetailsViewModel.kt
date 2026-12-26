@@ -131,6 +131,13 @@ data class ObjectDetailsUiState(
     val isInPhotometry: Boolean = false,
 ) {
     /**
+     * A survey picture that fails to load is tried again while the screen shows (ADR 0033): it may
+     * not be made yet. Not for a photometry target outside the tab, whose picture is made only once
+     * it is added.
+     */
+    val retryPicture: Boolean get() = imageIsSurvey && photometry?.pending != PendingState.NOT_ADDED
+
+    /**
      * The bookmark is offered: not for a photometry target until it is added to Photometry, since
      * My list shows only objects the app keeps (the whole index is not one of them).
      */

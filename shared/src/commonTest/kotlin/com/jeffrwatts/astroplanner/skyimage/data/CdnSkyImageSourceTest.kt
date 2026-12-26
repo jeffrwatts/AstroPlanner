@@ -3,7 +3,6 @@ package com.jeffrwatts.astroplanner.skyimage.data
 import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class CdnSkyImageSourceTest {
     /**
@@ -40,8 +39,6 @@ class CdnSkyImageSourceTest {
 
         assertEquals("https://storage.googleapis.com/astroplanner-sky-images/dss2color/10deg/202.4696_47.1952.jpg", image.url)
         assertEquals(10.0, image.sizeDegrees)
-        assertEquals(SkyViewImageSource().imageAround(center, WIDE_FIELD_DEGREES).url, image.fallbackUrl)
-        assertTrue(image.fallbackUrl!!.contains("Size=10.0"), "the fallback is the same field")
     }
 
     @Test
@@ -53,12 +50,11 @@ class CdnSkyImageSourceTest {
     }
 
     @Test
-    fun imageComesFromTheBucketWithSkyViewAsFallback() {
+    fun imageComesFromTheBucket() {
         val center = EquatorialPosition(13.497975, 47.1951667)
         val image = CdnSkyImageSource().imageAround(center)
 
         assertEquals("https://storage.googleapis.com/astroplanner-sky-images/dss2color/5deg/202.4696_47.1952.jpg", image.url)
-        assertEquals(SkyViewImageSource().imageAround(center).url, image.fallbackUrl)
         assertEquals(center, image.center)
         assertEquals(5.0, image.sizeDegrees)
         assertEquals(3000, image.pixels)

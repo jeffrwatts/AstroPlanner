@@ -1,5 +1,11 @@
 package com.jeffrwatts.astroplanner.android.fieldofview
 
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
+import com.jeffrwatts.astroplanner.core.retry.pendingRetryDelayMillis
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import com.jeffrwatts.astroplanner.fieldofview.FieldMarker
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -184,12 +190,9 @@ private fun SkyView(
     actions: FieldOfViewActions,
     modifier: Modifier,
 ) {
-    // Bumped by "Try again" to restart a failed request (the URL alone would hit the same failure).
-    var attempt by remember { mutableIntStateOf(0) }
-    // Set when the primary image fails (for example, no image at this position yet), so the same
-    // field is fetched from the fallback service instead.
-    var useFallback by remember(image) { mutableStateOf(false) }
-    val url = if (useFallback) image.fallbackUrl ?: image.url else image.url
+    // Bumped to restart a failed request (the URL alone would hit the same failure).
+    var attempt by remember(image) { mutableIntStateOf(0) }
+    val url = image.url
     val context = LocalContext.current
     val request = remember(url, attempt) {
         ImageRequest.Builder(context)
@@ -201,8 +204,16 @@ private fun SkyView(
     }
     val painter = rememberAsyncImagePainter(request)
     val painterState by painter.state.collectAsStateWithLifecycle()
-    LaunchedEffect(painterState) {
-        if (painterState is AsyncImagePainter.State.Error && !useFallback && image.fallbackUrl != null) useFallback = true
+    // ADR 0033: no picture here yet (or no connection). Tried again with backoff while the screen
+    // is started, unless it is made only once the target is added to Photometry.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val failed = painterState is AsyncImagePainter.State.Error
+    LaunchedEffect(failed, uiState.addToGetPicture, attempt) {
+        if (!failed || uiState.addToGetPicture) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            delay(pendingRetryDelayMillis(attempt))
+            attempt++
+        }
     }
     val textMeasurer = rememberTextMeasurer()
     val frameColor = MaterialTheme.colorScheme.primary
@@ -254,17 +265,13 @@ private fun SkyView(
                 CircularProgressIndicator()
                 Text(stringResource(R.string.fov_loading), color = Color.White, style = MaterialTheme.typography.bodyLarge)
             }
-            is AsyncImagePainter.State.Error -> if (!useFallback && image.fallbackUrl != null) {
-                // Switching to the fallback on the next frame: keep showing progress meanwhile.
-                CircularProgressIndicator()
-            } else Column(
-                Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(stringResource(R.string.fov_load_failed), color = Color.White, style = MaterialTheme.typography.bodyLarge)
-                Button(onClick = { attempt++ }) { Text(stringResource(R.string.action_retry)) }
-            }
+            is AsyncImagePainter.State.Error -> Text(
+                stringResource(if (uiState.addToGetPicture) R.string.fov_add_to_photometry else R.string.fov_picture_pending),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(24.dp),
+            )
             is AsyncImagePainter.State.Success -> Unit
         }
     }

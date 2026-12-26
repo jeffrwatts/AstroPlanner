@@ -9,7 +9,7 @@ import coil3.request.Options
 /**
  * Coil's disk cache keeps only images. Coil's default strategy also stores error answers: the bucket's
  * 404 for a sky image not made yet was kept under the image's URL and replayed on every later view,
- * so a star opened before its image existed showed the SkyView fallback for good. Here an error
+ * so a star opened before its image existed never showed it. Here an error
  * answer is never stored, and one stored by an earlier version is ignored and fetched again.
  * A stored image is used as it is, without checking freshness headers, as Coil's default does:
  * sky images never change at their URL.

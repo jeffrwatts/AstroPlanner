@@ -18,7 +18,7 @@ final class ImageLoader: @unchecked Sendable {
         let configuration = URLSessionConfiguration.default
         configuration.urlCache = cache
         configuration.requestCachePolicy = .returnCacheDataElseLoad
-        // SkyView renders on request and can take 10–20 seconds before the first byte.
+        // A 3000-pixel survey image is a few megabytes: room for a slow connection.
         configuration.timeoutIntervalForRequest = 60
         configuration.httpAdditionalHeaders = ["User-Agent": SkyImageSourceKt.SKY_IMAGE_USER_AGENT]
         session = URLSession(configuration: configuration)
@@ -27,11 +27,21 @@ final class ImageLoader: @unchecked Sendable {
 
     func cached(_ url: URL) -> UIImage? { memory.object(forKey: url as NSURL) }
 
-    /// The image at [url], else at [fallback]; nil if neither loads.
-    func image(_ url: URL, fallback: URL? = nil) async -> UIImage? {
+    /// The image at [url]; nil if it doesn't load.
+    func image(_ url: URL) async -> UIImage? {
         if let image = cached(url) { return image }
-        if let image = await load(url) { return image }
-        if let fallback { return await load(fallback) }
+        return await load(url)
+    }
+
+    /// The image at [url], tried again on the shared backoff schedule (ADR 0033) until it loads or
+    /// the calling task is cancelled, which SwiftUI does when the view goes away.
+    func imageWhenReady(_ url: URL) async -> UIImage? {
+        var retry: Int32 = 0
+        while !Task.isCancelled {
+            if let image = await image(url) { return image }
+            try? await Task.sleep(for: .milliseconds(RetryWithBackoffKt.pendingRetryDelayMillis(retry: retry)))
+            retry += 1
+        }
         return nil
     }
 
@@ -52,10 +62,11 @@ final class ImageLoader: @unchecked Sendable {
     }
 }
 
-/// An image from [url], showing [placeholder] while it loads and if it fails.
+/// An image from [url], showing [placeholder] while it loads and if it fails. With [retry], a
+/// failed image is tried again while the view shows (a survey picture may not be made yet).
 struct RemoteImage<Placeholder: View>: View {
     let url: String?
-    var fallbackUrl: String? = nil
+    var retry = false
     var contentMode: ContentMode = .fill
     var onLoaded: (UIImage) -> Void = { _ in }
     @ViewBuilder let placeholder: () -> Placeholder
@@ -70,11 +81,11 @@ struct RemoteImage<Placeholder: View>: View {
                 placeholder()
             }
         }
-        .task(id: url) {
+        .task(id: "\(url ?? "")#\(retry)") {
             guard let url, let address = URL(string: url) else { image = nil; return }
             image = ImageLoader.shared.cached(address)
             if image == nil {
-                image = await ImageLoader.shared.image(address, fallback: fallbackUrl.flatMap(URL.init(string:)))
+                image = retry ? await ImageLoader.shared.imageWhenReady(address) : await ImageLoader.shared.image(address)
             }
             if let image { onLoaded(image) }
         }

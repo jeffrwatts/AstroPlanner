@@ -61,6 +61,12 @@ data class FieldOfViewUiState(
     val markers: List<FieldMarker> = emptyList(),
     /** The markers are drawn; the user can turn them off to see the field plainly. */
     val showMarkers: Boolean = true,
+    /**
+     * A photometry target outside the Photometry tab: its picture is made only once it is added, so
+     * a missing one says so and is not tried again. Otherwise a missing picture is on its way, and
+     * the screen tries again while it shows (ADR 0033).
+     */
+    val addToGetPicture: Boolean = false,
 )
 
 /** A star circled over the field: where it is from the image centre, and its label. */
@@ -135,8 +141,11 @@ class FieldOfViewViewModel(
                 equipment.observeSetups(),
                 equipment.observeActiveSetup(),
                 photometryTarget,
-            ) { objects, setups, active, target -> Loaded(objects.firstOrNull { it.id == objectId }, setups, active, target) }
-                .collect { (dso, setups, active, target) ->
+                photometry.observeAddedIds(),
+            ) { objects, setups, active, target, added ->
+                Loaded(objects.firstOrNull { it.id == objectId }, setups, active, target, target != null && objectId !in added)
+            }
+                .collect { (dso, setups, active, target, addToGetPicture) ->
                     state.update { current ->
                         if (dso == null) return@update current.copy(notFound = true, image = null, framing = null)
                         // The field size suits the active frame: a frame too big to turn in 5° gets 10°.
@@ -163,6 +172,7 @@ class FieldOfViewViewModel(
                             notFound = false,
                             designation = dso.designation ?: dso.designations.firstOrNull(),
                             markers = target?.let { (t, stars) -> markersFor(t, stars, image) }.orEmpty(),
+                            addToGetPicture = addToGetPicture,
                         ).withFraming(shown)
                     }
                 }
@@ -232,6 +242,7 @@ class FieldOfViewViewModel(
         val setups: List<EquipmentSetup>,
         val active: EquipmentSetup?,
         val target: Pair<PhotometryTarget, List<ComparisonStar>>?,
+        val addToGetPicture: Boolean,
     )
 
     companion object {

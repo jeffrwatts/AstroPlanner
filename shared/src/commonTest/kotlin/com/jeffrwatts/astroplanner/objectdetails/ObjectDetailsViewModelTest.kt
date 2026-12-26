@@ -262,6 +262,7 @@ class ObjectDetailsViewModelTest {
         assertFalse(state.isInPhotometry)
         val details = assertNotNull(state.photometry)
         assertEquals(PendingState.NOT_ADDED, details.pending, "comparison stars come with its file, once added")
+        assertFalse(state.retryPicture, "its picture is made only once it is added")
         assertNull(details.chartId)
         assertNotNull(state.imageUrl, "the bucket's picture, found by the naming rule")
         assertFalse(state.canSaveToMyList, "My list keeps only objects the app keeps")
@@ -282,6 +283,7 @@ class ObjectDetailsViewModelTest {
         val vm = newViewModel("vsx7")
         vm.addToPhotometry()
         assertEquals(PendingState.DOWNLOADING, vm.uiState.value.photometry?.pending)
+        assertTrue(vm.uiState.value.retryPicture, "added: a missing picture is tried again")
 
         photometry.pending.value = mapOf("vsx7" to PendingState.PREPARING)
         assertEquals(PendingState.PREPARING, vm.uiState.value.photometry?.pending)
