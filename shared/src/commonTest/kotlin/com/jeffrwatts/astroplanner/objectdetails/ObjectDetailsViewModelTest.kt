@@ -219,6 +219,7 @@ class ObjectDetailsViewModelTest {
         assertTrue(details.events.isNotEmpty())
         assertTrue(details.events.all { it.time in night.chartStart..night.chartEnd })
         assertNull(newViewModel("m42").uiState.value.photometry)
+        assertNull(state.astroBinUrl)
     }
 
     @Test

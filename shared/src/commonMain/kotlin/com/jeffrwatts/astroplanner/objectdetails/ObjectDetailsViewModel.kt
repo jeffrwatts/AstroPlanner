@@ -105,7 +105,7 @@ data class ObjectDetailsUiState(
     val equipmentSetupId: Long? = null,
     /** The setups the user can choose from, in the order Settings lists them. */
     val equipmentSetups: List<SetupOption> = emptyList(),
-    /** AstroBin's image search for the object, to see how others have photographed it. */
+    /** AstroBin's image search for the object, to see how others have photographed it; null for photometry targets. */
     val astroBinUrl: String? = null,
     /** A photometry target's predicted events, chart and stars (ADR 0031); null for other objects. */
     val photometry: PhotometryDetails? = null,
@@ -223,7 +223,12 @@ class ObjectDetailsViewModel(
             hasFraming = curation.savedItem?.framing != null,
             equipmentSetupId = curation.savedItem?.equipmentSetupId,
             equipmentSetups = curation.setups.map { SetupOption(it.id, it.name) },
-            astroBinUrl = AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso)),
+            // Photometry targets are measured, not imaged for show: an AstroBin search has nothing to offer.
+            astroBinUrl = if (dso?.type?.isPhotometry == true) {
+                null
+            } else {
+                AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso))
+            },
         )
     }.combine(combine(photometryTarget, sites.observeActiveSite(), ::Pair)) { state, (target, site) ->
         target ?: return@combine state
