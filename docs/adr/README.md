@@ -41,3 +41,4 @@ next free number, and link it from the PR that implements it.
 | [0030](0030-testflight-release.md) | Release pipeline to TestFlight | Proposed |
 | [0031](0031-photometry-targets.md) | Photometry targets in the app | Proposed |
 | [0032](0032-static-read-path.md) | Static read path, preparation on request | Proposed |
+| [0033](0033-data-that-arrives-later.md) | Data that arrives later | Proposed |
