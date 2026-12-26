@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
+import com.jeffrwatts.astroplanner.fieldofview.FieldMarker
+import com.jeffrwatts.astroplanner.fieldofview.photometryMarkers
 import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.details
@@ -107,6 +109,13 @@ data class ObjectDetailsUiState(
     val astroBinUrl: String? = null,
     /** A photometry target's predicted events, chart and stars (ADR 0031); null for other objects. */
     val photometry: PhotometryDetails? = null,
+    /** The survey picture's height in degrees (its width is 16/9 of that); null without one. */
+    val heroHeightDegrees: Double? = null,
+    /**
+     * A photometry target's variable and chart stars inside the survey picture, circled and
+     * labeled over it as in field of view; empty for other objects.
+     */
+    val heroMarkers: List<FieldMarker> = emptyList(),
 ) {
     /** The More menu has something to offer; an unsaved photometry target has nothing to hide, rename or delete. */
     val hasMoreActions: Boolean get() = isOnMyList || isHidden || canHide || isCustom
@@ -178,6 +187,7 @@ class ObjectDetailsViewModel(
             name = body?.second ?: dso!!.name,
             imageUrl = imageUrl ?: surveyPicture,
             imageIsSurvey = surveyPicture != null,
+            heroHeightDegrees = dso?.frameArcmin?.takeIf { surveyPicture != null }?.let { it / 60.0 },
             kind = when {
                 dso != null -> SkyObjectKind.DEEP_SKY
                 body?.first == SolarSystemBody.MOON -> SkyObjectKind.MOON
@@ -223,7 +233,10 @@ class ObjectDetailsViewModel(
     }.combine(combine(photometryTarget, sites.observeActiveSite(), ::Pair)) { state, (target, site) ->
         target ?: return@combine state
         val (t, stars) = target
-        state.copy(photometry = t.details(stars, state.night?.chartStart, state.night?.chartEnd, site.location))
+        val heroMarkers = state.heroHeightDegrees?.let { height ->
+            photometryMarkers(t, stars, EquatorialPosition(t.rightAscensionHours, t.declinationDegrees), height * HERO_ASPECT / 2, height / 2)
+        }.orEmpty()
+        state.copy(photometry = t.details(stars, state.night?.chartStart, state.night?.chartEnd, site.location), heroMarkers = heroMarkers)
     }.flowOn(computeDispatcher)
         .combine(nameProblem) { state, problem -> state.copy(nameProblem = problem) }
         .combine(removedItem) { state, removed -> state.copy(removedFromMyList = removed != null) }
@@ -318,3 +331,6 @@ class ObjectDetailsViewModel(
         return abbreviation?.let { "$name ($it)" } ?: name
     }
 }
+
+/** The survey picture's width over its height (`specs/sky-images.md`). */
+private const val HERO_ASPECT = 16.0 / 9.0
