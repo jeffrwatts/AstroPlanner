@@ -1,5 +1,10 @@
 package com.jeffrwatts.astroplanner.android.objectdetails
 
+import com.jeffrwatts.astroplanner.fieldofview.FieldMarker
+import com.jeffrwatts.astroplanner.android.ui.drawStarMarkers
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
 import com.jeffrwatts.astroplanner.photometry.model.EventKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
@@ -534,6 +539,10 @@ private fun Picture(uiState: ObjectDetailsUiState, modifier: Modifier) {
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
+            val heightDegrees = uiState.heroHeightDegrees
+            if (loaded && heightDegrees != null && uiState.heroMarkers.isNotEmpty()) {
+                HeroMarkers(uiState.heroMarkers, heightDegrees, Modifier.fillMaxSize())
+            }
             if (loaded) Text(
                 stringResource(R.string.details_survey_credit),
                 style = MaterialTheme.typography.labelSmall,
@@ -552,6 +561,28 @@ private fun Picture(uiState: ObjectDetailsUiState, modifier: Modifier) {
         )
     } else {
         Image(fallback, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier.padding(vertical = 12.dp))
+    }
+}
+
+/**
+ * A photometry target's stars circled and labeled over its survey picture, as in field of view.
+ * The picture is fitted 16:9 in the box, north up and east left, [heightDegrees] tall.
+ */
+@Composable
+private fun HeroMarkers(markers: List<FieldMarker>, heightDegrees: Double, modifier: Modifier) {
+    val textMeasurer = rememberTextMeasurer()
+    Canvas(modifier) {
+        val imageHeight = minOf(size.height, size.width * 9f / 16f)
+        val pixelsPerDegree = imageHeight / heightDegrees
+        drawStarMarkers(
+            markers.map { marker ->
+                marker to Offset(
+                    (size.width / 2 - marker.offset.eastDegrees * pixelsPerDegree).toFloat(),
+                    (size.height / 2 - marker.offset.northDegrees * pixelsPerDegree).toFloat(),
+                )
+            },
+            textMeasurer,
+        )
     }
 }
 

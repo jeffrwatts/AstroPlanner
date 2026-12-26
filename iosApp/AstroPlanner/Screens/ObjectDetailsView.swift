@@ -177,6 +177,14 @@ private struct DetailsPicture: View {
                 Color.black
                 RemoteImage(url: url, contentMode: .fit, onLoaded: { _ in surveyLoaded = true }) { fallback }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if surveyLoaded, let height = state.heroHeightDegrees?.doubleValue, !state.heroMarkers.isEmpty {
+                    // The picture fits 16:9 in the box, north up and east left, `height` degrees tall.
+                    StarMarkers(markers: state.heroMarkers) { marker, size in
+                        let pointsPerDegree = min(size.height, size.width * 9 / 16) / height
+                        return CGPoint(x: size.width / 2 - marker.offset.eastDegrees * pointsPerDegree,
+                                       y: size.height / 2 - marker.offset.northDegrees * pointsPerDegree)
+                    }
+                }
                 if surveyLoaded {
                     Text("Digitized Sky Survey (STScI)").font(.caption2).foregroundStyle(.white.opacity(0.75)).padding(8)
                 }

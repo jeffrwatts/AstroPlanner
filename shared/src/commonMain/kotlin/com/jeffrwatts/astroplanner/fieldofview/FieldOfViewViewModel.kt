@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** Everything the field-of-view screen renders. */
 data class FieldOfViewUiState(
@@ -64,6 +65,31 @@ data class FieldOfViewUiState(
 
 /** A star circled over the field: where it is from the image centre, and its label. */
 data class FieldMarker(val offset: SkyOffset, val label: String, val kind: FieldMarkerKind)
+
+/**
+ * The markers inside a north-up picture centred on [center] and reaching [halfWidthDegrees] east and
+ * west and [halfHeightDegrees] north and south of it: the variable (a standard field's centre is not
+ * a star, so it gets none) and each chart star, faintest first so the brighter ones draw on top.
+ */
+fun photometryMarkers(
+    target: PhotometryTarget,
+    stars: List<ComparisonStar>,
+    center: EquatorialPosition,
+    halfWidthDegrees: Double,
+    halfHeightDegrees: Double,
+): List<FieldMarker> {
+    fun offset(ra: Double, dec: Double) = FieldOfViewMath.offsetOf(EquatorialPosition(ra, dec), center)
+        ?.takeIf { abs(it.eastDegrees) <= halfWidthDegrees && abs(it.northDegrees) <= halfHeightDegrees }
+    val comparisons = stars.sortedByDescending { it.v ?: Double.MAX_VALUE }.mapNotNull { star ->
+        offset(star.rightAscensionHours, star.declinationDegrees)?.let { FieldMarker(it, star.label, FieldMarkerKind.COMPARISON) }
+    }
+    val variable = if (target.kind == PhotometryKind.VARIABLE) {
+        offset(target.rightAscensionHours, target.declinationDegrees)?.let { FieldMarker(it, target.name, FieldMarkerKind.TARGET) }
+    } else {
+        null
+    }
+    return comparisons + listOfNotNull(variable)
+}
 
 enum class FieldMarkerKind {
     /** The variable being measured, labeled with its name. */
@@ -209,24 +235,9 @@ class FieldOfViewViewModel(
     )
 
     companion object {
-        /**
-         * The markers inside [image]: the variable (a standard field's centre is not a star, so it
-         * gets none) and each chart star, faintest first so the brighter ones draw on top.
-         */
-        internal fun markersFor(target: PhotometryTarget, stars: List<ComparisonStar>, image: SkyImage): List<FieldMarker> {
-            val half = image.sizeDegrees / 2
-            fun offset(ra: Double, dec: Double) = FieldOfViewMath.offsetOf(EquatorialPosition(ra, dec), image.center)
-                ?.takeIf { kotlin.math.abs(it.eastDegrees) <= half && kotlin.math.abs(it.northDegrees) <= half }
-            val comparisons = stars.sortedByDescending { it.v ?: Double.MAX_VALUE }.mapNotNull { star ->
-                offset(star.rightAscensionHours, star.declinationDegrees)?.let { FieldMarker(it, star.label, FieldMarkerKind.COMPARISON) }
-            }
-            val variable = if (target.kind == PhotometryKind.VARIABLE) {
-                offset(target.rightAscensionHours, target.declinationDegrees)?.let { FieldMarker(it, target.name, FieldMarkerKind.TARGET) }
-            } else {
-                null
-            }
-            return comparisons + listOfNotNull(variable)
-        }
+        /** The markers inside [image], a square field centred on its [SkyImage.center]. */
+        internal fun markersFor(target: PhotometryTarget, stars: List<ComparisonStar>, image: SkyImage): List<FieldMarker> =
+            photometryMarkers(target, stars, image.center, image.sizeDegrees / 2, image.sizeDegrees / 2)
 
         /** The zoom stays as fitted to the setup; where the frame points, its angle and flips come from [saved]. */
         internal fun Framing.restoring(saved: SavedFraming, imageCenter: EquatorialPosition): Framing {
