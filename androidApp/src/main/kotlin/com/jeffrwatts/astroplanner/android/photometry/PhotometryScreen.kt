@@ -1,5 +1,19 @@
 package com.jeffrwatts.astroplanner.android.photometry
 
+import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
+import com.jeffrwatts.astroplanner.photometry.model.VariableMatch
+import com.jeffrwatts.astroplanner.photometry.VariableListStatus
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +98,7 @@ fun PhotometryRoute(
         onOpenSettings = onOpenSettings,
         onOpenObject = { id -> onOpenObject(id, uiState.nightView?.time ?: Clock.System.now()) },
         onShowFields = viewModel::showFields,
+        onSearch = viewModel::search,
         header = NightHeaderActions(viewModel::shiftNights, viewModel::scrubNight, viewModel::showTonight, viewModel::returnToNow),
         onSelectNight = viewModel::selectNight,
     )
@@ -96,16 +111,27 @@ fun PhotometryScreen(
     onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String) -> Unit = {},
     onShowFields: (Boolean) -> Unit = {},
+    onSearch: (String) -> Unit = {},
     header: NightHeaderActions = NightHeaderActions(),
     onSelectNight: (LocalDate) -> Unit = {},
 ) {
     var pickingDate by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(uiState.isSearching) }
     val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.photometry_title)) },
                 actions = {
+                    IconButton(onClick = {
+                        if (searchOpen) onSearch("")
+                        searchOpen = !searchOpen
+                    }) {
+                        Icon(
+                            if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                            contentDescription = stringResource(if (searchOpen) R.string.photometry_search_close else R.string.photometry_search),
+                        )
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
                     }
@@ -113,6 +139,13 @@ fun PhotometryScreen(
             )
         },
     ) { padding ->
+        if (searchOpen) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                SearchField(uiState.query, onSearch)
+                VariableSearch(uiState, onOpenObject)
+            }
+            return@Scaffold
+        }
         Column(Modifier.fillMaxSize().padding(padding)) {
             val view = uiState.nightView
             if (view != null && zone != null) {
@@ -151,6 +184,76 @@ fun PhotometryScreen(
             onConfirm = { date -> onSelectNight(date); pickingDate = false },
             onDismiss = { pickingDate = false },
         )
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(stringResource(R.string.photometry_search_hint)) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // Results update as you type; the search key just puts the keyboard away.
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focusRequester),
+    )
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+}
+
+/** Stars of the variable list matching the query (backend ADR 0008), or why there are none yet. */
+@Composable
+private fun VariableSearch(uiState: PhotometryUiState, onOpenObject: (String) -> Unit) {
+    val message = when {
+        uiState.listStatus == VariableListStatus.LOADING -> R.string.photometry_list_loading
+        uiState.listStatus == VariableListStatus.UNAVAILABLE -> R.string.photometry_list_unavailable
+        !uiState.isSearching -> R.string.photometry_search_prompt
+        uiState.matches.isEmpty() -> R.string.photometry_search_none
+        else -> null
+    }
+    if (message != null) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopCenter) {
+            Text(stringResource(message), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        }
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(uiState.matches, key = { it.id }) { match ->
+            MatchRow(match, onClick = { onOpenObject(match.id) })
+            HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+private fun MatchRow(match: VariableMatch, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painterResource(defaultPicture(SkyObjectKind.DEEP_SKY, ObjectType.VARIABLE_STAR)),
+            contentDescription = null,
+            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(match.name, style = MaterialTheme.typography.titleMedium)
+            Text(match.typeLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(match.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (match.inPhotometry) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = stringResource(R.string.photometry_in_photometry),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
     }
 }
 

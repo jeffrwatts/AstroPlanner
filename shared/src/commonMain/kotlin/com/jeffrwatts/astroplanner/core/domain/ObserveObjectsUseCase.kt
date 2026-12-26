@@ -26,6 +26,15 @@ class ObserveObjectsUseCase(
         combine(deepSky.observeDeepSkyObjects(), photometry.observeTargets()) { objects, targets ->
             objects + targets.map { it.asSkyObject() }
         }
+
+    /**
+     * The same, plus [id] when it is a star of the variable list not yet added (backend ADR 0008), so a
+     * search result opens like any other object without the whole list joining every screen.
+     */
+    operator fun invoke(id: String): Flow<List<DeepSkyObject>> =
+        combine(invoke(), photometry.observeTarget(id)) { objects, target ->
+            if (target == null || objects.any { it.id == id }) objects else objects + target.asSkyObject()
+        }
 }
 
 /** A photometry target as a fixed object: its name, type in words, constellation and picture frame. */

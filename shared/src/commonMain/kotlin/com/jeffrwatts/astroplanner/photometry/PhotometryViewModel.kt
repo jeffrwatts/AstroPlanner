@@ -7,7 +7,9 @@ import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.astro.SkyTarget
+import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
+import com.jeffrwatts.astroplanner.photometry.model.VariableMatch
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
 import com.jeffrwatts.astroplanner.photometry.model.objectType
@@ -22,6 +24,7 @@ import com.jeffrwatts.astroplanner.skytonight.PlanningTimeControls
 import com.jeffrwatts.astroplanner.skytonight.everyMinute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -65,14 +69,33 @@ data class PhotometryUiState(
     val timeZoneId: String? = null,
     /** The date, time and Moon header; null without a location. */
     val nightView: NightView? = null,
+    /** What the user typed to find a variable to add (backend ADR 0008); blank shows the targets. */
+    val query: String = "",
+    /** Stars of the variable list matching [query], best first. */
+    val matches: List<VariableMatch> = emptyList(),
+    /** Whether the variable list can be searched yet. */
+    val listStatus: VariableListStatus = VariableListStatus.LOADING,
 ) {
+    val isSearching: Boolean get() = query.isNotBlank()
+
     fun eveningDate(zone: TimeZone): LocalDate? = nightView?.eveningDate(zone)
+}
+
+enum class VariableListStatus {
+    /** Downloading the list the first time. */
+    LOADING,
+
+    /** Cached on the phone: search works offline. */
+    READY,
+
+    /** Never downloaded, and the download failed (no connection); tried again when the tab next opens. */
+    UNAVAILABLE,
 }
 
 /**
  * State holder for the Photometry tab (ADR 0031): the targets, variables only or with the standard
  * fields, where they are at the time shown, and the date, time and Moon header shared with Tonight
- * and My list.
+ * and My list. A search over the variable list finds stars to add (backend ADR 0008).
  */
 class PhotometryViewModel(
     private val photometry: PhotometryRepository,
@@ -88,7 +111,16 @@ class PhotometryViewModel(
 
     private val showFields = MutableStateFlow(false)
 
-    val uiState: StateFlow<PhotometryUiState> = combine(
+    private val query = MutableStateFlow("")
+
+    private val listStatus = MutableStateFlow(VariableListStatus.LOADING)
+
+    /** Searched again when the query, the added stars or the list itself change; a newer query cancels an older search. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val matches = combine(query, photometry.observeAddedIds(), listStatus, ::Triple)
+        .mapLatest { (text, _, _) -> photometry.searchVariables(text) }
+
+    private val targetsState = combine(
         sites.observeActiveSite(),
         photometry.observeTargets(),
         showFields,
@@ -108,11 +140,26 @@ class PhotometryViewModel(
             },
         )
     }.flowOn(computeDispatcher).conflate()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotometryUiState())
+
+    val uiState: StateFlow<PhotometryUiState> = combine(targetsState, query, matches, listStatus) { state, text, found, status ->
+        state.copy(query = text, matches = if (text.isBlank()) emptyList() else found, listStatus = status)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotometryUiState())
 
     init {
         // The targets are also refreshed with the catalog; this catches a first open after a failed launch refresh.
         viewModelScope.launch { photometry.refresh() }
+        viewModelScope.launch {
+            listStatus.value = when (photometry.refreshVariableList()) {
+                is RefreshResult.Success -> VariableListStatus.READY
+                // A list cached earlier still searches; only a phone that never had one can't.
+                is RefreshResult.Failure -> if (photometry.cachedVariableCount() > 0) VariableListStatus.READY else VariableListStatus.UNAVAILABLE
+            }
+        }
+    }
+
+    /** Searches the variable list for [text]; blank goes back to the targets. */
+    fun search(text: String) {
+        query.value = text
     }
 
     /** Lists the standard fields too ([show] true), or only the variables. */

@@ -2,6 +2,8 @@ package com.jeffrwatts.astroplanner.photometry
 
 import com.jeffrwatts.astroplanner.astro.Ephemeris
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.data.RefreshError
+import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.EventKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
@@ -117,5 +119,47 @@ class PhotometryViewModelTest {
         planning.plan(later)
 
         assertEquals(later, vm.uiState.value.nightView?.time)
+    }
+
+    private val dyPeg = PhotometryTarget(
+        "vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 0,
+        variableType = "SXPHE", magnitudeBright = 9.95, magnitudeFaint = 10.62, magnitudeBand = "V",
+        ephemeris = Ephemeris(2447681.7623, 0.072926, 5e-7), eventKind = EventKind.MAXIMUM, chartId = "",
+    )
+
+    @Test
+    fun searchingFindsListStarsAndAddingOnePutsItWithTheTargets() = runTest {
+        photometry.variableList.value = listOf(dyPeg)
+        val vm = newViewModel()
+        assertEquals(VariableListStatus.READY, vm.uiState.value.listStatus)
+
+        vm.search("dy peg")
+        val match = vm.uiState.value.matches.single()
+        assertEquals("DY Peg", match.name)
+        assertEquals(false, match.inPhotometry)
+        assertEquals("9.95–10.62 V · 1 h 45.0 min", match.summary)
+
+        photometry.addVariable("vsx7")
+        assertTrue(vm.uiState.value.matches.single().inPhotometry, "the result shows it was added")
+        vm.search("")
+        assertTrue(vm.uiState.value.matches.isEmpty())
+        assertTrue(vm.uiState.value.rows!!.any { it.name == "DY Peg" }, "an added star is a row like the others")
+    }
+
+    @Test
+    fun withoutAConnectionOrACachedListSearchIsUnavailable() = runTest {
+        photometry.variableListResult = RefreshResult.Failure(RefreshError.NETWORK)
+        val vm = newViewModel()
+
+        assertEquals(VariableListStatus.UNAVAILABLE, vm.uiState.value.listStatus)
+    }
+
+    @Test
+    fun aListCachedEarlierStillSearchesOffline() = runTest {
+        photometry.variableList.value = listOf(dyPeg)
+        photometry.variableListResult = RefreshResult.Failure(RefreshError.NETWORK)
+        val vm = newViewModel()
+
+        assertEquals(VariableListStatus.READY, vm.uiState.value.listStatus)
     }
 }

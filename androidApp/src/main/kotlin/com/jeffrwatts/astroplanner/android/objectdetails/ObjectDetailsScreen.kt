@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -130,6 +131,8 @@ fun ObjectDetailsRoute(
         onUndoRemoveFromList = viewModel::undoRemoveFromMyList,
         onRemovalShown = viewModel::removalShown,
         onChooseSetup = viewModel::setEquipment,
+        onAddToPhotometry = viewModel::addToPhotometry,
+        onRemoveFromPhotometry = viewModel::removeFromPhotometry,
         onRename = viewModel::rename,
         onNameProblemShown = viewModel::nameProblemShown,
     )
@@ -150,6 +153,8 @@ fun ObjectDetailsScreen(
     onUndoRemoveFromList: () -> Unit = {},
     onRemovalShown: () -> Unit = {},
     onChooseSetup: (setupId: Long?) -> Unit = {},
+    onAddToPhotometry: () -> Unit = {},
+    onRemoveFromPhotometry: () -> Unit = {},
     onRename: (name: String) -> Unit = {},
     onNameProblemShown: () -> Unit = {},
 ) {
@@ -186,7 +191,7 @@ fun ObjectDetailsScreen(
                     }
                 },
                 actions = {
-                    if (!uiState.notFound && uiState.kind != null) {
+                    if (!uiState.notFound && uiState.kind != null && uiState.canSaveToMyList) {
                         // Saving is the main action; it is undone the same way, so it needs no confirmation.
                         IconButton(onClick = if (uiState.isOnMyList) onRemoveFromList else onSave) {
                             Icon(
@@ -205,7 +210,7 @@ fun ObjectDetailsScreen(
             return@Scaffold
         }
         val onExpandChart = { chartFullscreen = true }
-        val tools = DetailsTools(onOpenFieldOfView, onOpenJupiter, onChooseSetup)
+        val tools = DetailsTools(onOpenFieldOfView, onOpenJupiter, onChooseSetup, onAddToPhotometry, onRemoveFromPhotometry)
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             if (maxWidth > maxHeight && maxWidth >= TWO_PANE_MIN_WIDTH) {
                 // Landscape: the object on the left, its night on the right.
@@ -286,7 +291,13 @@ private val SINGLE_COLUMN_MAX_WIDTH = 640.dp
 private val DetailsPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
 /** The screen's ways out to the object's other views. */
-private class DetailsTools(val onOpenFieldOfView: () -> Unit, val onOpenJupiter: () -> Unit, val onChooseSetup: (Long?) -> Unit)
+private class DetailsTools(
+    val onOpenFieldOfView: () -> Unit,
+    val onOpenJupiter: () -> Unit,
+    val onChooseSetup: (Long?) -> Unit,
+    val onAddToPhotometry: () -> Unit = {},
+    val onRemoveFromPhotometry: () -> Unit = {},
+)
 
 /**
  * The less used actions, kept out of the way: hiding from Tonight (or showing again), or for a
@@ -411,6 +422,14 @@ private fun ToolRow(uiState: ObjectDetailsUiState, tools: DetailsTools) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        // A star found in the variable list (backend ADR 0008) joins the Photometry tab here.
+        if (uiState.isListVariable) {
+            if (uiState.isInPhotometry) {
+                OutlinedButton(onClick = tools.onRemoveFromPhotometry) { Text(stringResource(R.string.details_remove_from_photometry)) }
+            } else {
+                Button(onClick = tools.onAddToPhotometry) { Text(stringResource(R.string.details_add_to_photometry)) }
+            }
+        }
         // Survey images exist for catalog objects; the Moon and planets move against them.
         if (uiState.catalogId != null) {
             OutlinedButton(onClick = tools.onOpenFieldOfView) { Text(stringResource(R.string.details_field_of_view)) }
@@ -449,7 +468,14 @@ private fun About(uiState: ObjectDetailsUiState, padding: PaddingValues) {
                     stringResource(R.string.details_star_count, p.starCount, p.bands.joinToString(" ")),
                 )
             }
-            Fact(stringResource(R.string.details_aavso_chart), p.chartId)
+            p.chartId?.let { Fact(stringResource(R.string.details_aavso_chart), it) }
+            if (p.comparisonsPending) {
+                Text(
+                    stringResource(R.string.details_comparisons_pending),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         uiState.coordinates?.let { c ->
             Fact(

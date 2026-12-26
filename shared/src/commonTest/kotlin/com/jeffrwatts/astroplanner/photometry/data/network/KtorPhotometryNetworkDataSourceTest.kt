@@ -35,6 +35,22 @@ class KtorPhotometryNetworkDataSourceTest {
     }
 
     @Test
+    fun readsTheVariableListFromItsOwnPath() = runTest {
+        // A line of the published file, as photometry/out/variables.json writes it.
+        val body = """{"version":1,"vsxVersion":"2026-10-18","credits":[],"variables":[
+            {"id":"vsx195","vsxOid":195,"name":"GM And","raHours":0.001014,"decDegrees":35.36286,"variableType":"RRAB","magnitudeBright":12.43,"magnitudeFaint":13.3,"magnitudeBand":"V","periodDays":0.7067585,"periodUncertaintyDays":5.0E-8,"epochHjd":2452925.656,"epochKind":"max"}]}"""
+        val engine = MockEngine { request ->
+            assertEquals(VARIABLE_LIST_URL, request.url.toString())
+            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val file = KtorPhotometryNetworkDataSource(createHttpClient(engine)).fetchVariableList()
+
+        assertEquals("2026-10-18", file.vsxVersion)
+        assertEquals("GM And", file.variables.single().name)
+        assertEquals(5e-8, file.variables.single().periodUncertaintyDays)
+    }
+
+    @Test
     fun anotherFormatVersionIsRefused() = runTest {
         assertFailsWith<SerializationException> { dataSource("""{"version":2,"objects":[]}""").fetchTargets() }
     }

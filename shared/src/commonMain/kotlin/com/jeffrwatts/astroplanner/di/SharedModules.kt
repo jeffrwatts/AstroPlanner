@@ -124,7 +124,8 @@ internal val myListModule = module {
 internal val photometryModule = module {
     single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
-    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get()) }
+    single { get<AstroPlannerDatabase>().variableStarDao() }
+    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), variables = get()) }
     factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }
 }
 
