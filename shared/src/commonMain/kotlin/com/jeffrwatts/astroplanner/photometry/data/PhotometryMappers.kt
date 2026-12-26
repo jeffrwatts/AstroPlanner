@@ -3,13 +3,16 @@ package com.jeffrwatts.astroplanner.photometry.data
 import com.jeffrwatts.astroplanner.astro.Ephemeris
 import com.jeffrwatts.astroplanner.photometry.data.local.ComparisonStarEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryTargetEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.VariableStarEntity
 import com.jeffrwatts.astroplanner.photometry.data.network.NetworkBand
 import com.jeffrwatts.astroplanner.photometry.data.network.NetworkPhotometryTarget
+import com.jeffrwatts.astroplanner.photometry.data.network.NetworkVariable
 import com.jeffrwatts.astroplanner.photometry.model.BandMagnitude
 import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
 import com.jeffrwatts.astroplanner.photometry.model.EventKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
+import com.jeffrwatts.astroplanner.photometry.model.variableSearchKey
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -55,4 +58,28 @@ internal fun PhotometryTargetEntity.toDomain(): PhotometryTarget {
 internal fun ComparisonStarEntity.toDomain() = ComparisonStar(
     auid = auid, rightAscensionHours = raHours, declinationDegrees = decDegrees, label = label,
     magnitudes = json.decodeFromString(bandsSerializer, bandsJson).map { BandMagnitude(it.band, it.mag, it.error) },
+)
+
+/** List stars of a kind this app can predict; others (from a later v1) are skipped. */
+internal fun List<NetworkVariable>.predictable() = filter { (it.epochKind == "max" || it.epochKind == "min") && it.periodDays > 0 }
+
+internal fun NetworkVariable.toEntity() = VariableStarEntity(
+    starId = id, vsxOid = vsxOid, displayName = name, searchKey = variableSearchKey(name),
+    raHours = raHours, decDegrees = decDegrees, variableType = variableType,
+    magnitudeBright = magnitudeBright, magnitudeFaint = magnitudeFaint, magnitudeBand = magnitudeBand,
+    periodDays = periodDays, periodUncertaintyDays = periodUncertaintyDays, epochHjd = epochHjd, epochKind = epochKind,
+)
+
+/**
+ * A list star as a target. Until the backend prepares it (backend ADR 0008) it has no AAVSO chart, so no
+ * comparison stars ([PhotometryTarget.chartId] empty) and no survey pictures (frame 0).
+ */
+internal fun VariableStarEntity.toDomain() = PhotometryTarget(
+    id = starId, name = displayName, kind = PhotometryKind.VARIABLE,
+    rightAscensionHours = raHours, declinationDegrees = decDegrees, frameArcmin = 0,
+    vsxOid = vsxOid, variableType = variableType,
+    magnitudeBright = magnitudeBright, magnitudeFaint = magnitudeFaint, magnitudeBand = magnitudeBand,
+    ephemeris = Ephemeris(epochHjd, periodDays, periodUncertaintyDays),
+    eventKind = if (epochKind == "min") EventKind.MINIMUM else EventKind.MAXIMUM,
+    chartId = "",
 )

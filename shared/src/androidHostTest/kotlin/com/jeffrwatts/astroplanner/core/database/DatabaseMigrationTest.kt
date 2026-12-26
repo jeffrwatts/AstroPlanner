@@ -159,6 +159,24 @@ class DatabaseMigrationTest {
         assertEquals(emptyList(), migrated.photometryDao().observeComparisonStars("sa98").first())
     }
 
+    @Test
+    fun version11To12KeepsPhotometryTargetsAndAddsEmptyVariableTables() = runTest {
+        createDatabaseAtVersion(11) { db ->
+            db.execSQL(
+                "INSERT INTO photometry_targets (targetId, displayName, kind, raHours, decDegrees, frameArcmin, chartId, position) " +
+                    "VALUES ('sa98', 'SA 98', 'standard_field', 6.87, -0.3, 30, 'X1', 0)",
+            )
+        }
+
+        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        database = migrated
+
+        assertEquals(listOf("sa98"), migrated.photometryDao().observeTargets().first().map { it.targetId })
+        assertEquals(0, migrated.variableStarDao().count())
+        assertEquals(emptyList(), migrated.variableStarDao().observeAddedIds().first())
+        assertEquals(null, migrated.variableStarDao().info())
+    }
+
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(
             File("schemas/${AstroPlannerDatabase::class.qualifiedName}/$version.json").readText(),

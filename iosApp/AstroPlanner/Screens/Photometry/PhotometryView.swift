@@ -11,35 +11,17 @@ struct PhotometryView: View {
     @State private var scope = ScreenScope()
     @State private var state: PhotometryUiState?
     @State private var pickingDate = false
+    @State private var searchOpen = false
 
     var body: some View {
         let viewModel = scope.viewModels.photometry()
         VStack(spacing: 0) {
-            if let view = state?.nightView, let zoneId = state?.timeZoneId {
-                NightHeader(
-                    view: view,
-                    zoneId: zoneId,
-                    actions: NightHeaderActions(
-                        shiftNights: { viewModel.shiftNights(nights: $0) },
-                        scrubNight: { viewModel.scrubNight(fraction: $0) },
-                        showTonight: { viewModel.showTonight() },
-                        returnToNow: { viewModel.returnToNow() }
-                    ),
-                    onPickDate: { pickingDate = true }
-                )
-                Divider()
+            if searchOpen {
+                VariableSearchField(query: state?.query ?? "", onChange: { viewModel.search(text: $0) })
+                VariableSearch(state: state, openStar: openObject)
+            } else {
+                targets(viewModel)
             }
-            Picker("Show", selection: Binding(
-                get: { state?.showFields ?? false },
-                set: { viewModel.showFields(show: $0) }
-            )) {
-                Text("Targets").tag(false)
-                Text("Targets + fields").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            list
         }
         .sheet(isPresented: $pickingDate) {
             if let view = state?.nightView, let zoneId = state?.timeZoneId {
@@ -53,6 +35,15 @@ struct PhotometryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    if searchOpen { viewModel.search(text: "") }
+                    searchOpen.toggle()
+                } label: {
+                    Image(systemName: searchOpen ? "xmark" : "magnifyingglass")
+                }
+                .accessibilityLabel(searchOpen ? "Close search" : "Find a variable star")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(action: openSettings) { Image(systemName: "gearshape") }
                     .accessibilityLabel("Settings")
             }
@@ -62,6 +53,41 @@ struct PhotometryView: View {
                 state = uiState
             }
         }
+    }
+
+    /// The targets with the night header, as before a search.
+    @ViewBuilder
+    private func targets(_ viewModel: PhotometryViewModel) -> some View {
+        if let view = state?.nightView, let zoneId = state?.timeZoneId {
+            NightHeader(
+                view: view,
+                zoneId: zoneId,
+                actions: NightHeaderActions(
+                    shiftNights: { viewModel.shiftNights(nights: $0) },
+                    scrubNight: { viewModel.scrubNight(fraction: $0) },
+                    showTonight: { viewModel.showTonight() },
+                    returnToNow: { viewModel.returnToNow() }
+                ),
+                onPickDate: { pickingDate = true }
+            )
+            Divider()
+        }
+        Picker("Show", selection: Binding(
+            get: { state?.showFields ?? false },
+            set: { viewModel.showFields(show: $0) }
+        )) {
+            Text("Targets").tag(false)
+            Text("Targets + fields").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        list
+    }
+
+    private func openObject(_ id: String) {
+        let millis = state?.nightView?.time.toEpochMilliseconds() ?? Int64(Date().timeIntervalSince1970 * 1000)
+        open(.objectDetails(objectId: id, openedAtMillis: millis))
     }
 
     @ViewBuilder
@@ -78,8 +104,7 @@ struct PhotometryView: View {
                 } else {
                     List(rows, id: \.id) { row in
                         Button {
-                            let millis = state?.nightView?.time.toEpochMilliseconds() ?? Int64(Date().timeIntervalSince1970 * 1000)
-                            open(.objectDetails(objectId: row.id, openedAtMillis: millis))
+                            openObject(row.id)
                         } label: {
                             PhotometryRowView(row: row, zoneId: state?.timeZoneId)
                         }
@@ -134,5 +159,94 @@ private struct PhotometryRowView: View {
         .frame(minHeight: 64)
         .contentShape(Rectangle())
         .opacity(row.position != nil && !row.isUp ? 0.6 : 1)
+    }
+}
+
+private struct VariableSearchField: View {
+    let query: String
+    let onChange: (String) -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Variable star name, e.g. DY Peg", text: Binding(get: { query }, set: onChange))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($focused)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.5)))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .onAppear { focused = true }
+    }
+}
+
+/// Stars of the variable list matching the query (backend ADR 0008), or why there are none yet.
+private struct VariableSearch: View {
+    let state: PhotometryUiState?
+    let openStar: (String) -> Void
+
+    var body: some View {
+        Group {
+            if let message {
+                Text(message)
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .padding(24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                List(state?.matches ?? [], id: \.id) { match in
+                    Button { openStar(match.id) } label: { MatchRow(match: match) }
+                        .buttonStyle(.plain)
+                }
+                .listStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var message: String? {
+        guard let state else { return "Downloading the variable star list…" }
+        switch state.listStatus {
+        case .loading: return "Downloading the variable star list…"
+        case .unavailable: return "The variable star list downloads the next time you open this tab online. After that, search works offline."
+        default: break
+        }
+        if !state.isSearching {
+            return "Type a name to search about 16,000 variable stars you can time: δ Scuti, RR Lyrae, Cepheids and eclipsing binaries."
+        }
+        return state.matches.isEmpty ? "No variable star in the list matches." : nil
+    }
+}
+
+private struct MatchRow: View {
+    let match: VariableMatch
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(defaultPictureName(kind: .deepSky, deepSkyType: .variableStar))
+                .resizable()
+                .scaledToFill()
+                .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(match.name).font(.headline)
+                Text(match.typeLabel).font(.subheadline).foregroundStyle(.secondary)
+                Text(match.summary).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+            if match.inPhotometry {
+                Image(systemName: "checkmark")
+                    .foregroundStyle(.tint)
+                    .accessibilityLabel("In Photometry")
+            }
+        }
+        .frame(minHeight: 64)
+        .contentShape(Rectangle())
     }
 }

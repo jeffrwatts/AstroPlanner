@@ -119,6 +119,9 @@
     <string name="details_no_minima">No predicted minima tonight</string>
     <string name="details_period">Period</string>
     <string name="details_range">Range</string>
+    <string name="details_add_to_photometry">Add to Photometry</string>
+    <string name="details_remove_from_photometry">Remove from Photometry</string>
+    <string name="details_comparisons_pending">Comparison stars and survey pictures for this star are not available yet. Predicted maxima and minima work now.</string>
     <string name="details_aavso_chart">AAVSO chart</string>
     <string name="details_comparison_stars">Comparison stars</string>
     <string name="details_standard_stars">Standard stars</string>
@@ -232,6 +235,14 @@
     <string name="photometry_title">Photometry</string>
     <string name="photometry_targets">Targets</string>
     <string name="photometry_targets_and_fields">Targets + fields</string>
+    <string name="photometry_search">Find a variable star</string>
+    <string name="photometry_search_close">Close search</string>
+    <string name="photometry_search_hint">Variable star name, e.g. DY Peg</string>
+    <string name="photometry_search_prompt">Type a name to search about 16,000 variable stars you can time: δ Scuti, RR Lyrae, Cepheids and eclipsing binaries.</string>
+    <string name="photometry_search_none">No variable star in the list matches.</string>
+    <string name="photometry_list_loading">Downloading the variable star list…</string>
+    <string name="photometry_list_unavailable">The variable star list downloads the next time you open this tab online. After that, search works offline.</string>
+    <string name="photometry_in_photometry">In Photometry</string>
     <string name="photometry_empty">No targets yet. They download with the catalog; pull to refresh on Tonight when online.</string>
     <string name="tab_alignment">Alignment</string>
     <string name="my_list_title">My list</string>

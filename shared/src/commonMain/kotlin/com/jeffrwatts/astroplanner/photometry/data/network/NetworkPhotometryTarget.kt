@@ -45,3 +45,30 @@ internal data class NetworkComparisonStar(
 
 @Serializable
 internal data class NetworkBand(val band: String, val mag: Double, val error: Double? = null)
+
+/** The published variable list, format version 1 (AstroPlannerBackend `specs/variables-v1.md`). */
+@Serializable
+internal data class NetworkVariableFile(
+    val version: Int,
+    val vsxVersion: String,
+    val variables: List<NetworkVariable>,
+)
+
+/** One star of the list; fields the app does not read are ignored. */
+@Serializable
+internal data class NetworkVariable(
+    val id: String,
+    val vsxOid: Long,
+    val name: String,
+    val raHours: Double,
+    val decDegrees: Double,
+    val variableType: String,
+    val magnitudeBright: Double,
+    val magnitudeFaint: Double? = null,
+    val magnitudeBand: String? = null,
+    val periodDays: Double,
+    val periodUncertaintyDays: Double,
+    val epochHjd: Double,
+    /** `max` or `min`; others are skipped. */
+    val epochKind: String,
+)

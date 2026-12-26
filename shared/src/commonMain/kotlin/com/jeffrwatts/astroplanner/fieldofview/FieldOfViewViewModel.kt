@@ -117,8 +117,8 @@ class FieldOfViewViewModel(
 ) : ViewModel() {
 
     /** This object as a photometry target, with its chart's stars; null for other objects. */
-    private val photometryTarget = combine(photometry.observeTargets(), photometry.observeComparisonStars(objectId)) { targets, stars ->
-        targets.firstOrNull { it.id == objectId }?.let { it to stars }
+    private val photometryTarget = combine(photometry.observeTarget(objectId), photometry.observeComparisonStars(objectId)) { target, stars ->
+        target?.let { it to stars }
     }
 
     private val state = MutableStateFlow(FieldOfViewUiState())
@@ -131,7 +131,7 @@ class FieldOfViewViewModel(
             var pending = item?.framing
             item?.equipmentSetupId?.let { equipment.selectSetup(it) }
             combine(
-                objects(),
+                objects(objectId),
                 equipment.observeSetups(),
                 equipment.observeActiveSetup(),
                 photometryTarget,

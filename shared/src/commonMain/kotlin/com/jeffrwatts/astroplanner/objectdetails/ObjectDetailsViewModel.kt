@@ -116,7 +116,16 @@ data class ObjectDetailsUiState(
      * labeled over it as in field of view; empty for other objects.
      */
     val heroMarkers: List<FieldMarker> = emptyList(),
+    /** A star of the variable list (backend ADR 0008): [isInPhotometry] when the user added it to the Photometry tab. */
+    val isListVariable: Boolean = false,
+    val isInPhotometry: Boolean = false,
 ) {
+    /**
+     * The bookmark is offered: not for a list star until it is added to Photometry, since My list
+     * shows only objects the app keeps (the whole variable list is not one of them).
+     */
+    val canSaveToMyList: Boolean get() = !isListVariable || isInPhotometry || isOnMyList
+
     /** The More menu has something to offer; an unsaved photometry target has nothing to hide, rename or delete. */
     val hasMoreActions: Boolean get() = isOnMyList || isHidden || canHide || isCustom
 }
@@ -157,13 +166,15 @@ class ObjectDetailsViewModel(
     private val removedItem = MutableStateFlow<MyListItem?>(null)
 
     /** This object as a photometry target, with its chart's stars; null for other objects. */
-    private val photometryTarget = combine(photometry.observeTargets(), photometry.observeComparisonStars(objectId)) { targets, stars ->
-        targets.firstOrNull { it.id == objectId }?.let { it to stars }
+    private val photometryRepository = photometry
+
+    private val photometryTarget = combine(photometry.observeTarget(objectId), photometry.observeComparisonStars(objectId)) { target, stars ->
+        target?.let { it to stars }
     }
 
     val uiState: StateFlow<ObjectDetailsUiState> = combine(
         sites.observeActiveSite(),
-        objects(),
+        objects(objectId),
         images.observeImageUrls(),
         preferences.observeMinimumAltitude(),
         curation,
@@ -230,13 +241,20 @@ class ObjectDetailsViewModel(
                 AstroBinLink.searchUrl(AstroBinLink.searchTerm(body?.second ?: dso!!.name, dso))
             },
         )
-    }.combine(combine(photometryTarget, sites.observeActiveSite(), ::Pair)) { state, (target, site) ->
+    }.combine(combine(photometryTarget, sites.observeActiveSite(), photometry.observeAddedIds(), ::Triple)) { state, (target, site, added) ->
         target ?: return@combine state
         val (t, stars) = target
+        // List stars' ids are `vsx<oid>`, never a published target's (specs/variables-v1.md).
+        val isListVariable = t.id.startsWith(LIST_ID_PREFIX)
         val heroMarkers = state.heroHeightDegrees?.let { height ->
             photometryMarkers(t, stars, EquatorialPosition(t.rightAscensionHours, t.declinationDegrees), height * HERO_ASPECT / 2, height / 2)
         }.orEmpty()
-        state.copy(photometry = t.details(stars, state.night?.chartStart, state.night?.chartEnd, site.location), heroMarkers = heroMarkers)
+        state.copy(
+            photometry = t.details(stars, state.night?.chartStart, state.night?.chartEnd, site.location),
+            heroMarkers = heroMarkers,
+            isListVariable = isListVariable,
+            isInPhotometry = isListVariable && t.id in added,
+        )
     }.flowOn(computeDispatcher)
         .combine(nameProblem) { state, problem -> state.copy(nameProblem = problem) }
         .combine(removedItem) { state, removed -> state.copy(removedFromMyList = removed != null) }
@@ -261,6 +279,15 @@ class ObjectDetailsViewModel(
      * Hides the object from the user's lists (ADR 0027); it stays open here. A saved object is
      * not hidden: it is taken off My list first ([removeFromMyList]).
      */
+    /** Adds this star of the variable list to the Photometry tab. */
+    fun addToPhotometry() {
+        viewModelScope.launch { photometryRepository.addVariable(objectId) }
+    }
+
+    fun removeFromPhotometry() {
+        viewModelScope.launch { photometryRepository.removeVariable(objectId) }
+    }
+
     fun hide() {
         viewModelScope.launch {
             if (savedItem() == null) hidden.hide(objectId)
@@ -334,3 +361,5 @@ class ObjectDetailsViewModel(
 
 /** The survey picture's width over its height (`specs/sky-images.md`). */
 private const val HERO_ASPECT = 16.0 / 9.0
+
+private const val LIST_ID_PREFIX = "vsx"

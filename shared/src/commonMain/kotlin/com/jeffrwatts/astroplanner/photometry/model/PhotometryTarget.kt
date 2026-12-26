@@ -1,6 +1,9 @@
 package com.jeffrwatts.astroplanner.photometry.model
 
 import com.jeffrwatts.astroplanner.astro.Ephemeris
+import com.jeffrwatts.astroplanner.core.format.formatDecimal
+import com.jeffrwatts.astroplanner.photometry.formatPeriod
+import com.jeffrwatts.astroplanner.photometry.rangeText
 
 enum class PhotometryKind {
     /** A variable star to time. */
@@ -54,3 +57,36 @@ data class ComparisonStar(
 }
 
 data class BandMagnitude(val band: String, val magnitude: Double, val error: Double? = null)
+
+/** A star of the searchable variable list, as a search result (backend ADR 0008). */
+data class VariableMatch(
+    /** The id to open it by: a phase-zero target's id when it is one, otherwise `vsx<oid>`. */
+    val id: String,
+    val name: String,
+    /** VSX's type in words: "High-amplitude δ Scuti variable". */
+    val typeLabel: String,
+    val magnitudeBright: Double,
+    val magnitudeFaint: Double?,
+    val magnitudeBand: String?,
+    val periodDays: Double,
+    /** Already in the Photometry tab: a phase-zero target, or added by the user. */
+    val inPhotometry: Boolean,
+) {
+    /** "9.95–10.62 V · 1 h 45.0 min" or "… · 12.40 d": what a result row shows under the name. */
+    val summary: String
+        get() {
+            val period = if (periodDays < 1) formatPeriod(periodDays).substringBefore(" (") else "${formatDecimal(periodDays, 2)} d"
+            return "${rangeText(magnitudeBright, magnitudeFaint, magnitudeBand)} · $period"
+        }
+}
+
+/**
+ * A star name normalised for matching: lower case, letters and digits only, and a variable's
+ * zero-padded number unpadded, so "V703 Sco", "V0703 Sco" and "v0703sco" all read `v703sco`.
+ */
+fun variableSearchKey(name: String): String {
+    val plain = name.lowercase().filter { it.isLetterOrDigit() }
+    return VARIABLE_NUMBER_PADDING.replace(plain, "v")
+}
+
+private val VARIABLE_NUMBER_PADDING = Regex("^v0+(?=\\d)")

@@ -17,6 +17,10 @@ struct ObjectDetailsView: View {
     @State private var naming: NameRequest?
 
     /// The same instance on every call: the scope creates it once.
+    private func setInPhotometry(_ add: Bool) {
+        if add { viewModel.addToPhotometry() } else { viewModel.removeFromPhotometry() }
+    }
+
     private var viewModel: ObjectDetailsViewModel {
         scope.viewModels.objectDetails(objectId: objectId, openedAtEpochMillis: openedAtMillis)
     }
@@ -36,7 +40,7 @@ struct ObjectDetailsView: View {
         .navigationTitle(state?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let state, !state.notFound, state.kind != nil {
+            if let state, !state.notFound, state.kind != nil, state.canSaveToMyList {
                 // Saving is the main action; it is undone the same way, so it needs no confirmation.
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -114,7 +118,7 @@ struct ObjectDetailsView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             picture(state)
-                            Header(state: state, open: open, onChooseSetup: { viewModel.setEquipment(setupId: $0) }).padding(.horizontal, 16).padding(.vertical, 10)
+                            Header(state: state, open: open, onChooseSetup: { viewModel.setEquipment(setupId: $0) }, onPhotometry: setInPhotometry).padding(.horizontal, 16).padding(.vertical, 10)
                             AboutSection(state: state).padding(.horizontal, 16).padding(.bottom, 16)
                         }
                     }
@@ -131,7 +135,7 @@ struct ObjectDetailsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         picture(state)
-                        Header(state: state, open: open, onChooseSetup: { viewModel.setEquipment(setupId: $0) }).padding(.horizontal, 16).padding(.top, 10)
+                        Header(state: state, open: open, onChooseSetup: { viewModel.setEquipment(setupId: $0) }, onPhotometry: setInPhotometry).padding(.horizontal, 16).padding(.top, 10)
                         if state.night != nil {
                             Divider().padding(.horizontal, 16).padding(.vertical, 8)
                         }
@@ -203,6 +207,7 @@ private struct Header: View {
     let state: ObjectDetailsUiState
     let open: (Route) -> Void
     let onChooseSetup: (KotlinLong?) -> Void
+    let onPhotometry: (Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -226,6 +231,14 @@ private struct Header: View {
             }
             // Side by side, wrapping only when they do not fit: at large text sizes each takes its own line.
             FlowLayout(spacing: 8, lineSpacing: 8) {
+                // A star found in the variable list (backend ADR 0008) joins the Photometry tab here.
+                if state.isListVariable {
+                    if state.isInPhotometry {
+                        Button("Remove from Photometry") { onPhotometry(false) }
+                    } else {
+                        Button("Add to Photometry") { onPhotometry(true) }.buttonStyle(.borderedProminent)
+                    }
+                }
                 // Survey images exist for catalog objects; the Moon and planets move against them.
                 if let catalogId = state.catalogId {
                     Button("Field of view") { open(.fieldOfView(objectId: catalogId)) }
@@ -290,7 +303,12 @@ private struct AboutSection: View {
                 if p.starCount > 0 {
                     fact(p.kind == .standardField ? "Standard stars" : "Comparison stars", "\(p.starCount) · \(p.bands.joined(separator: " "))")
                 }
-                fact("AAVSO chart", p.chartId)
+                if let chart = p.chartId { fact("AAVSO chart", chart) }
+                if p.comparisonsPending {
+                    Text("Comparison stars and survey pictures for this star are not available yet. Predicted maxima and minima work now.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
             if let c = state.coordinates {
                 let ra = CoordinatesKt.formatRightAscension(hours: c.rightAscensionHours)

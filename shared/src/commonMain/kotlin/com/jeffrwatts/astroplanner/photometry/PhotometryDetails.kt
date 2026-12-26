@@ -17,8 +17,8 @@ import kotlin.time.Instant
 /** What the details screen adds for a photometry target (ADR 0031). */
 data class PhotometryDetails(
     val kind: PhotometryKind,
-    /** The AAVSO chart the comparison stars come from, reported with each measurement. */
-    val chartId: String,
+    /** The AAVSO chart the comparison stars come from, reported with each measurement; null until prepared. */
+    val chartId: String?,
     /** "1 h 42.6 min (0.0712805 d)"; null without an ephemeris. */
     val periodText: String? = null,
     /** "10.62–10.71 V"; null when VSX gives none. */
@@ -31,6 +31,11 @@ data class PhotometryDetails(
     val starCount: Int = 0,
     /** The bands those stars are measured in, U B V R I first. */
     val bands: List<String> = emptyList(),
+    /**
+     * A variable from the searchable list (backend ADR 0008): its comparison stars and pictures come once
+     * the backend has prepared its AAVSO chart.
+     */
+    val comparisonsPending: Boolean = false,
 ) {
     /** The widest uncertainty among the night's [events], for the chart's legend; null with none. */
     val uncertaintyText: String? get() = events.maxByOrNull { it.uncertainty }?.uncertaintyText
@@ -57,13 +62,14 @@ fun PhotometryTarget.details(stars: List<ComparisonStar>, start: Instant?, end: 
     }
     return PhotometryDetails(
         kind = kind,
-        chartId = chartId,
+        chartId = chartId.ifBlank { null },
         periodText = ephemeris?.periodDays?.let(::formatPeriod),
         rangeText = rangeText(),
         eventKind = eventKind,
         events = events,
         starCount = stars.size,
         bands = bandsOf(stars),
+        comparisonsPending = kind == PhotometryKind.VARIABLE && chartId.isBlank(),
     )
 }
 
@@ -88,9 +94,10 @@ internal fun formatPeriod(days: Double): String {
     return "$readable (${days} d)"
 }
 
-private fun PhotometryTarget.rangeText(): String? {
-    val bright = magnitudeBright ?: return null
-    val faint = magnitudeFaint
-    val band = magnitudeBand?.let { " $it" }.orEmpty()
-    return if (faint == null) "${formatDecimal(bright, 2)}$band" else "${formatDecimal(bright, 2)}–${formatDecimal(faint, 2)}$band"
+private fun PhotometryTarget.rangeText(): String? = magnitudeBright?.let { rangeText(it, magnitudeFaint, magnitudeBand) }
+
+/** "10.62–10.71 V". */
+internal fun rangeText(bright: Double, faint: Double?, band: String?): String {
+    val suffix = band?.let { " $it" }.orEmpty()
+    return if (faint == null) "${formatDecimal(bright, 2)}$suffix" else "${formatDecimal(bright, 2)}–${formatDecimal(faint, 2)}$suffix"
 }
