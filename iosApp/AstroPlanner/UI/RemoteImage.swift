@@ -5,16 +5,18 @@ import Shared
 /// Loads images for the app, as Coil does on Android: every request names the app (so image
 /// services can see who is asking), and responses are kept in a disk cache sized like Coil's
 /// default (250 MB), plus decoded images in memory. A failed URL is not remembered, so the next
-/// view tries again (a survey picture may have been made since).
+/// view tries again (a survey picture may have been made since). URLCache stores error answers too,
+/// and this policy would replay them however old, so any stored answer but a 200 is removed.
 final class ImageLoader: @unchecked Sendable {
     static let shared = ImageLoader()
 
     private let session: URLSession
+    private let cache = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 250 * 1024 * 1024)
     private let memory = NSCache<NSURL, UIImage>()
 
     private init() {
         let configuration = URLSessionConfiguration.default
-        configuration.urlCache = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 250 * 1024 * 1024)
+        configuration.urlCache = cache
         configuration.requestCachePolicy = .returnCacheDataElseLoad
         // SkyView renders on request and can take 10–20 seconds before the first byte.
         configuration.timeoutIntervalForRequest = 60
@@ -34,9 +36,16 @@ final class ImageLoader: @unchecked Sendable {
     }
 
     private func load(_ url: URL) async -> UIImage? {
-        guard let (data, response) = try? await session.data(from: url),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let image = UIImage(data: data) else { return nil }
+        let request = URLRequest(url: url)
+        // An error answer stored earlier (by this version or one before it) would be replayed.
+        if let stored = cache.cachedResponse(for: request), (stored.response as? HTTPURLResponse)?.statusCode != 200 {
+            cache.removeCachedResponse(for: request)
+        }
+        guard let (data, response) = try? await session.data(for: request) else { return nil }
+        guard (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) else {
+            cache.removeCachedResponse(for: request)
+            return nil
+        }
         let decoded = image.preparingForDisplay() ?? image
         memory.setObject(decoded, forKey: url as NSURL, cost: Int(decoded.size.width * decoded.size.height * decoded.scale * decoded.scale * 4))
         return decoded
