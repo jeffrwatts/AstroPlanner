@@ -42,8 +42,15 @@ from the bucket, the same address as in the 99% case, so the read path doesn't c
 | Ready | The item is on the phone | The data |
 | Downloading | A request is in flight | A progress indicator |
 | Waiting | The last attempt failed for want of network | "Waiting for a connection" |
-| Being prepared | The bucket answered 404 and preparation has been asked for | "Being prepared, usually a few minutes" |
+| Being prepared | The bucket answered 404 and preparation has been asked for | "Comparison stars usually arrive within a minute, pictures within a few minutes" |
+| Taking longer | Still being prepared after 5 minutes | "Taking longer than usual; it will appear when ready" |
 | Not added | A target not in Photometry, whose file doesn't exist | "Add to Photometry to get its images and comparison stars" |
+
+The times are fixed ranges, not live estimates. With the queue empty a star file takes under a
+minute (worker start-up and one VSP request) and its four pictures 1–4 minutes more. A queue that
+builds up adds at least 20 s per star ahead, and AAVSO failures are retried with growing gaps, which
+is what "Taking longer" covers. A live estimate from the queue's length can come later if the queue
+ever builds up.
 
 "Waiting" and "Being prepared" come from the last attempt's answer and are kept in memory. After a
 restart the first retry finds them again within seconds.
@@ -69,7 +76,9 @@ On a 404 for an added target that can be prepared, the app sends one request to 
   reads stay on the bucket.
 - **Idempotent:** tasks are named after the target, so a repeat after a restart joins the queued one.
   A request lost while offline is sent again by the next retry.
-- **Bounded:** App Check (enforced) and a daily limit per instance, as for lookups. Only ids in the
+- **Bounded:** App Check (enforced), and at most 100 new stars queued a day per instance (the
+  service runs at most 2). Requests for a star already prepared or queued don't count. Past the
+  limit the answer is 429, and the app says the star will be prepared tomorrow. Only ids in the
   index are accepted.
 - **What it makes:** the photometry worker writes the target file, then asks the image worker for its
   pictures. Comparison stars arrive first (seconds to a minute), pictures a few minutes later.
@@ -114,5 +123,4 @@ until an object exists. That is out of scope.
 
 ## Open points
 
-- The daily limit's value.
-- Whether "Being prepared" shows a time estimate from the queue's length.
+None.
