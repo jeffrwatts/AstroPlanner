@@ -71,7 +71,7 @@ fun FullscreenChart(
                     Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         LegendItem(SkyColors.ObjectTrack, stringResource(R.string.details_object))
                         LegendItem(SkyColors.MoonTrack, stringResource(R.string.details_moon))
-                        photometry?.eventKind?.let { PredictedLegendItem(it) }
+                        photometry?.let { PredictedLegendItem(it) }
                     }
                 }
                 IconButton(onClick = onClose) {

@@ -31,7 +31,10 @@ data class PhotometryDetails(
     val starCount: Int = 0,
     /** The bands those stars are measured in, U B V R I first. */
     val bands: List<String> = emptyList(),
-)
+) {
+    /** The widest uncertainty among the night's [events], for the chart's legend; null with none. */
+    val uncertaintyText: String? get() = events.maxByOrNull { it.uncertainty }?.uncertaintyText
+}
 
 /** A predicted maximum or minimum, its timing uncertainty, and the star's altitude then. */
 data class NightEvent(val time: Instant, val uncertainty: Duration, val altitudeDegrees: Double) {

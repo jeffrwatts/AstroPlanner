@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,7 +71,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.jeffrwatts.astroplanner.android.R
@@ -210,8 +211,11 @@ fun ObjectDetailsScreen(
                         About(uiState, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     }
                     VerticalDivider()
-                    // The chart takes whatever height the summary leaves, so the whole night fits without scrolling.
-                    Night(uiState, zone, onExpandChart, DetailsPadding, Modifier.weight(1f).fillMaxHeight(), fillHeight = true)
+                    // The night scrolls on its own, so a short landscape screen can't squeeze the chart flat.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                        val chartHeight = max(LANDSCAPE_MIN_CHART, maxHeight * LANDSCAPE_CHART_SHARE)
+                        Night(uiState, zone, onExpandChart, DetailsPadding, Modifier.verticalScroll(rememberScrollState()), chartHeight)
+                    }
                 }
             } else {
                 // One column, in the order the page is read: what it is, its night, then the rest.
@@ -266,6 +270,10 @@ private fun RemoveDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> U
 
 /** Below this width a landscape window stays a single column. */
 private val TWO_PANE_MIN_WIDTH = 600.dp
+
+/** In landscape the chart takes this share of the pane's height, and never less than [LANDSCAPE_MIN_CHART]. */
+private const val LANDSCAPE_CHART_SHARE = 0.6f
+private val LANDSCAPE_MIN_CHART = 180.dp
 
 /** The single column's widest, so a portrait tablet keeps a picture and chart of readable size. */
 private val SINGLE_COLUMN_MAX_WIDTH = 640.dp
@@ -468,7 +476,7 @@ private fun Night(
     onExpandChart: () -> Unit,
     padding: PaddingValues,
     modifier: Modifier = Modifier,
-    fillHeight: Boolean = false,
+    chartHeight: Dp = 280.dp,
 ) {
     Column(modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val night = uiState.night
@@ -480,9 +488,8 @@ private fun Night(
             return@Column
         }
         NightSummary(night, zone)
-        uiState.photometry?.let { PredictedEvents(it, zone) }
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.weight(1f).heightIn(min = 120.dp) else Modifier.height(280.dp))) {
+        Box(Modifier.fillMaxWidth().height(chartHeight)) {
             NightAltitudeChart(
                 night = night,
                 zone = zone,
@@ -495,29 +502,7 @@ private fun Night(
                 Icon(FullscreenIcon, contentDescription = stringResource(R.string.details_chart_expand))
             }
         }
-        Legend(uiState.name, uiState.photometry?.eventKind)
-    }
-}
-
-/** A variable's predicted maxima or minima during the night: time, uncertainty and altitude. */
-@Composable
-private fun PredictedEvents(photometry: PhotometryDetails, zone: ZoneId) {
-    val kind = photometry.eventKind ?: return
-    Spacer(Modifier.height(6.dp))
-    Text(
-        stringResource(if (kind == EventKind.MAXIMUM) R.string.details_predicted_maxima else R.string.details_predicted_minima),
-        style = MaterialTheme.typography.titleMedium,
-    )
-    if (photometry.events.isEmpty()) {
-        Text(stringResource(R.string.details_no_maxima), style = MaterialTheme.typography.bodyLarge)
-    }
-    photometry.events.forEach { event ->
-        Text(
-            stringResource(R.string.details_predicted_event, event.time.at(zone).format(CLOCK), event.uncertaintyText, event.altitudeDegrees.roundToInt()),
-            style = MaterialTheme.typography.bodyLarge,
-            // Below the horizon it can't be observed; still listed, so the cadence is clear.
-            color = if (event.altitudeDegrees > 0) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Legend(uiState.name, uiState.photometry)
     }
 }
 
@@ -590,25 +575,34 @@ private fun NightSummary(night: ObjectNight, zone: ZoneId) {
 }
 
 @Composable
-private fun Legend(name: String, predicted: EventKind? = null) {
+private fun Legend(name: String, photometry: PhotometryDetails? = null) {
     // One entry per line: side by side, a long object name squeezed "Moon" into a narrow column.
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LegendItem(SkyColors.ObjectTrack, name)
         LegendItem(SkyColors.MoonTrack, stringResource(R.string.details_moon))
-        predicted?.let { PredictedLegendItem(it) }
+        photometry?.let { PredictedLegendItem(it) }
     }
 }
 
-/** The blue dot that marks a predicted maximum or minimum on the chart. */
+/**
+ * The blue dot that marks a predicted maximum or minimum on the chart, with the prediction's
+ * uncertainty. The times themselves are on the chart, labelled in full screen.
+ */
 @Composable
-internal fun PredictedLegendItem(kind: EventKind) {
+internal fun PredictedLegendItem(photometry: PhotometryDetails) {
+    val kind = photometry.eventKind ?: return
+    val uncertainty = photometry.uncertaintyText
+    val maximum = kind == EventKind.MAXIMUM
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(SkyColors.PredictedEvent))
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            stringResource(if (kind == EventKind.MAXIMUM) R.string.details_predicted_maximum else R.string.details_predicted_minimum),
+            when {
+                uncertainty == null -> stringResource(if (maximum) R.string.details_no_maxima else R.string.details_no_minima)
+                else -> stringResource(if (maximum) R.string.details_predicted_maximum else R.string.details_predicted_minimum, uncertainty)
+            },
             style = MaterialTheme.typography.bodyMedium,
         )
     }
