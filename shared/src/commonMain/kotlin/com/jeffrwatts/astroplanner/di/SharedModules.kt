@@ -7,6 +7,8 @@ import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
 import com.jeffrwatts.astroplanner.photometry.data.network.KtorPhotometryNetworkDataSource
 import com.jeffrwatts.astroplanner.photometry.data.network.PhotometryNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.data.network.KtorPreparationNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.data.network.PreparationNetworkDataSource
 import androidx.room.RoomDatabase
 import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
@@ -124,7 +126,8 @@ internal val myListModule = module {
 internal val photometryModule = module {
     single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
-    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get()) }
+    single<PreparationNetworkDataSource> { KtorPreparationNetworkDataSource(client = get(), appCheck = get()) }
+    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get()) }
     factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }
 }
 

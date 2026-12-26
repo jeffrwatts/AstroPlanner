@@ -7,6 +7,7 @@ import com.jeffrwatts.astroplanner.astro.VariableStars
 import com.jeffrwatts.astroplanner.core.format.formatDecimal
 import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
 import com.jeffrwatts.astroplanner.photometry.model.EventKind
+import com.jeffrwatts.astroplanner.photometry.model.PendingState
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
 import kotlin.math.ceil
@@ -31,11 +32,8 @@ data class PhotometryDetails(
     val starCount: Int = 0,
     /** The bands those stars are measured in, U B V R I first. */
     val bands: List<String> = emptyList(),
-    /**
-     * Its file hasn't been fetched yet (ADR 0032): not added, offline, or a variable no one has
-     * prepared yet. Its comparison stars come with the file.
-     */
-    val comparisonsPending: Boolean = false,
+    /** Why its file, with the chart and comparison stars, isn't here yet (ADR 0033); null once it is. */
+    val pending: PendingState? = null,
     /** A variable whose AAVSO chart lists no comparison stars: there is no sequence for it yet. */
     val noComparisons: Boolean = false,
 ) {
@@ -53,7 +51,13 @@ data class NightEvent(val time: Instant, val uncertainty: Duration, val altitude
  * The target's details for the night charted from [start] to [end]: its predicted events with
  * their altitude at [location] (none without a location), and the stars it is measured against.
  */
-fun PhotometryTarget.details(stars: List<ComparisonStar>, start: Instant?, end: Instant?, location: GeoLocation?): PhotometryDetails {
+fun PhotometryTarget.details(
+    stars: List<ComparisonStar>,
+    start: Instant?,
+    end: Instant?,
+    location: GeoLocation?,
+    pending: PendingState? = PendingState.DOWNLOADING,
+): PhotometryDetails {
     val events = if (ephemeris != null && start != null && end != null && location != null) {
         val sky = SkyTarget.Fixed(rightAscensionHours, declinationDegrees)
         VariableStars.eventsBetween(ephemeris, rightAscensionHours, declinationDegrees, start, end).map {
@@ -71,7 +75,7 @@ fun PhotometryTarget.details(stars: List<ComparisonStar>, start: Instant?, end: 
         events = events,
         starCount = stars.size,
         bands = bandsOf(stars),
-        comparisonsPending = chartId.isBlank(),
+        pending = pending.takeIf { chartId.isBlank() },
         noComparisons = kind == PhotometryKind.VARIABLE && chartId.isNotBlank() && stars.isEmpty(),
     )
 }

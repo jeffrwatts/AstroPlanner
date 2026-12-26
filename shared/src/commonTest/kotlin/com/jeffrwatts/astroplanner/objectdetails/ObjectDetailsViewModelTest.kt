@@ -40,6 +40,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import com.jeffrwatts.astroplanner.photometry.model.PendingState
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -260,7 +261,7 @@ class ObjectDetailsViewModelTest {
         assertTrue(state.isPhotometryTarget)
         assertFalse(state.isInPhotometry)
         val details = assertNotNull(state.photometry)
-        assertTrue(details.comparisonsPending, "comparison stars come with its file")
+        assertEquals(PendingState.NOT_ADDED, details.pending, "comparison stars come with its file, once added")
         assertNull(details.chartId)
         assertNotNull(state.imageUrl, "the bucket's picture, found by the naming rule")
         assertFalse(state.canSaveToMyList, "My list keeps only objects the app keeps")
@@ -271,6 +272,41 @@ class ObjectDetailsViewModelTest {
         assertTrue(vm.uiState.value.canSaveToMyList)
         vm.removeFromPhotometry()
         assertFalse(vm.uiState.value.isInPhotometry)
+    }
+
+    @Test
+    fun anAddedStarShowsWhereItsFileStandsAndIsTriedWhileTheScreenShows() = runTest {
+        photometry.index.value = listOf(
+            PhotometryTarget("vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 30, vsxOid = 7, variableType = "SXPHE", chartId = ""),
+        )
+        val vm = newViewModel("vsx7")
+        vm.addToPhotometry()
+        assertEquals(PendingState.DOWNLOADING, vm.uiState.value.photometry?.pending)
+
+        photometry.pending.value = mapOf("vsx7" to PendingState.PREPARING)
+        assertEquals(PendingState.PREPARING, vm.uiState.value.photometry?.pending)
+
+        photometry.fetchPendingResult = false
+        vm.startFetchingPending()
+        testScheduler.runCurrent()
+        assertEquals(listOf<Set<String>?>(setOf("vsx7")), photometry.fetchPendingCalls, "at once")
+        testScheduler.advanceTimeBy(20_001)
+        assertEquals(3, photometry.fetchPendingCalls.size, "then after 5 and 15 more seconds")
+
+        vm.stopFetchingPending()
+        testScheduler.advanceTimeBy(600_000)
+        assertEquals(3, photometry.fetchPendingCalls.size, "nothing once the screen stops showing")
+    }
+
+    @Test
+    fun aStarNotAddedIsNeverTriedFor() = runTest {
+        photometry.index.value = listOf(
+            PhotometryTarget("vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 30, vsxOid = 7, variableType = "SXPHE", chartId = ""),
+        )
+        val vm = newViewModel("vsx7")
+        vm.startFetchingPending()
+        testScheduler.advanceTimeBy(600_000)
+        assertEquals(emptyList<Set<String>?>(), photometry.fetchPendingCalls, "viewing never asks for preparation")
     }
 
     @Test

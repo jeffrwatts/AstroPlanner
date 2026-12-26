@@ -8,6 +8,7 @@ import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
+import com.jeffrwatts.astroplanner.core.retry.retryWithBackoff
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
 import com.jeffrwatts.astroplanner.photometry.data.fieldSummary
@@ -27,11 +28,15 @@ import com.jeffrwatts.astroplanner.skytonight.everyMinute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
@@ -174,6 +179,30 @@ class PhotometryViewModel(
                 is RefreshResult.Failure -> if (photometry.cachedIndexCount() > 0) VariableListStatus.READY else VariableListStatus.UNAVAILABLE
             }
         }
+    }
+
+    private var fetchingPending: Job? = null
+
+    /**
+     * The screen is showing (ADR 0033): keep trying, with backoff, for the files of added targets while any is
+     * added and has none. Retries stop at [stopFetchingPending]; nothing runs in the background.
+     */
+    fun startFetchingPending() {
+        if (fetchingPending?.isActive == true) return
+        fetchingPending = viewModelScope.launch { keepFetchingPending() }
+    }
+
+    /** The screen stopped showing: no more attempts until it shows again. */
+    fun stopFetchingPending() {
+        fetchingPending?.cancel()
+        fetchingPending = null
+    }
+
+    private suspend fun keepFetchingPending() {
+        photometry.observeTargets()
+            .map { targets -> targets.any { it.chartId.isBlank() } }
+            .distinctUntilChanged()
+            .collectLatest { waiting -> if (waiting) retryWithBackoff { photometry.fetchPending() } }
     }
 
     /** Searches the index for [text]; blank goes back to the targets, or to every field when browsing fields. */

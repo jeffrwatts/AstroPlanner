@@ -10,6 +10,7 @@ struct ObjectDetailsView: View {
     let open: (Route) -> Void
     let onRemoved: () -> Void
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var scope = ScreenScope()
     @State private var state: ObjectDetailsUiState?
     @State private var confirmingRemove = false
@@ -104,6 +105,12 @@ struct ObjectDetailsView: View {
             for await uiState in viewModel.uiState {
                 state = uiState
             }
+        }
+        // ADR 0033: a pending target's file is tried for only while the screen is showing.
+        .onAppear { viewModel.startFetchingPending() }
+        .onDisappear { viewModel.stopFetchingPending() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { viewModel.startFetchingPending() } else { viewModel.stopFetchingPending() }
         }
     }
 
@@ -289,12 +296,15 @@ private struct AboutSection: View {
     let state: ObjectDetailsUiState
 
     private func comparisonNote(_ p: PhotometryDetails) -> String? {
-        if p.comparisonsPending {
-            return state.isInPhotometry
-                ? "Its AAVSO chart and stars aren't available yet. They download when they are, while you're online."
-                : "Add it to Photometry to download its AAVSO chart and stars."
+        switch p.pending {
+        case .notAdded: return "Add it to Photometry to get its images and comparison stars."
+        case .downloading: return "Downloading its AAVSO chart and stars…"
+        case .waitingForConnection: return "Waiting for a connection to download its AAVSO chart and stars."
+        case .preparing: return "Being prepared. Comparison stars usually arrive within a minute, pictures within a few minutes."
+        case .takingLonger: return "Taking longer than usual. It will appear when ready."
+        case .preparedTomorrow: return "Too many new stars were asked for today. This one will be prepared tomorrow."
+        default: return p.noComparisons ? "AAVSO has no comparison stars for this star yet." : nil
         }
-        return p.noComparisons ? "AAVSO has no comparison stars for this star yet." : nil
     }
 
     var body: some View {

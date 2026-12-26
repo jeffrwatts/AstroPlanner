@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.android.photometry
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
 import com.jeffrwatts.astroplanner.photometry.model.objectType
@@ -97,6 +98,11 @@ fun PhotometryRoute(
     viewModel: PhotometryViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // ADR 0033: files of added targets that have none are tried for only while the tab is showing.
+    LifecycleStartEffect(viewModel) {
+        viewModel.startFetchingPending()
+        onStopOrDispose { viewModel.stopFetchingPending() }
+    }
     PhotometryScreen(
         uiState,
         onOpenSettings = onOpenSettings,

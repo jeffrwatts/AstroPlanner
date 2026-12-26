@@ -9,6 +9,7 @@ struct PhotometryView: View {
     let open: (Route) -> Void
     let openSettings: () -> Void
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var scope = ScreenScope()
     @State private var state: PhotometryUiState?
     @State private var pickingDate = false
@@ -63,6 +64,12 @@ struct PhotometryView: View {
             for await uiState in viewModel.uiState {
                 state = uiState
             }
+        }
+        // ADR 0033: files of added targets that have none are tried for only while the tab is showing.
+        .onAppear { viewModel.startFetchingPending() }
+        .onDisappear { viewModel.stopFetchingPending() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { viewModel.startFetchingPending() } else { viewModel.stopFetchingPending() }
         }
     }
 
