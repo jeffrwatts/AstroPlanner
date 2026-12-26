@@ -422,8 +422,8 @@ private fun ToolRow(uiState: ObjectDetailsUiState, tools: DetailsTools) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // A star found in the variable list (backend ADR 0008) joins the Photometry tab here.
-        if (uiState.isListVariable) {
+        // A variable star or standard field of the photometry index (ADR 0032) joins the Photometry tab here.
+        if (uiState.isPhotometryTarget) {
             if (uiState.isInPhotometry) {
                 OutlinedButton(onClick = tools.onRemoveFromPhotometry) { Text(stringResource(R.string.details_remove_from_photometry)) }
             } else {

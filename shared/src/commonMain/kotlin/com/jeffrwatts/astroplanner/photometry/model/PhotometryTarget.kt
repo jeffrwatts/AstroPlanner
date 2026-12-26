@@ -58,26 +58,25 @@ data class ComparisonStar(
 
 data class BandMagnitude(val band: String, val magnitude: Double, val error: Double? = null)
 
-/** A star of the searchable variable list, as a search result (backend ADR 0008). */
-data class VariableMatch(
-    /** The id to open it by: a phase-zero target's id when it is one, otherwise `vsx<oid>`. */
+/** An entry of the index as a search or browse result (ADR 0032): a variable star or a standard field. */
+data class TargetMatch(
+    /** The id to open it by: `vsx<oid>` for a variable, the field's id (`sa95`) for a standard field. */
     val id: String,
     val name: String,
-    /** VSX's type in words: "High-amplitude δ Scuti variable". */
+    val kind: PhotometryKind,
+    /** "High-amplitude δ Scuti variable", "Landolt standard field". */
     val typeLabel: String,
-    val magnitudeBright: Double,
-    val magnitudeFaint: Double?,
-    val magnitudeBand: String?,
-    val periodDays: Double,
-    /** Already in the Photometry tab: a phase-zero target, or added by the user. */
+    /** "9.95–10.62 V · 1 h 45.0 min" for a variable; "60′ field · Orion" for a standard field. */
+    val summary: String,
+    /** Already in the Photometry tab. */
     val inPhotometry: Boolean,
-) {
-    /** "9.95–10.62 V · 1 h 45.0 min" or "… · 12.40 d": what a result row shows under the name. */
-    val summary: String
-        get() {
-            val period = if (periodDays < 1) formatPeriod(periodDays).substringBefore(" (") else "${formatDecimal(periodDays, 2)} d"
-            return "${rangeText(magnitudeBright, magnitudeFaint, magnitudeBand)} · $period"
-        }
+)
+
+/** "9.95–10.62 V · 1 h 45.0 min" or "… · 12.40 d": what a variable's result row shows under the name. */
+internal fun variableSummary(magnitudeBright: Double?, magnitudeFaint: Double?, magnitudeBand: String?, periodDays: Double?): String {
+    val period = periodDays?.let { if (it < 1) formatPeriod(it).substringBefore(" (") else "${formatDecimal(it, 2)} d" }
+    val range = magnitudeBright?.let { rangeText(it, magnitudeFaint, magnitudeBand) }
+    return listOfNotNull(range, period).joinToString(" · ")
 }
 
 /**

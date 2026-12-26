@@ -43,7 +43,7 @@ class DatabaseMigrationTest {
             )
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         assertEquals(listOf("m31"), migrated.deepSkyObjectDao().observeAll().first().map { it.objectId })
@@ -57,7 +57,7 @@ class DatabaseMigrationTest {
             db.execSQL("INSERT INTO observing_sites (name, latitudeDegrees, longitudeDegrees, elevationMeters, timeZoneId) VALUES ('Home', 47.6, -122.3, 50.0, 'America/Los_Angeles')")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         assertEquals(listOf("Home"), migrated.siteDao().observeSites().first().map { it.name })
@@ -70,7 +70,7 @@ class DatabaseMigrationTest {
             db.execSQL("INSERT INTO observing_sites (name, latitudeDegrees, longitudeDegrees, elevationMeters, timeZoneId) VALUES ('Home', 47.6, -122.3, 50.0, 'America/Los_Angeles')")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         assertEquals(listOf("Home"), migrated.siteDao().observeSites().first().map { it.name })
@@ -84,7 +84,7 @@ class DatabaseMigrationTest {
             db.execSQL("INSERT INTO equipment_setups (name, telescope, focalLengthMillimeters, reducerFactor, camera, pixelSizeMicrometers, widthPixels, heightPixels) VALUES ('Mine', 'Scope', 500.0, 1.0, 'Cam', 3.76, 6248, 4176)")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         assertEquals(listOf("Mine"), migrated.equipmentDao().observeSetups().first().map { it.name })
@@ -97,7 +97,7 @@ class DatabaseMigrationTest {
             db.execSQL("INSERT INTO observing_preferences (id, minimumAltitudeDegrees) VALUES (0, 35.0)")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         assertEquals(35.0, migrated.observingPreferencesDao().observe().first()?.minimumAltitudeDegrees)
@@ -110,7 +110,7 @@ class DatabaseMigrationTest {
             db.execSQL("INSERT INTO deep_sky_objects VALUES ('m31', 'Andromeda Galaxy', 0.712, 41.27, 'galaxy', 'Spiral', 'Andromeda')")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         val m31 = migrated.deepSkyObjectDao().observeAll().first().single()
@@ -125,7 +125,7 @@ class DatabaseMigrationTest {
             db.execSQL("INSERT INTO observing_preferences (id, minimumAltitudeDegrees) VALUES (0, 25.0)")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         assertEquals(25.0, migrated.observingPreferencesDao().observe().first()?.minimumAltitudeDegrees)
@@ -138,7 +138,7 @@ class DatabaseMigrationTest {
             db.execSQL("INSERT INTO hidden_objects (objectId, hiddenAtEpochMillis) VALUES ('m40', 1)")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
@@ -151,16 +151,16 @@ class DatabaseMigrationTest {
             db.execSQL("INSERT INTO hidden_objects (objectId, hiddenAtEpochMillis) VALUES ('m40', 1)")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
         assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
-        assertEquals(emptyList(), migrated.photometryDao().observeTargets().first())
+        assertEquals(emptyList(), migrated.photometryDao().observeAddedIds().first())
         assertEquals(emptyList(), migrated.photometryDao().observeComparisonStars("sa98").first())
     }
 
     @Test
-    fun version11To12KeepsPhotometryTargetsAndAddsEmptyVariableTables() = runTest {
+    fun version11To12KeepsPhotometryTargetsWhichVersion14Adds() = runTest {
         createDatabaseAtVersion(11) { db ->
             db.execSQL(
                 "INSERT INTO photometry_targets (targetId, displayName, kind, raHours, decDegrees, frameArcmin, chartId, position) " +
@@ -168,28 +168,65 @@ class DatabaseMigrationTest {
             )
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
-        assertEquals(listOf("sa98"), migrated.photometryDao().observeTargets().first().map { it.targetId })
-        assertEquals(0, migrated.variableStarDao().count())
-        assertEquals(emptyList(), migrated.variableStarDao().observeAddedIds().first())
-        assertEquals(null, migrated.variableStarDao().info())
+        assertEquals(listOf("sa98"), migrated.photometryDao().observeAddedIds().first())
+        assertEquals(0, migrated.photometryDao().indexCount())
+        assertEquals(null, migrated.photometryDao().indexInfo())
     }
 
     @Test
-    fun version12To13KeepsAddedStarsAndAddsEmptyPreparedTables() = runTest {
+    fun version12To13KeepsAddedStars() = runTest {
         createDatabaseAtVersion(12) { db ->
             db.execSQL("INSERT INTO added_variables (starId, addedAtEpochMillis) VALUES ('vsx7', 1)")
         }
 
-        val migrated = Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).build()
+        val migrated = open()
         database = migrated
 
-        assertEquals(listOf("vsx7"), migrated.variableStarDao().observeAddedIds().first())
-        assertEquals(emptyList(), migrated.preparedStarDao().stars())
-        assertEquals(emptyList(), migrated.preparedStarDao().observeComparisonStars("vsx7").first())
+        assertEquals(listOf("vsx7"), migrated.photometryDao().observeAddedIds().first())
+        assertEquals(emptyList(), migrated.photometryDao().observeComparisonStars("vsx7").first())
     }
+
+    @Test
+    fun version13To14KeepsAddedStarsTheCachedListAndPhaseZeroTargets() = runTest {
+        createDatabaseAtVersion(13) { db ->
+            db.execSQL(
+                "INSERT INTO variable_stars (starId, vsxOid, displayName, searchKey, raHours, decDegrees, variableType, magnitudeBright, magnitudeFaint, " +
+                    "magnitudeBand, periodDays, periodUncertaintyDays, epochHjd, epochKind) VALUES " +
+                    "('vsx136545', 136545, 'MP UMa', 'mpuma', 11.34, 39.35, 'DSCT', 11.74, 11.85, 'V', 0.0712805, 5e-8, 2456824.769, 'max'), " +
+                    "('vsx25269', 25269, 'DY Peg', 'dypeg', 23.14, 17.21, 'SXPHE', 9.95, 10.62, 'V', 0.072926, 5e-7, 2447681.7623, 'max')",
+            )
+            db.execSQL("INSERT INTO added_variables (starId, addedAtEpochMillis) VALUES ('vsx25269', 1700000000000)")
+            db.execSQL("INSERT INTO prepared_stars (starId, chartId, auid, fetchedAt) VALUES ('vsx25269', 'X1', '000-AAA-001', '2026-12-20')")
+            db.execSQL("INSERT INTO prepared_comparison_stars (starId, auid, raHours, decDegrees, label, bandsJson, position) VALUES ('vsx25269', '000-AAA-002', 23.1, 17.2, '100', '[]', 0)")
+            db.execSQL(
+                "INSERT INTO photometry_targets (targetId, displayName, kind, raHours, decDegrees, frameArcmin, chartId, position) VALUES " +
+                    "('mpuma', 'MP UMa', 'variable', 11.34, 39.35, 30, 'X2', 1), ('sa98', 'SA 98', 'standard_field', 6.87, -0.33, 30, 'X3', 3)",
+            )
+            db.execSQL("INSERT INTO comparison_stars (targetId, auid, raHours, decDegrees, label, bandsJson, position) VALUES ('mpuma', '000-BBB-001', 11.3, 39.5, '109', '[]', 0)")
+            db.execSQL("INSERT INTO my_list_items (name, objectId, addedAtEpochMillis) VALUES ('MP UMa', 'mpuma', 1)")
+        }
+
+        val migrated = open()
+        database = migrated
+        val dao = migrated.photometryDao()
+
+        assertEquals(2, dao.indexCount(), "the cached list is the index until the next download")
+        assertEquals(null, dao.indexInfo(), "so the next refresh downloads the full index")
+        val added = dao.observeAdded().first()
+        assertEquals(listOf("vsx136545", "vsx25269"), added.map { it.entry.targetId }, "phase-zero targets first, as they were listed")
+        assertEquals(30, added[0].entry.frameArcmin)
+        assertEquals("variable", added[0].entry.kind)
+        assertEquals(setOf("vsx136545", "vsx25269", "sa98"), dao.observeAddedIds().first().toSet(), "SA 98 shows once the index has fields")
+        assertEquals(listOf(null, null), added.map { it.chartId }, "charts come again from the bucket")
+        assertEquals(emptyList(), dao.observeComparisonStars("vsx25269").first())
+        assertEquals(listOf("vsx136545"), migrated.myListDao().observeAll().first().map { it.objectId }, "My list follows MP UMa to its index id")
+    }
+
+    private fun open(): AstroPlannerDatabase =
+        Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).addMigrations(MIGRATION_13_14).build()
 
     private fun createDatabaseAtVersion(version: Int, seed: (SQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(

@@ -2,74 +2,76 @@ package com.jeffrwatts.astroplanner.photometry.data
 
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
-import com.jeffrwatts.astroplanner.photometry.model.VariableMatch
+import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
 import com.jeffrwatts.astroplanner.photometry.model.typeLabel
 import com.jeffrwatts.astroplanner.photometry.model.variableSearchKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlin.time.Duration
 import kotlinx.coroutines.flow.map
+import kotlin.time.Duration
 
+/** The index and the added targets in memory. */
 class FakePhotometryRepository(
+    /** Targets already added, in order; they are in the index too. */
     targets: List<PhotometryTarget> = emptyList(),
     comparisonStars: Map<String, List<ComparisonStar>> = emptyMap(),
-    /** The searchable variable list, as targets (ids `vsx<oid>`). */
-    variableList: List<PhotometryTarget> = emptyList(),
+    /** The rest of the index: entries that can be added. */
+    index: List<PhotometryTarget> = emptyList(),
 ) : PhotometryRepository {
     val targets = MutableStateFlow(targets)
+    val index = MutableStateFlow(index)
     val comparisonStars = MutableStateFlow(comparisonStars)
-    val variableList = MutableStateFlow(variableList)
+    /** Ids added through [add], after [targets]. */
     val added = MutableStateFlow<List<String>>(emptyList())
+
+    private fun all() = targets.value + index.value
     var refreshCount = 0
         private set
 
-    /** What [refreshVariableList] answers. */
-    var variableListResult: RefreshResult? = null
+    /** What [refresh] answers. */
+    var refreshResult: RefreshResult? = null
 
     override fun observeTargets(): Flow<List<PhotometryTarget>> =
-        combine(targets, variableList, added) { published, list, ids -> published + ids.mapNotNull { id -> list.firstOrNull { it.id == id } } }
+        combine(targets, index, added) { t, i, ids -> t + ids.mapNotNull { id -> i.firstOrNull { it.id == id } } }
 
     override fun observeTarget(id: String): Flow<PhotometryTarget?> =
-        combine(targets, variableList) { published, list -> published.firstOrNull { it.id == id } ?: list.firstOrNull { it.id == id } }
+        combine(targets, index) { t, i -> (t + i).firstOrNull { it.id == id } }
 
     override fun observeComparisonStars(targetId: String): Flow<List<ComparisonStar>> = comparisonStars.map { it[targetId].orEmpty() }
 
-    override fun observeAddedIds(): Flow<Set<String>> = added.map { it.toSet() }
+    override fun observeAddedIds(): Flow<Set<String>> = combine(targets, added) { t, ids -> t.map { it.id }.toSet() + ids }
 
-    override suspend fun cachedVariableCount(): Int = variableList.value.size
+    override suspend fun cachedIndexCount(): Int = all().size
 
-    override suspend fun searchVariables(query: String, limit: Int): List<VariableMatch> {
+    override suspend fun search(query: String, kind: PhotometryKind?, limit: Int): List<TargetMatch> {
         val key = variableSearchKey(query)
         if (key.isEmpty()) return emptyList()
-        return variableList.value.filter { key in variableSearchKey(it.name) }.take(limit).map {
-            VariableMatch(it.id, it.name, it.typeLabel, it.magnitudeBright ?: 0.0, it.magnitudeFaint, it.magnitudeBand, it.ephemeris?.periodDays ?: 0.0, it.id in added.value)
+        val addedIds = targets.value.map { it.id } + added.value
+        return all().filter { key in variableSearchKey(it.name) && (kind == null || it.kind == kind) }.take(limit).map {
+            TargetMatch(it.id, it.name, it.kind, it.typeLabel, summary = "", inPhotometry = it.id in addedIds)
         }
     }
 
-    /** What [prepareAddedStars] answers: how many are still being prepared. */
-    var pendingStars = 0
-    var prepareCount = 0
+    override suspend fun standardFields(): List<PhotometryTarget> = all().filter { it.kind == PhotometryKind.STANDARD_FIELD }
+
+    var addCount = 0
         private set
 
-    override suspend fun addVariable(id: String) {
-        if (id !in added.value) added.value += id
+    override suspend fun add(id: String) {
+        addCount++
+        if (id !in added.value && targets.value.none { it.id == id } && index.value.any { it.id == id }) added.value += id
     }
 
-    override suspend fun prepareAddedStars(): Int {
-        prepareCount++
-        return pendingStars
-    }
-
-    override suspend fun removeVariable(id: String) {
+    override suspend fun remove(id: String) {
         added.value -= id
+        targets.value = targets.value.filter { it.id != id }
     }
 
-    override suspend fun refresh(): RefreshResult {
+    override suspend fun refresh(maxIndexAge: Duration): RefreshResult {
         refreshCount++
-        return RefreshResult.Success(targets.value.size)
+        return refreshResult ?: RefreshResult.Success(0)
     }
-
-    override suspend fun refreshVariableList(maxAge: Duration): RefreshResult = variableListResult ?: RefreshResult.Success(variableList.value.size)
 }

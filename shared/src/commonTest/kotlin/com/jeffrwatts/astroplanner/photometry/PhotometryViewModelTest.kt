@@ -27,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -66,16 +67,38 @@ class PhotometryViewModelTest {
         sites.selectSavedSite(sites.addSite(NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")))
 
     @Test
-    fun variablesOnlyUntilFieldsAreAskedFor() = runTest {
+    fun theTabListsWhatWasAddedVariablesAndFieldsAlike() = runTest {
         selectMaunaKea()
         val vm = newViewModel()
 
-        assertEquals(setOf("atoj1030204082002", "mpuma"), vm.uiState.value.rows!!.map { it.id }.toSet())
-
-        vm.showFields(true)
-
-        assertTrue(vm.uiState.value.showFields)
         assertEquals(setOf("atoj1030204082002", "mpuma", "sa98"), vm.uiState.value.rows!!.map { it.id }.toSet())
+        assertFalse(vm.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun nothingAddedIsAnEmptyTab() = runTest {
+        photometry.targets.value = emptyList()
+        val vm = newViewModel()
+
+        assertTrue(vm.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun browsingFieldsListsEveryFieldUpFirstWithBlankSearch() = runTest {
+        selectMaunaKea()
+        val sa110 = PhotometryTarget("sa110", "SA 110", PhotometryKind.STANDARD_FIELD, 18.711, 0.18, 90, chartId = "")
+        photometry.index.value = listOf(sa110)
+        val vm = newViewModel()
+
+        vm.searchKind(PhotometryKind.STANDARD_FIELD)
+
+        val matches = vm.uiState.value.matches
+        assertEquals(listOf("sa98", "sa110"), matches.map { it.id }, "SA 98 is up at 20:00 HST, SA 110 has set")
+        assertTrue(matches[0].inPhotometry)
+        assertTrue(matches[0].summary.startsWith("30′ field · up "))
+        assertEquals("90′ field · below the horizon", matches[1].summary)
+        vm.search("110")
+        assertEquals(listOf("sa110"), vm.uiState.value.matches.map { it.id })
     }
 
     @Test
@@ -83,7 +106,9 @@ class PhotometryViewModelTest {
         selectMaunaKea()
         val vm = newViewModel()
 
-        val (first, second) = vm.uiState.value.rows!!
+        val rows = vm.uiState.value.rows!!
+        assertEquals(listOf("sa98", "atoj1030204082002", "mpuma"), rows.map { it.id }, "SA 98 is highest at 20:00 HST")
+        val (first, second) = rows.drop(1)
         assertEquals("atoj1030204082002", first.id)
         assertTrue(first.isUp)
         assertNull(first.rises)
@@ -97,18 +122,17 @@ class PhotometryViewModelTest {
     }
 
     @Test
-    fun withoutALocationTheListKeepsThePublishedOrder() = runTest {
+    fun withoutALocationTheListKeepsTheOrderAdded() = runTest {
         val vm = newViewModel()
 
-        assertEquals(listOf("atoj1030204082002", "mpuma"), vm.uiState.value.rows!!.map { it.id })
+        assertEquals(listOf("atoj1030204082002", "mpuma", "sa98"), vm.uiState.value.rows!!.map { it.id })
         assertNull(vm.uiState.value.nightView)
     }
 
     @Test
-    fun openingTheTabRefreshesTheTargets() = runTest {
+    fun openingTheTabRefreshesTheIndexAndFiles() = runTest {
         newViewModel()
         assertEquals(1, photometry.refreshCount)
-        assertEquals(1, photometry.prepareCount, "added stars' comparison stars are asked for too")
     }
 
     @Test
@@ -123,14 +147,14 @@ class PhotometryViewModelTest {
     }
 
     private val dyPeg = PhotometryTarget(
-        "vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 0,
+        "vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 30,
         variableType = "SXPHE", magnitudeBright = 9.95, magnitudeFaint = 10.62, magnitudeBand = "V",
         ephemeris = Ephemeris(2447681.7623, 0.072926, 5e-7), eventKind = EventKind.MAXIMUM, chartId = "",
     )
 
     @Test
-    fun searchingFindsListStarsAndAddingOnePutsItWithTheTargets() = runTest {
-        photometry.variableList.value = listOf(dyPeg)
+    fun searchingFindsVariablesAndAddingOnePutsItWithTheTargets() = runTest {
+        photometry.index.value = listOf(dyPeg)
         val vm = newViewModel()
         assertEquals(VariableListStatus.READY, vm.uiState.value.listStatus)
 
@@ -138,9 +162,8 @@ class PhotometryViewModelTest {
         val match = vm.uiState.value.matches.single()
         assertEquals("DY Peg", match.name)
         assertEquals(false, match.inPhotometry)
-        assertEquals("9.95–10.62 V · 1 h 45.0 min", match.summary)
 
-        photometry.addVariable("vsx7")
+        photometry.add("vsx7")
         assertTrue(vm.uiState.value.matches.single().inPhotometry, "the result shows it was added")
         vm.search("")
         assertTrue(vm.uiState.value.matches.isEmpty())
@@ -149,7 +172,8 @@ class PhotometryViewModelTest {
 
     @Test
     fun withoutAConnectionOrACachedListSearchIsUnavailable() = runTest {
-        photometry.variableListResult = RefreshResult.Failure(RefreshError.NETWORK)
+        photometry.targets.value = emptyList()
+        photometry.refreshResult = RefreshResult.Failure(RefreshError.NETWORK)
         val vm = newViewModel()
 
         assertEquals(VariableListStatus.UNAVAILABLE, vm.uiState.value.listStatus)
@@ -157,8 +181,8 @@ class PhotometryViewModelTest {
 
     @Test
     fun aListCachedEarlierStillSearchesOffline() = runTest {
-        photometry.variableList.value = listOf(dyPeg)
-        photometry.variableListResult = RefreshResult.Failure(RefreshError.NETWORK)
+        photometry.index.value = listOf(dyPeg)
+        photometry.refreshResult = RefreshResult.Failure(RefreshError.NETWORK)
         val vm = newViewModel()
 
         assertEquals(VariableListStatus.READY, vm.uiState.value.listStatus)

@@ -32,11 +32,11 @@ data class PhotometryDetails(
     /** The bands those stars are measured in, U B V R I first. */
     val bands: List<String> = emptyList(),
     /**
-     * A variable from the searchable list (backend ADR 0008): its comparison stars and pictures come once
-     * the backend has prepared its AAVSO chart.
+     * Its file hasn't been fetched yet (ADR 0032): not added, offline, or a variable no one has
+     * prepared yet. Its comparison stars come with the file.
      */
     val comparisonsPending: Boolean = false,
-    /** A prepared variable whose AAVSO chart lists no comparison stars: there is no sequence for it yet. */
+    /** A variable whose AAVSO chart lists no comparison stars: there is no sequence for it yet. */
     val noComparisons: Boolean = false,
 ) {
     /** The widest uncertainty among the night's [events], for the chart's legend; null with none. */
@@ -71,7 +71,7 @@ fun PhotometryTarget.details(stars: List<ComparisonStar>, start: Instant?, end: 
         events = events,
         starCount = stars.size,
         bands = bandsOf(stars),
-        comparisonsPending = kind == PhotometryKind.VARIABLE && chartId.isBlank(),
+        comparisonsPending = chartId.isBlank(),
         noComparisons = kind == PhotometryKind.VARIABLE && chartId.isNotBlank() && stars.isEmpty(),
     )
 }
