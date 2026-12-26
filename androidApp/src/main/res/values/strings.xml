@@ -113,12 +113,10 @@
     <string name="chart_meridian">Meridian</string>
     <string name="chart_max">Max</string>
     <string name="chart_min">Min</string>
-    <string name="details_predicted_maxima">Predicted maxima</string>
-    <string name="details_predicted_minima">Predicted minima</string>
-    <string name="details_predicted_maximum">Predicted maximum</string>
-    <string name="details_predicted_minimum">Predicted minimum</string>
-    <string name="details_no_maxima">None in the dark tonight</string>
-    <string name="details_predicted_event">%1$s %2$s · alt %3$d°</string>
+    <string name="details_predicted_maximum">Predicted maximum %1$s</string>
+    <string name="details_predicted_minimum">Predicted minimum %1$s</string>
+    <string name="details_no_maxima">No predicted maxima tonight</string>
+    <string name="details_no_minima">No predicted minima tonight</string>
     <string name="details_period">Period</string>
     <string name="details_range">Range</string>
     <string name="details_aavso_chart">AAVSO chart</string>

@@ -36,6 +36,7 @@ class PhotometryDetailsTest {
         assertTrue(details.events.zipWithNext().all { (a, b) -> b.time - a.time in (1.71.hours - 60.seconds)..(1.71.hours + 60.seconds) })
         assertTrue(details.events.last().altitudeDegrees > 50, "MP UMa is high before dawn")
         assertEquals("±5 min", details.events.first().uncertaintyText)
+        assertEquals("±5 min", details.uncertaintyText)
         assertEquals(EventKind.MAXIMUM, details.eventKind)
         assertEquals("1 h 42.6 min (0.0712805 d)", details.periodText)
         assertEquals("10.62–10.71 V", details.rangeText)
@@ -44,7 +45,9 @@ class PhotometryDetailsTest {
 
     @Test
     fun withoutALocationThereAreNoEvents() {
-        assertEquals(emptyList(), mpUma.details(emptyList(), start, end, null).events)
+        val details = mpUma.details(emptyList(), start, end, null)
+        assertEquals(emptyList(), details.events)
+        assertEquals(null, details.uncertaintyText)
     }
 
     @Test

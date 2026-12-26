@@ -120,9 +120,12 @@ struct ObjectDetailsView: View {
                     }
                     .frame(width: size.width / 2)
                     Divider()
-                    night(state, fillHeight: true)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // The night scrolls on its own, so a short landscape screen can't squeeze the chart flat.
+                    ScrollView {
+                        night(state, chartHeight: max(180, size.height * 0.6))
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             } else {
                 ScrollView {
@@ -132,7 +135,7 @@ struct ObjectDetailsView: View {
                         if state.night != nil {
                             Divider().padding(.horizontal, 16).padding(.vertical, 8)
                         }
-                        night(state, fillHeight: false).padding(.horizontal, 16)
+                        night(state, chartHeight: 280).padding(.horizontal, 16)
                         Divider().padding(.horizontal, 16).padding(.vertical, 8)
                         AboutSection(state: state).padding(.horizontal, 16).padding(.bottom, 16)
                     }
@@ -150,9 +153,9 @@ struct ObjectDetailsView: View {
     }
 
     @ViewBuilder
-    private func night(_ state: ObjectDetailsUiState, fillHeight: Bool) -> some View {
+    private func night(_ state: ObjectDetailsUiState, chartHeight: CGFloat) -> some View {
         if let night = state.night, let zoneId = state.timeZoneId {
-            NightSection(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, photometry: state.photometry, fillHeight: fillHeight, onExpand: { chartFullScreen = true })
+            NightSection(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, photometry: state.photometry, chartHeight: chartHeight, onExpand: { chartFullScreen = true })
         } else if state.needsLocation {
             Text("No position yet. Allow location access, or choose a saved site.").font(.body)
         }
@@ -365,8 +368,8 @@ private struct NightSection: View {
     let clock: SkyClock
     let shownTime: KotlinInstant?
     let photometry: PhotometryDetails?
-    /// Landscape: the chart takes whatever height the summary leaves, so the whole night fits.
-    var fillHeight = false
+    /// Taller in landscape, where the night has a pane of its own.
+    var chartHeight: CGFloat = 280
     let onExpand: () -> Void
 
     var body: some View {
@@ -382,59 +385,43 @@ private struct NightSection: View {
                 Text(moonText(night.moon, clock)).font(.body)
             }
             Text("Transit \(clock.time(night.transit)) (alt \(Int(night.transitAltitudeDegrees.rounded()))°)").font(.body)
-            if let photometry, let kind = photometry.eventKind {
-                PredictedEvents(photometry: photometry, kind: kind, clock: clock).padding(.top, 6)
-            }
             ZStack(alignment: .topTrailing) {
                 NightAltitudeChart(night: night, clock: clock, shownTime: shownTime, showEvents: false, photometry: photometry)
-                    .frame(minHeight: fillHeight ? 120 : 280, maxHeight: fillHeight ? .infinity : 280)
+                    .frame(height: chartHeight)
                     .accessibilityLabel("Altitude of \(name) and the Moon through the night")
                 Button(action: onExpand) { Image(systemName: "arrow.up.left.and.arrow.down.right").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Show the chart full screen")
             }
             .padding(.top, 6)
-            Legend(name: name, predicted: photometry?.eventKind)
-        }
-    }
-}
-
-/// A variable's predicted maxima or minima during the night: time, uncertainty and altitude.
-/// Those below the horizon are listed too, dimmed, so the cadence is clear.
-private struct PredictedEvents: View {
-    let photometry: PhotometryDetails
-    let kind: EventKind
-    let clock: SkyClock
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(kind == .maximum ? "Predicted maxima" : "Predicted minima").font(.headline)
-            if photometry.events.isEmpty {
-                Text("None in the dark tonight").font(.body)
-            }
-            ForEach(Array(photometry.events.enumerated()), id: \.offset) { _, event in
-                Text("\(clock.time(event.time)) \(event.uncertaintyText) · alt \(Int(event.altitudeDegrees.rounded()))°")
-                    .font(.body)
-                    .foregroundStyle(event.altitudeDegrees > 0 ? .primary : .secondary)
-            }
+            Legend(name: name, photometry: photometry)
         }
     }
 }
 
 private struct Legend: View {
     let name: String
-    var predicted: EventKind? = nil
+    var photometry: PhotometryDetails? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             item(SkyColors.objectTrack, name)
             item(SkyColors.moonTrack, "Moon")
-            if let predicted {
+            if let photometry, let kind = photometry.eventKind {
                 HStack(spacing: 8) {
                     Circle().fill(SkyColors.predictedEvent).frame(width: 10, height: 10).frame(width: 20)
-                    Text(predicted == .maximum ? "Predicted maximum" : "Predicted minimum").font(.subheadline)
+                    Text(predictedText(photometry, kind)).font(.subheadline)
                 }
             }
         }
+    }
+
+    /// The prediction's uncertainty; the times themselves are on the chart, labelled in full screen.
+    private func predictedText(_ photometry: PhotometryDetails, _ kind: EventKind) -> String {
+        let maximum = kind == .maximum
+        guard let uncertainty = photometry.uncertaintyText else {
+            return maximum ? "No predicted maxima tonight" : "No predicted minima tonight"
+        }
+        return "\(maximum ? "Predicted maximum" : "Predicted minimum") \(uncertainty)"
     }
 
     private func item(_ color: Color, _ label: String) -> some View {
@@ -459,7 +446,7 @@ private struct FullScreenChart: View {
         NavigationStack {
             VStack(alignment: .leading) {
                 NightAltitudeChart(night: night, clock: clock, shownTime: shownTime, showEvents: true, photometry: photometry)
-                Legend(name: name, predicted: photometry?.eventKind)
+                Legend(name: name, photometry: photometry)
             }
             .padding()
             .navigationTitle(name)
