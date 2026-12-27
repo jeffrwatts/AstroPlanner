@@ -17,8 +17,8 @@ import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.hidden.data.DefaultHiddenObjectRepository
 import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
-import com.jeffrwatts.astroplanner.mylist.data.DefaultMyListRepository
-import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
+import com.jeffrwatts.astroplanner.plans.data.DefaultObjectPlanRepository
+import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
 import com.jeffrwatts.astroplanner.preferences.data.DefaultObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
@@ -118,9 +118,9 @@ internal val hiddenModule = module {
     single<HiddenObjectRepository> { DefaultHiddenObjectRepository(get()) }
 }
 
-internal val myListModule = module {
-    single { get<AstroPlannerDatabase>().myListDao() }
-    single<MyListRepository> { DefaultMyListRepository(get()) }
+internal val plansModule = module {
+    single { get<AstroPlannerDatabase>().objectPlanDao() }
+    single<ObjectPlanRepository> { DefaultObjectPlanRepository(get()) }
 }
 
 internal val photometryModule = module {
@@ -151,17 +151,17 @@ internal val viewModelModule = module {
     viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { PhotometryViewModel(photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
-    viewModel { MyListViewModel(myList = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     // Created per object: the screen passes the object id.
     viewModel { (objectId: String) ->
-        FieldOfViewViewModel(objectId, objects = get(), equipment = get(), skyImages = get(), myList = get(), photometry = get())
+        FieldOfViewViewModel(objectId, objects = get(), equipment = get(), skyImages = get(), plans = get(), photometry = get())
     }
     // Created per visit: the screen passes the time the details screen was showing.
     viewModel { (time: Instant) ->
         JupiterViewModel(time, sites = get(), redSpot = get(), preferences = get(), computeNight = get())
     }
     viewModel { (objectId: String, time: Instant) ->
-        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), hidden = get(), myList = get(), equipment = get(), computeObjectNight = get(), photometry = get())
+        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), hidden = get(), plans = get(), equipment = get(), computeObjectNight = get(), photometry = get())
     }
     // Created per visit: the screen passes what was typed in the Sky Tonight search.
     viewModel { (query: String) -> AddObjectViewModel(query, lookup = get(), deepSkyObjects = get()) }
@@ -169,6 +169,6 @@ internal val viewModelModule = module {
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
 fun sharedModules(): List<Module> = listOf(
-    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, hiddenModule, myListModule, photometryModule, alignmentModule,
+    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, hiddenModule, plansModule, photometryModule, alignmentModule,
     skyImageModule, skyTonightModule, viewModelModule,
 )

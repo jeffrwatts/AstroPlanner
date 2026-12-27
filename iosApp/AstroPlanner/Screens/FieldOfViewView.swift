@@ -6,8 +6,8 @@ import UIKit
 /// twist to rotate, with flips, reset, contrast, and the frame's centre and camera angle.
 /// Gestures go to the shared ViewModel, which owns the framing; nothing here fetches.
 ///
-/// An object on My list with a framing opens on it; Save framing writes what is on screen to the
-/// object's My list item, saving the object first if it is not on the list.
+/// An object with a saved framing opens on it; Save framing stores where the frame points and the
+/// setup, without bookmarking the object, and Reset goes back to the default framing (ADR 0029).
 struct FieldOfViewView: View {
     let objectId: String
 
@@ -44,7 +44,7 @@ struct FieldOfViewView: View {
         }
         .overlay(alignment: .bottom) {
             if savedNotice {
-                Text("Saved to My list")
+                Text("Framing saved")
                     .font(.body)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)

@@ -72,7 +72,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.jeffrwatts.astroplanner.android.ui.BookmarkBorderIcon
 import com.jeffrwatts.astroplanner.android.ui.BookmarkIcon
-import com.jeffrwatts.astroplanner.android.ui.NameDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
@@ -148,8 +147,6 @@ fun ObjectDetailsRoute(
         onChooseSetup = viewModel::setEquipment,
         onAddToPhotometry = viewModel::addToPhotometry,
         onRemoveFromPhotometry = viewModel::removeFromPhotometry,
-        onRename = viewModel::rename,
-        onNameProblemShown = viewModel::nameProblemShown,
     )
 }
 
@@ -170,13 +167,8 @@ fun ObjectDetailsScreen(
     onChooseSetup: (setupId: Long?) -> Unit = {},
     onAddToPhotometry: () -> Unit = {},
     onRemoveFromPhotometry: () -> Unit = {},
-    onRename: (name: String) -> Unit = {},
-    onNameProblemShown: () -> Unit = {},
 ) {
     var confirmingRemove by rememberSaveable { mutableStateOf(false) }
-    var renaming by rememberSaveable { mutableStateOf(false) }
-    // The last name tried, so a refused one comes back in the dialog with the reason.
-    var tried by rememberSaveable { mutableStateOf<String?>(null) }
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
     // Saved, so the full-screen chart survives the rotation into landscape.
     var chartFullscreen by rememberSaveable { mutableStateOf(false) }
@@ -214,7 +206,7 @@ fun ObjectDetailsScreen(
                                 contentDescription = stringResource(if (uiState.isOnMyList) R.string.details_remove_from_list else R.string.details_save),
                             )
                         }
-                        if (uiState.hasMoreActions) MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onRename = { tried = null; renaming = true }, onDelete = { confirmingRemove = true })
+                        if (uiState.hasMoreActions) MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onDelete = { confirmingRemove = true })
                     }
                 },
             )
@@ -259,19 +251,6 @@ fun ObjectDetailsScreen(
                     }
                 }
             }
-        }
-    }
-    if (renaming) {
-        NameDialog(
-            title = stringResource(R.string.my_list_rename),
-            initial = tried ?: uiState.myListName ?: uiState.name,
-            problem = uiState.nameProblem,
-            onConfirm = { name -> tried = name; onNameProblemShown(); onRename(name) },
-            onDismiss = { renaming = false; onNameProblemShown() },
-        )
-        // Closes once the name is taken up; a refused name keeps it open with the reason.
-        LaunchedEffect(uiState.myListName, uiState.nameProblem) {
-            if (tried != null && uiState.nameProblem == null && uiState.myListName == tried?.trim()) renaming = false
         }
     }
     if (confirmingRemove) {
@@ -325,7 +304,6 @@ private fun MoreMenu(
     onHide: () -> Unit,
     onUnhide: () -> Unit,
     onRemoveFromList: () -> Unit,
-    onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -339,12 +317,6 @@ private fun MoreMenu(
                 uiState.isHidden -> R.string.details_unhide to onUnhide
                 uiState.canHide -> R.string.details_hide to onHide
                 else -> null
-            }
-            if (uiState.isOnMyList) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.my_list_rename), style = MaterialTheme.typography.bodyLarge) },
-                    onClick = { open = false; onRename() },
-                )
             }
             if (toggle != null) {
                 val (label, action) = toggle
@@ -363,7 +335,7 @@ private fun MoreMenu(
     }
 }
 
-/** The saved object's equipment setup, chosen from the user's setups; shown once there are any. */
+/** The object's equipment setup, chosen from the user's setups, bookmarked or not; shown once there are any. */
 @Composable
 private fun SetupChooser(uiState: ObjectDetailsUiState, onChoose: (Long?) -> Unit) {
     if (uiState.equipmentSetups.isEmpty()) return
@@ -402,17 +374,19 @@ private fun Header(uiState: ObjectDetailsUiState, tools: DetailsTools, padding: 
         if (uiState.isHidden) {
             Text(stringResource(R.string.details_hidden_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
-        val savedAs = uiState.myListName?.takeIf { it != uiState.name }
-        if (uiState.isOnMyList) {
+        val choosesSetup = uiState.kind == SkyObjectKind.DEEP_SKY && uiState.equipmentSetups.isNotEmpty()
+        if (uiState.isOnMyList || choosesSetup) {
             // The setup moves under the label when large text leaves no room beside it.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    savedAs?.let { stringResource(R.string.details_saved_as, it) } ?: stringResource(R.string.details_on_my_list),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                )
-                SetupChooser(uiState, tools.onChooseSetup)
+                if (uiState.isOnMyList) {
+                    Text(
+                        stringResource(R.string.details_on_my_list),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
+                if (choosesSetup) SetupChooser(uiState, tools.onChooseSetup)
             }
         }
         if (uiState.isCustom) {

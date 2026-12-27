@@ -10,7 +10,7 @@ import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
 import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
-import com.jeffrwatts.astroplanner.mylist.data.FakeMyListRepository
+import com.jeffrwatts.astroplanner.plans.data.FakeObjectPlanRepository
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.hidden.data.FakeHiddenObjectRepository
 import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
@@ -44,7 +44,7 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class MyListViewModelTest {
 
-    private val myList = FakeMyListRepository()
+    private val plans = FakeObjectPlanRepository()
     private val equipment = FakeEquipmentRepository()
     private val images = FakeObjectImageRepository(mapOf("m42" to "https://example.test/m42.jpg"))
     private val catalog = object : DeepSkyObjectRepository {
@@ -79,7 +79,7 @@ class MyListViewModelTest {
     private val photometry = FakePhotometryRepository()
 
     private fun TestScope.newViewModel() = MyListViewModel(
-        myList, ObserveObjectsUseCase(catalog, photometry), images, equipment, sites, planning, ComputeSkyTonightUseCase(),
+        plans, ObserveObjectsUseCase(catalog, photometry), images, equipment, sites, planning, ComputeSkyTonightUseCase(),
         clock = clock,
         ticks = ticks,
         computeDispatcher = UnconfinedTestDispatcher(testScheduler),
@@ -93,13 +93,15 @@ class MyListViewModelTest {
     @Test
     fun rowsShowNewestFirstWithPictureDescriptionAndSetup() = runTest {
         val setup = equipment.addSetup(NewEquipmentSetup("Seestar", "S50", 250.0, 1.0, "IMX462", 2.9, 1920, 1080))
-        myList.addObject("m42", "Orion Nebula", equipmentSetupId = setup)
-        myList.addObject("jupiter", "Jupiter")
-        myList.addObject("gone", "Removed from the catalog")
+        plans.bookmark("m42")
+        plans.setEquipment("m42", setup)
+        plans.bookmark("jupiter")
+        plans.bookmark("gone")
+        plans.setEquipment("m3", setup)
 
         val rows = newViewModel().uiState.value.rows!!
 
-        assertEquals(listOf("Removed from the catalog", "Jupiter", "Orion Nebula"), rows.map { it.name })
+        assertEquals(listOf("gone", "Jupiter", "Orion Nebula"), rows.map { it.name }, "only bookmarks; an object gone from the catalog shows its id")
         val orion = rows.last()
         assertEquals("M 42 · Emission Nebula", orion.description)
         assertEquals("https://example.test/m42.jpg?thumb", orion.thumbnailUrl)
@@ -112,11 +114,11 @@ class MyListViewModelTest {
 
     @Test
     fun undoPutsARemovedItemBackWhereItWas() = runTest {
-        myList.addObject("m42", "Orion Nebula")
-        myList.addObject("jupiter", "Jupiter")
+        plans.bookmark("m42")
+        plans.bookmark("jupiter")
         val vm = newViewModel()
 
-        vm.remove(vm.uiState.value.rows!!.last().id)
+        vm.remove(vm.uiState.value.rows!!.last().objectId)
         assertEquals(listOf("Jupiter"), vm.uiState.value.rows!!.map { it.name })
         assertEquals("Orion Nebula", vm.uiState.value.removedName)
 
@@ -128,9 +130,9 @@ class MyListViewModelTest {
     @Test
     fun withALocationObjectsUpComeFirstThenByWhenTheyRise() = runTest {
         selectMaunaKea()
-        myList.addObject("m42", "Orion Nebula")
-        myList.addObject("south", "Far south")
-        myList.addObject("m3", "M 3")
+        plans.bookmark("m42")
+        plans.bookmark("south")
+        plans.bookmark("m3")
 
         val state = newViewModel().uiState.value
         val rows = state.rows!!
@@ -151,7 +153,7 @@ class MyListViewModelTest {
     @Test
     fun theTimeIsSharedWithTonight() = runTest {
         selectMaunaKea()
-        myList.addObject("m3", "M 3")
+        plans.bookmark("m3")
         val vm = newViewModel()
         val tonight = SkyTonightViewModel(
             catalog, images, FakePhotometryRepository(), sites, FakeHiddenObjectRepository(), planning, ComputeSkyTonightUseCase(),

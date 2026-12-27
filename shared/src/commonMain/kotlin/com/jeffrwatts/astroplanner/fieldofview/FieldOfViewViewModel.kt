@@ -14,11 +14,8 @@ import com.jeffrwatts.astroplanner.astro.SkyOffset
 
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
-import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
-import com.jeffrwatts.astroplanner.mylist.data.MyListSave
-import com.jeffrwatts.astroplanner.mylist.data.SavedFraming
-import com.jeffrwatts.astroplanner.mylist.myListNames
-import com.jeffrwatts.astroplanner.mylist.saveUnderAFreeName
+import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
+import com.jeffrwatts.astroplanner.plans.data.SavedFraming
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImage
 import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
 import com.jeffrwatts.astroplanner.skyimage.data.fieldDegreesFor
@@ -35,8 +32,6 @@ import kotlin.math.abs
 data class FieldOfViewUiState(
     val name: String = "",
     val catalogId: String? = null,
-    /** The object's best catalog designation, to tell it apart if its name is taken on My list. */
-    val designation: String? = null,
     /** The survey image, centred on the object; null until the object is found. */
     val image: SkyImage? = null,
     val setups: List<EquipmentSetup> = emptyList(),
@@ -112,9 +107,8 @@ enum class FieldMarkerKind {
 
 /**
  * State holder for one object's field-of-view preview: a survey image under the active setup's
- * camera frame. If the object is on My list with a framing, it opens on that framing and selects
- * the item's setup; Save writes the framing to the object's item, saving the object first if it
- * is not on the list (ADR 0029). Gestures change [Framing] here, synchronously, and never fetch: one image per
+ * camera frame. If the object's plan has a framing or a setup, it opens on them; Save writes the
+ * framing and the setup to the plan, and Reset clears the framing (ADR 0029). Gestures change [Framing] here, synchronously, and never fetch: one image per
  * object (ADR 0018) and field size, 5° or 10° to suit the active frame. The state is a single [MutableStateFlow] so a drag updates it within the
  * same frame.
  */
@@ -123,7 +117,7 @@ class FieldOfViewViewModel(
     objects: ObserveObjectsUseCase,
     private val equipment: EquipmentRepository,
     private val skyImages: SkyImageSource,
-    private val myList: MyListRepository,
+    private val plans: ObjectPlanRepository,
     photometry: PhotometryRepository,
 ) : ViewModel() {
 
@@ -138,9 +132,9 @@ class FieldOfViewViewModel(
     init {
         viewModelScope.launch {
             // A saved framing waits for the image, then replaces the fitted framing once.
-            val item = myList.observeItems().first().filter { it.objectId == objectId }.minByOrNull { it.id }
-            var pending = item?.framing
-            item?.equipmentSetupId?.let { equipment.selectSetup(it) }
+            val plan = plans.observePlans().first().firstOrNull { it.objectId == objectId }
+            var pending = plan?.framing
+            plan?.equipmentSetupId?.let { equipment.selectSetup(it) }
             combine(
                 objects(objectId),
                 equipment.observeSetups(),
@@ -175,7 +169,6 @@ class FieldOfViewViewModel(
                             setups = setups,
                             activeSetup = active,
                             notFound = false,
-                            designation = dso.designation ?: dso.designations.firstOrNull(),
                             markers = target?.let { (t, stars) -> markersFor(t, stars, image) }.orEmpty(),
                             addToGetPicture = addToGetPicture,
                             lookUpAgainForPicture = dso.isCustom && dso.frameArcmin == null,
@@ -195,10 +188,16 @@ class FieldOfViewViewModel(
 
     fun flipVertical() = updateFraming { it.copy(flipVertical = !it.flipVertical) }
 
-    /** Frame back on the object, unturned, zoomed to fit the frame. Flips are kept. */
-    fun resetView() = updateFraming { current ->
-        val width = state.value.activeSetup?.fieldOfView?.widthDegrees ?: current.imageSizeDegrees
-        Framing.fitting(width, current.imageSizeDegrees).copy(flipHorizontal = current.flipHorizontal, flipVertical = current.flipVertical)
+    /**
+     * Frame back on the object, unturned, zoomed to fit the frame, and the saved framing forgotten,
+     * so the object opens this way next time too. Flips are kept: they are how the picture is shown.
+     */
+    fun resetView() {
+        updateFraming { current ->
+            val width = state.value.activeSetup?.fieldOfView?.widthDegrees ?: current.imageSizeDegrees
+            Framing.fitting(width, current.imageSizeDegrees).copy(flipHorizontal = current.flipHorizontal, flipVertical = current.flipVertical)
+        }
+        viewModelScope.launch { plans.clearFraming(objectId) }
     }
 
     /** Draws the variable and comparison-star markers ([show] true), or hides them. */
@@ -211,29 +210,24 @@ class FieldOfViewViewModel(
         viewModelScope.launch { equipment.selectSetup(setupId) }
     }
 
-    /**
-     * Writes what is on screen, and the active setup, to the object's My list item, saving the
-     * object first under its name if it is not on the list.
-     */
+    /** Writes where the frame points, and the active setup, to the object's plan. It is not bookmarked. */
     fun save() {
         val framing = savedFraming() ?: return
-        val current = state.value
+        val setupId = state.value.activeSetup?.id
         viewModelScope.launch {
-            val result = saveUnderAFreeName(myListNames(current.name, current.designation, objectId)) { name ->
-                myList.saveFraming(objectId, name, framing, current.activeSetup?.id)
-            }
-            if (result is MyListSave.Saved) state.update { it.copy(justSaved = true) }
+            plans.saveFraming(objectId, framing, setupId)
+            state.update { it.copy(justSaved = true) }
         }
     }
 
     fun savedShown() = state.update { it.copy(justSaved = false) }
 
-    /** The frame on screen as My list stores it: centre in degrees, camera angle and flips. */
+    /** Where the frame on screen points: its centre in degrees and the camera angle. */
     private fun savedFraming(): SavedFraming? {
         val current = state.value
         val framing = current.framing ?: return null
         val center = current.frameCenter ?: return null
-        return SavedFraming(center.rightAscensionHours * 15.0, center.declinationDegrees, framing.cameraAngleDegrees, framing.flipHorizontal, framing.flipVertical)
+        return SavedFraming(center.rightAscensionHours * 15.0, center.declinationDegrees, framing.cameraAngleDegrees)
     }
 
     private fun updateFraming(change: (Framing) -> Framing) = state.update { current ->
@@ -256,14 +250,21 @@ class FieldOfViewViewModel(
         internal fun markersFor(target: PhotometryTarget, stars: List<ComparisonStar>, image: SkyImage): List<FieldMarker> =
             photometryMarkers(target, stars, image.center, image.sizeDegrees / 2, image.sizeDegrees / 2)
 
-        /** The zoom stays as fitted to the setup; where the frame points, its angle and flips come from [saved]. */
+        /**
+         * The zoom stays as fitted to the setup and the flips as shown; where the frame points and
+         * its angle come from [saved].
+         */
         internal fun Framing.restoring(saved: SavedFraming, imageCenter: EquatorialPosition): Framing {
             val center = EquatorialPosition(saved.centerRaDegrees / 15.0, saved.centerDecDegrees)
             val offset = FieldOfViewMath.offsetOf(center, imageCenter) ?: SkyOffset(0.0, 0.0)
-            // The inverse of Framing.cameraAngleDegrees.
-            val mirrored = saved.flipHorizontal != saved.flipVertical
-            val rotation = ((if (mirrored) -saved.cameraAngleDegrees else saved.cameraAngleDegrees) - if (saved.flipVertical) 180.0 else 0.0).mod(360.0)
-            return keepingPointingOf(copy(frameOffset = offset, rotationDegrees = rotation, flipHorizontal = saved.flipHorizontal, flipVertical = saved.flipVertical))
+            // The inverse of Framing.cameraAngleDegrees, for the flips on screen.
+            val mirrored = flipHorizontal != flipVertical
+            val rotation = ((if (mirrored) -saved.cameraAngleDegrees else saved.cameraAngleDegrees) - if (flipVertical) 180.0 else 0.0).mod(360.0)
+            val half = imageSizeDegrees / 2
+            return copy(
+                frameOffset = SkyOffset(offset.eastDegrees.coerceIn(-half, half), offset.northDegrees.coerceIn(-half, half)),
+                rotationDegrees = rotation,
+            )
         }
 
         const val MIN_CONTRAST = 0f

@@ -142,7 +142,7 @@ class DatabaseMigrationTest {
         database = migrated
 
         assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
-        assertEquals(emptyList(), migrated.myListDao().observeAll().first())
+        assertEquals(emptyList(), migrated.objectPlanDao().observeAll().first(), "My list's table is replaced by object plans at 16")
     }
 
     @Test
@@ -222,7 +222,6 @@ class DatabaseMigrationTest {
         assertEquals(setOf("vsx136545", "vsx25269", "sa98"), dao.observeAddedIds().first().toSet(), "SA 98 shows once the index has fields")
         assertEquals(listOf(null, null), added.map { it.chartId }, "charts come again from the bucket")
         assertEquals(emptyList(), dao.observeComparisonStars("vsx25269").first())
-        assertEquals(listOf("vsx136545"), migrated.myListDao().observeAll().first().map { it.objectId }, "My list follows MP UMa to its index id")
     }
 
     @Test
@@ -240,6 +239,22 @@ class DatabaseMigrationTest {
         val saved = migrated.customObjectDao().observeAll().first().single()
         assertEquals("Rose Galaxy", saved.displayName)
         assertEquals(null, saved.frameArcmin, "saved before lookups gave a frame")
+    }
+
+    @Test
+    fun version15To16ReplacesMyListItemsWithEmptyObjectPlans() = runTest {
+        createDatabaseAtVersion(15) { db ->
+            db.execSQL("INSERT INTO my_list_items (name, objectId, addedAtEpochMillis) VALUES ('Whirlpool', 'm51', 1)")
+            db.execSQL("INSERT INTO hidden_objects (objectId, hiddenAtEpochMillis) VALUES ('m40', 1)")
+        }
+
+        val migrated = open()
+        database = migrated
+
+        assertEquals(emptyList(), migrated.objectPlanDao().observeAll().first(), "old items are dropped, not carried over")
+        assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
+        migrated.objectPlanDao().setBookmark("m51", 2)
+        assertEquals(listOf("m51"), migrated.objectPlanDao().observeAll().first().map { it.objectId })
     }
 
     private fun open(): AstroPlannerDatabase =

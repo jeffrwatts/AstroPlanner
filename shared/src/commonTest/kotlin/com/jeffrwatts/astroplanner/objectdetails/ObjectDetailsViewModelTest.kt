@@ -20,8 +20,8 @@ import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
 import com.jeffrwatts.astroplanner.hidden.data.FakeHiddenObjectRepository
-import com.jeffrwatts.astroplanner.mylist.data.FakeMyListRepository
-import com.jeffrwatts.astroplanner.mylist.data.SavedFraming
+import com.jeffrwatts.astroplanner.plans.data.FakeObjectPlanRepository
+import com.jeffrwatts.astroplanner.plans.data.SavedFraming
 import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
@@ -73,7 +73,7 @@ class ObjectDetailsViewModelTest {
     }
     }
     private val hidden = FakeHiddenObjectRepository()
-    private val myList = FakeMyListRepository()
+    private val plans = FakeObjectPlanRepository()
     private val equipment = FakeEquipmentRepository()
     private val at = Instant.parse("2025-01-02T08:00:00Z")
 
@@ -86,7 +86,7 @@ class ObjectDetailsViewModelTest {
     private val photometry = FakePhotometryRepository()
 
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, hidden, myList, equipment, ComputeObjectNightUseCase(), photometry, UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, hidden, plans, equipment, ComputeObjectNightUseCase(), photometry, UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
@@ -94,7 +94,7 @@ class ObjectDetailsViewModelTest {
         sites.selectSavedSite(sites.addSite(NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")))
 
     @Test
-    fun savingUnhidesAndAddsTheObjectUnderItsName() = runTest {
+    fun bookmarkingUnhidesTheObject() = runTest {
         hidden.hide("m42")
         val vm = newViewModel("m42")
 
@@ -103,11 +103,11 @@ class ObjectDetailsViewModelTest {
         val state = vm.uiState.value
         assertTrue(state.isOnMyList)
         assertFalse(state.isHidden)
-        assertEquals(listOf("Orion Nebula"), myList.items.value.map { it.name })
+        assertEquals(setOf("m42"), plans.observeBookmarkedIds().first())
     }
 
     @Test
-    fun aSavedObjectIsNotHiddenButCanBeRemovedFromTheList() = runTest {
+    fun aBookmarkedObjectIsNotHiddenButCanBeRemovedFromTheList() = runTest {
         val vm = newViewModel("m42")
         vm.saveToMyList()
 
@@ -116,66 +116,53 @@ class ObjectDetailsViewModelTest {
 
         vm.removeFromMyList()
         assertFalse(vm.uiState.value.isOnMyList)
-        assertTrue(myList.items.value.isEmpty())
+        assertTrue(plans.plans.value.isEmpty())
     }
 
     @Test
-    fun removingTakesTheFramingAlongAndUndoPutsItBack() = runTest {
-        myList.saveFraming("m42", "Orion Nebula", SavedFraming(83.8, -5.4, 30.0), null)
+    fun removingTheBookmarkKeepsTheFramingAndUndoRestoresTheDate() = runTest {
+        plans.saveFraming("m42", SavedFraming(83.8, -5.4, 30.0), null)
         val vm = newViewModel("m42")
+        vm.saveToMyList()
+        val bookmarkedAt = plans.plans.value.getValue("m42").bookmarkedAt
         assertTrue(vm.uiState.value.hasFraming)
 
         vm.removeFromMyList()
         assertTrue(vm.uiState.value.removedFromMyList)
-        assertTrue(myList.items.value.isEmpty())
+        assertFalse(vm.uiState.value.isOnMyList)
+        assertTrue(vm.uiState.value.hasFraming, "the framing does not depend on the bookmark")
 
         vm.undoRemoveFromMyList()
         assertFalse(vm.uiState.value.removedFromMyList)
-        assertTrue(vm.uiState.value.hasFraming)
-        assertEquals(30.0, myList.items.value.single().framing?.cameraAngleDegrees)
-    }
-
-    @Test
-    fun aNameAlreadyUsedByAnotherItemFallsBackToTheDesignation() = runTest {
-        myList.saveFraming("ngc2246", "Rosette Nebula", SavedFraming(98.0, 5.0, 0.0), null)
-        val vm = newViewModel("ngc2237")
-
-        vm.saveToMyList()
-
         assertTrue(vm.uiState.value.isOnMyList)
-        assertEquals("Rosette Nebula (NGC 2237)", myList.items.value.first { it.objectId == "ngc2237" }.name)
+        assertEquals(bookmarkedAt, plans.plans.value.getValue("m42").bookmarkedAt)
     }
 
     @Test
-    fun theSavedObjectsSetupCanBeChosenAndCleared() = runTest {
+    fun aSetupCanBeChosenAndClearedWithoutABookmark() = runTest {
         val seestar = equipment.addSetup(NewEquipmentSetup("Seestar", "S50", 250.0, 1.0, "IMX462", 2.9, 1920, 1080))
         val vm = newViewModel("m42")
         assertEquals(listOf(SetupOption(seestar, "Seestar")), vm.uiState.value.equipmentSetups)
 
         vm.setEquipment(seestar)
-        assertNull(vm.uiState.value.equipmentSetupId, "not saved yet, so there is nothing to set")
-
-        vm.saveToMyList()
-        vm.setEquipment(seestar)
         assertEquals(seestar, vm.uiState.value.equipmentSetupId)
+        assertFalse(vm.uiState.value.isOnMyList)
 
         vm.setEquipment(null)
         assertNull(vm.uiState.value.equipmentSetupId)
+        assertTrue(plans.plans.value.isEmpty(), "a plan with nothing in it is not kept")
     }
 
     @Test
-    fun theSavedObjectCanBeRenamedToAFreeName() = runTest {
-        myList.saveFraming("m51", "Whirlpool framing", SavedFraming(202.5, 47.2, 0.0), null)
-        val vm = newViewModel("m42")
-        vm.saveToMyList()
+    fun deletingASavedObjectForgetsItsPlan() = runTest {
+        val id = "custom-arp-274"
+        catalog.objects.value += DeepSkyObject(id, "Arp 274", 14.659, 5.36, ObjectType.GALAXY, "Interacting galaxies", "Virgo", "Vir", isCustom = true)
+        plans.bookmark(id)
+        val vm = newViewModel(id)
 
-        vm.rename("whirlpool FRAMING")
-        assertEquals(com.jeffrwatts.astroplanner.mylist.NameProblem.TAKEN, vm.uiState.value.nameProblem)
-        assertEquals("Orion Nebula", vm.uiState.value.myListName)
+        vm.remove()
 
-        vm.rename("  M42 wide  ")
-        assertNull(vm.uiState.value.nameProblem)
-        assertEquals("M42 wide", vm.uiState.value.myListName)
+        assertTrue(plans.plans.value.isEmpty())
     }
 
     @Test
