@@ -184,18 +184,14 @@ class FieldOfViewViewModel(
         updateFraming { it.panBy(panX, panY, viewWidthPixels).zoomBy(zoom).rotateBy(rotationDegrees) }
     }
 
-    fun flipHorizontal() = updateFraming { it.copy(flipHorizontal = !it.flipHorizontal) }
-
-    fun flipVertical() = updateFraming { it.copy(flipVertical = !it.flipVertical) }
-
     /**
      * Frame back on the object, unturned, zoomed to fit the frame, and the saved framing forgotten,
-     * so the object opens this way next time too. Flips are kept: they are how the picture is shown.
+     * so the object opens this way next time too.
      */
     fun resetView() {
         updateFraming { current ->
             val width = state.value.activeSetup?.fieldOfView?.widthDegrees ?: current.imageSizeDegrees
-            Framing.fitting(width, current.imageSizeDegrees).copy(flipHorizontal = current.flipHorizontal, flipVertical = current.flipVertical)
+            Framing.fitting(width, current.imageSizeDegrees)
         }
         viewModelScope.launch { plans.clearFraming(objectId) }
     }
@@ -251,19 +247,15 @@ class FieldOfViewViewModel(
             photometryMarkers(target, stars, image.center, image.sizeDegrees / 2, image.sizeDegrees / 2)
 
         /**
-         * The zoom stays as fitted to the setup and the flips as shown; where the frame points and
-         * its angle come from [saved].
+         * The zoom stays as fitted to the setup; where the frame points and its angle come from [saved].
          */
         internal fun Framing.restoring(saved: SavedFraming, imageCenter: EquatorialPosition): Framing {
             val center = EquatorialPosition(saved.centerRaDegrees / 15.0, saved.centerDecDegrees)
             val offset = FieldOfViewMath.offsetOf(center, imageCenter) ?: SkyOffset(0.0, 0.0)
-            // The inverse of Framing.cameraAngleDegrees, for the flips on screen.
-            val mirrored = flipHorizontal != flipVertical
-            val rotation = ((if (mirrored) -saved.cameraAngleDegrees else saved.cameraAngleDegrees) - if (flipVertical) 180.0 else 0.0).mod(360.0)
             val half = imageSizeDegrees / 2
             return copy(
                 frameOffset = SkyOffset(offset.eastDegrees.coerceIn(-half, half), offset.northDegrees.coerceIn(-half, half)),
-                rotationDegrees = rotation,
+                rotationDegrees = saved.cameraAngleDegrees.mod(360.0),
             )
         }
 

@@ -14,18 +14,15 @@ import kotlin.math.sin
  * - [frameOffset]: where the frame's centre is on the image, from the image centre (tangent plane).
  * - [rotationDegrees]: the image's clockwise turn on screen.
  * - [viewWidthDegrees]: how much sky the view's width shows (the zoom).
- * - Flips mirror the image, as a star diagonal or a camera's readout direction can.
  *
- * Screen coordinates are pixels with x to the right and y down. Unflipped and unturned, the
- * image has north up and east left, as seen on the sky.
+ * Screen coordinates are pixels with x to the right and y down. Unturned, the image has north up
+ * and east left, as seen on the sky.
  */
 data class Framing(
     val imageSizeDegrees: Double,
     val viewWidthDegrees: Double,
     val frameOffset: SkyOffset = SkyOffset(0.0, 0.0),
     val rotationDegrees: Double = 0.0,
-    val flipHorizontal: Boolean = false,
-    val flipVertical: Boolean = false,
 ) {
     fun pixelsPerDegree(viewWidthPixels: Float): Double = viewWidthPixels / viewWidthDegrees
 
@@ -35,7 +32,7 @@ data class Framing(
      */
     fun panBy(dx: Float, dy: Float, viewWidthPixels: Float): Framing {
         val scale = pixelsPerDegree(viewWidthPixels)
-        val (x, y) = unflip(rotate(dx / scale, dy / scale, -rotationDegrees))
+        val (x, y) = rotate(dx / scale, dy / scale, -rotationDegrees)
         val half = imageSizeDegrees / 2
         return copy(
             frameOffset = SkyOffset(
@@ -55,23 +52,18 @@ data class Framing(
      * The camera's position angle: the direction of the frame's top edge on the sky, from north
      * through east, 0–360°. This is the angle to set in capture software.
      */
-    val cameraAngleDegrees: Double
-        get() {
-            val base = rotationDegrees + if (flipVertical) 180.0 else 0.0
-            val mirrored = flipHorizontal != flipVertical
-            return (if (mirrored) -base else base).mod(360.0)
-        }
+    val cameraAngleDegrees: Double get() = rotationDegrees.mod(360.0)
 
     /** Unit vector pointing north on screen, for the N/E marker. */
-    val northOnScreen: Pair<Double, Double> get() = rotate(flip(0.0, -1.0), rotationDegrees)
+    val northOnScreen: Pair<Double, Double> get() = rotate(0.0, -1.0, rotationDegrees)
 
     /** Unit vector pointing east on screen. */
-    val eastOnScreen: Pair<Double, Double> get() = rotate(flip(-1.0, 0.0), rotationDegrees)
+    val eastOnScreen: Pair<Double, Double> get() = rotate(-1.0, 0.0, rotationDegrees)
 
     /** Where the image's centre is on screen, relative to the view's centre, in pixels. */
     fun imageCenterOnScreen(viewWidthPixels: Float): Pair<Double, Double> {
         val scale = pixelsPerDegree(viewWidthPixels)
-        val (x, y) = rotate(flip(frameOffset.eastDegrees, frameOffset.northDegrees), rotationDegrees)
+        val (x, y) = rotate(frameOffset.eastDegrees, frameOffset.northDegrees, rotationDegrees)
         return x * scale to y * scale
     }
 
@@ -81,12 +73,12 @@ data class Framing(
      */
     fun screenPositionOf(offset: SkyOffset, viewWidthPixels: Float): Pair<Double, Double> {
         val scale = pixelsPerDegree(viewWidthPixels)
-        val (x, y) = rotate(flip(frameOffset.eastDegrees - offset.eastDegrees, frameOffset.northDegrees - offset.northDegrees), rotationDegrees)
+        val (x, y) = rotate(frameOffset.eastDegrees - offset.eastDegrees, frameOffset.northDegrees - offset.northDegrees, rotationDegrees)
         return x * scale to y * scale
     }
 
     /**
-     * This framing pointed, turned and flipped as [other] is: the same sky under the frame, on an
+     * This framing pointed and turned as [other] is: the same sky under the frame, on an
      * image of either size, since both are centred on the object.
      */
     fun keepingPointingOf(other: Framing): Framing {
@@ -94,17 +86,11 @@ data class Framing(
         return copy(
             frameOffset = SkyOffset(other.frameOffset.eastDegrees.coerceIn(-half, half), other.frameOffset.northDegrees.coerceIn(-half, half)),
             rotationDegrees = other.rotationDegrees,
-            flipHorizontal = other.flipHorizontal,
-            flipVertical = other.flipVertical,
         )
     }
 
     /** The sky position under the frame's centre. */
     fun frameCenter(imageCenter: EquatorialPosition): EquatorialPosition = FieldOfViewMath.positionAt(frameOffset, imageCenter)
-
-    private fun flip(x: Double, y: Double) = (if (flipHorizontal) -x else x) to (if (flipVertical) -y else y)
-
-    private fun unflip(v: Pair<Double, Double>) = flip(v.first, v.second)
 
     companion object {
         /** Closer than this, the 5° survey image's pixels start to show. */
@@ -122,4 +108,3 @@ private fun rotate(x: Double, y: Double, degrees: Double): Pair<Double, Double> 
     return (x * cos(a) - y * sin(a)) to (x * sin(a) + y * cos(a))
 }
 
-private fun rotate(v: Pair<Double, Double>, degrees: Double): Pair<Double, Double> = rotate(v.first, v.second, degrees)

@@ -3,10 +3,10 @@ import SwiftUI
 import UIKit
 
 /// A survey image under the active setup's camera frame (ADR 0018): drag to move, pinch to zoom,
-/// twist to rotate, with flips, reset, contrast, and the frame's centre and camera angle.
+/// twist to rotate, with save, reset, contrast, and the frame's centre and camera angle.
 /// Gestures go to the shared ViewModel, which owns the framing; nothing here fetches.
 ///
-/// An object with a saved framing opens on it; Save framing stores where the frame points and the
+/// An object with a saved framing opens on it; Save stores where the frame points and the
 /// setup, without bookmarking the object, and Reset goes back to the default framing (ADR 0029).
 struct FieldOfViewView: View {
     let objectId: String
@@ -35,13 +35,6 @@ struct FieldOfViewView: View {
         }
         .navigationTitle(state?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let state, state.framing != nil, state.image != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save framing") { viewModel.save() }
-                }
-            }
-        }
         .overlay(alignment: .bottom) {
             if savedNotice {
                 Text("Framing saved")
@@ -70,7 +63,7 @@ struct FieldOfViewView: View {
     }
 }
 
-/// The image moved, turned, flipped and scaled by the framing, under the fixed frame, with the
+/// The image moved, turned and scaled by the framing, under the fixed frame, with the
 /// N/E compass. The sky's grey level is measured once per image for the contrast slider.
 private struct SkyView: View {
     let state: FieldOfViewUiState
@@ -101,7 +94,6 @@ private struct SkyView: View {
                         // out = in × gain + offset: contrast scales about 0.5, brightness then shifts.
                         .contrast(mapping.gain)
                         .brightness(mapping.offset + 0.5 * mapping.gain - 0.5)
-                        .scaleEffect(x: framing.flipHorizontal ? -1 : 1, y: framing.flipVertical ? -1 : 1)
                         .rotationEffect(.degrees(framing.rotationDegrees))
                         .offset(x: (center.first as? Double) ?? 0, y: (center.second as? Double) ?? 0)
                 } else if failed {
@@ -204,7 +196,7 @@ nonisolated private func skyBackground(_ image: UIImage) -> Double? {
     return FieldContrast.shared.backgroundLevel(histogram: histogram.map { KotlinInt(value: Int32($0)) })?.doubleValue
 }
 
-/// The markers where the framing puts their sky, upright however the image is turned or flipped.
+/// The markers where the framing puts their sky, upright however the image is turned.
 private struct Markers: View {
     let markers: [FieldMarker]
     let framing: Framing
@@ -265,11 +257,9 @@ private struct Controls: View {
                 Text("Centre RA \(CoordinatesKt.formatRightAscension(hours: c.rightAscensionHours)) · Dec \(CoordinatesKt.formatDeclination(degrees: c.declinationDegrees))")
             }
             Text("Camera angle \(Int(framing.cameraAngleDegrees.rounded()) % 360)° (from north through east)")
+            // Save keeps where the frame points and its angle for this object; Reset goes back to the default.
             HStack {
-                Toggle("Flip left–right", isOn: Binding(get: { framing.flipHorizontal }, set: { _ in viewModel.flipHorizontal() }))
-                    .toggleStyle(.button)
-                Toggle("Flip top–bottom", isOn: Binding(get: { framing.flipVertical }, set: { _ in viewModel.flipVertical() }))
-                    .toggleStyle(.button)
+                Button("Save") { viewModel.save() }.buttonStyle(.borderedProminent)
                 Button("Reset") { viewModel.resetView() }.buttonStyle(.bordered)
             }
             if !state.markers.isEmpty {
