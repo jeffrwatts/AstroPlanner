@@ -103,7 +103,7 @@ class ObjectDetailsViewModelTest {
         val state = vm.uiState.value
         assertTrue(state.isOnMyList)
         assertFalse(state.isHidden)
-        assertEquals(setOf("m42"), plans.observeBookmarkedIds().first())
+        assertTrue(plans.plans.value.getValue("m42").isBookmarked)
     }
 
     @Test
@@ -125,12 +125,11 @@ class ObjectDetailsViewModelTest {
         val vm = newViewModel("m42")
         vm.saveToMyList()
         val bookmarkedAt = plans.plans.value.getValue("m42").bookmarkedAt
-        assertTrue(vm.uiState.value.hasFraming)
 
         vm.removeFromMyList()
         assertTrue(vm.uiState.value.removedFromMyList)
         assertFalse(vm.uiState.value.isOnMyList)
-        assertTrue(vm.uiState.value.hasFraming, "the framing does not depend on the bookmark")
+        assertEquals(30.0, plans.plans.value.getValue("m42").framing?.cameraAngleDegrees, "the framing does not depend on the bookmark")
 
         vm.undoRemoveFromMyList()
         assertFalse(vm.uiState.value.removedFromMyList)

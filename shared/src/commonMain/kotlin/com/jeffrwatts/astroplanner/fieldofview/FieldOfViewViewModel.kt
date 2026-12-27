@@ -42,7 +42,7 @@ data class FieldOfViewUiState(
     val frameCenter: EquatorialPosition? = null,
     /**
      * How far the device darkens the survey's sky background: 0 shows the image as served, 1
-     * darkens it almost to black. The served image is flat grey, so it opens part way.
+     * darkens it almost to black. It opens part way.
      */
     val contrast: Float = FieldOfViewViewModel.DEFAULT_CONTRAST,
     /** The object is not a catalog deep-sky object (or was removed by a refresh). */

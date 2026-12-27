@@ -93,8 +93,6 @@ data class ObjectDetailsUiState(
     val isHidden: Boolean = false,
     /** The object is bookmarked on My list (ADR 0029). The screen offers Remove from list instead of Hide. */
     val isOnMyList: Boolean = false,
-    /** Its plan has a framing; the field of view opens on it. */
-    val hasFraming: Boolean = false,
     /** The object was just taken off My list; the screen offers Undo, then calls `removalShown`. */
     val removedFromMyList: Boolean = false,
     /** The setup chosen for the object, bookmarked or not; null for none. */
@@ -234,7 +232,6 @@ class ObjectDetailsViewModel(
             isJupiter = body?.first == SolarSystemBody.JUPITER,
             isHidden = curation.isHidden,
             isOnMyList = curation.plan?.isBookmarked == true,
-            hasFraming = curation.plan?.framing != null,
             equipmentSetupId = curation.plan?.equipmentSetupId,
             equipmentSetups = curation.setups.map { SetupOption(it.id, it.name) },
             // Photometry targets are measured, not imaged for show: an AstroBin search has nothing to offer.

@@ -57,7 +57,6 @@ data class JupiterUiState(
      */
     val redSpotFromCentralMeridianDegrees: Double? = null,
     val jupiterAltitudeDegrees: Double? = null,
-    val sunAltitudeDegrees: Double? = null,
     /** 0 (night sky) to 1 (daylight); see [JupiterDisplay.daylight]. */
     val daylight: Float = 0f,
     val isDaytime: Boolean = false,
@@ -124,7 +123,6 @@ class JupiterViewModel(
             view = view,
             redSpotFromCentralMeridianDegrees = ((view.centralMeridianSystemII - spot.longitudeAt(at) + 540.0) % 360.0 + 360.0) % 360.0 - 180.0,
             jupiterAltitudeDegrees = jupiterAltitude,
-            sunAltitudeDegrees = sunAltitude,
             daylight = JupiterDisplay.daylight(sunAltitude),
             isDaytime = sunAltitude > 0,
             isJupiterBelowHorizon = jupiterAltitude < 0,

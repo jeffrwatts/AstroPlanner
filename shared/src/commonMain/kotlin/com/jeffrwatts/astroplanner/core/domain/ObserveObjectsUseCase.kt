@@ -28,8 +28,8 @@ class ObserveObjectsUseCase(
         }
 
     /**
-     * The same, plus [id] when it is a star of the variable list not yet added (backend ADR 0008), so a
-     * search result opens like any other object without the whole list joining every screen.
+     * The same, plus [id] when it is an entry of the photometry index not yet added (ADR 0032), so a
+     * search result opens like any other object without the whole index joining every screen.
      */
     operator fun invoke(id: String): Flow<List<DeepSkyObject>> =
         combine(invoke(), photometry.observeTarget(id)) { objects, target ->

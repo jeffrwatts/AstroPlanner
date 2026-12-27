@@ -38,8 +38,7 @@ data class FieldOfView(
  * An offset on the sky from a centre, in degrees, on the plane tangent to the sky at that centre:
  * [eastDegrees] towards increasing right ascension, [northDegrees] towards the north celestial
  * pole. Small offsets are ordinary angular distances; larger ones follow the gnomonic (TAN)
- * projection, the one survey images such as SkyView's use, so an offset maps linearly to pixels
- * in such an image.
+ * projection that survey images use, so an offset maps linearly to pixels in such an image.
  */
 data class SkyOffset(val eastDegrees: Double, val northDegrees: Double)
 

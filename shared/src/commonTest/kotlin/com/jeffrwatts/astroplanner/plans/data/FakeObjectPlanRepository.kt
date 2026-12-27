@@ -12,8 +12,6 @@ class FakeObjectPlanRepository : ObjectPlanRepository {
 
     override fun observePlans(): Flow<List<ObjectPlan>> = plans.map { it.values.toList() }
 
-    override fun observeBookmarkedIds(): Flow<Set<String>> = plans.map { all -> all.values.filter { it.isBookmarked }.mapTo(HashSet()) { it.objectId } }
-
     override suspend fun bookmark(objectId: String, at: Instant?) =
         change(objectId) { it.copy(bookmarkedAt = at ?: Instant.fromEpochSeconds(1_700_000_000 + tick++)) }
 

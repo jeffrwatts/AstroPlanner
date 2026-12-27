@@ -36,9 +36,6 @@ interface ObjectPlanRepository {
     /** Every object with a bookmark, a setup or a framing. */
     fun observePlans(): Flow<List<ObjectPlan>>
 
-    /** The ids of bookmarked objects, for marking them in other lists. */
-    fun observeBookmarkedIds(): Flow<Set<String>>
-
     /** Puts the object on My list, dated [at]; Undo passes the original date back. */
     suspend fun bookmark(objectId: String, at: Instant? = null)
 
@@ -64,9 +61,6 @@ internal class DefaultObjectPlanRepository(
 ) : ObjectPlanRepository {
 
     override fun observePlans(): Flow<List<ObjectPlan>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
-
-    override fun observeBookmarkedIds(): Flow<Set<String>> =
-        dao.observeAll().map { rows -> rows.filter { it.bookmarkedAtEpochMillis != null }.mapTo(HashSet()) { it.objectId } }
 
     override suspend fun bookmark(objectId: String, at: Instant?) =
         dao.setBookmark(objectId, (at ?: clock.now()).toEpochMilliseconds())

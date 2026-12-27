@@ -8,7 +8,7 @@ data class Stretch(val blackPoint: Double, val gain: Double) {
 
 /**
  * Contrast stretch for survey images whose sky background sits at a different grey level in each
- * field (SkyView's log scaling depends on the image's own range of values).
+ * field, so the background is measured per image.
  */
 object ImageStretch {
     /**
@@ -17,7 +17,7 @@ object ImageStretch {
      */
     const val TARGET_BACKGROUND = 27.5
 
-    /** Backgrounds at or above this are "bright sky" (SkyView, Carina): the black point alone is enough. */
+    /** Backgrounds at or above this are "bright sky" (Carina, say): the black point alone is enough. */
     const val BRIGHT_BACKGROUND = 100.0
 
     /**
