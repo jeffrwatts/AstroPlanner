@@ -8,7 +8,7 @@
 Until now the app had one back stack with Sky Tonight at its root. Settings and Polar alignment
 were icons in Sky Tonight's top bar; every other screen was pushed from there (ADRs 0014, 0020).
 
-My list (saved objects and framings, ADR to follow) is a second main screen, not a step down from
+My list (bookmarked objects, ADR 0029) is a second main screen, not a step down from
 Sky Tonight, and photometry is planned as another. A single stack would make them detours from
 Sky Tonight and lose their place each time the user went back.
 

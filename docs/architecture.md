@@ -1,9 +1,9 @@
 # Architecture
 
 AstroPlanner follows Google's guide to app architecture: a UI layer, a domain layer where logic is
-worth isolating, and a data layer, with unidirectional data flow. Everything below the Compose
-screens lives in Kotlin Multiplatform modules (`:shared`, `:astro`), so the iOS app (`iosApp/`,
-ADR 0020) only adds SwiftUI screens and the platform data sources.
+worth isolating, and a data layer, with unidirectional data flow. Everything below the screens
+lives in Kotlin Multiplatform modules (`:shared`, `:astro`): the Android app adds Compose screens,
+the iOS app (`iosApp/`, ADR 0020) SwiftUI screens, and each adds its platform data sources.
 
 ![AstroPlanner client architecture](images/architecture.svg)
 
@@ -20,16 +20,20 @@ lists the parts of a typical networked app that are deliberately absent.
 
 ### Navigator
 
-`AstroPlannerNavigation` (Navigation 3, ADR 0014) owns the back stack: a list of `@Serializable`
-keys saved across process death.
+`AstroPlannerNavigation` (Navigation 3, ADR 0014) owns four tabs, Tonight, My list, Photometry
+and Alignment, each with its own back stack: a list of `@Serializable` keys saved across process
+death. Tapping the selected tab again pops its stack to the first screen.
 
 | Key | Screen |
 |-----|--------|
-| `SkyTonightKey` | Start screen |
-| `ObjectDetailsKey(objectId, timeEpochMillis)` | Details of one object, for the time Sky Tonight showed |
+| `SkyTonightKey` | Tonight tab: the catalog's objects up tonight |
+| `MyListKey` | My list tab: the bookmarked objects (ADR 0029) |
+| `PhotometryKey` | Photometry tab: variable stars and standard fields the user added (ADR 0032) |
+| `PolarAlignmentKey` | Alignment tab: rough polar alignment and the Polaris clock |
+| `ObjectDetailsKey(objectId, timeEpochMillis)` | Details of one object, for the time the list showed |
 | `FieldOfViewKey(objectId)` | Camera framing over a survey image |
 | `JupiterKey(timeEpochMillis)` | Jupiter's moons, shadows and Red Spot through a night (from Jupiter's details screen) |
-| `PolarAlignmentKey` | Rough polar alignment and the Polaris clock |
+| `AddObjectKey(query, timeEpochMillis)` | Looking up a name outside the catalog and saving it (ADR 0024) |
 | `SettingsKey` | Sites, equipment and observing preferences |
 
 Each entry gets its own `ViewModelStore`, so a screen's ViewModel is cleared when the screen is
@@ -45,11 +49,14 @@ previewed and tested with any state.
 
 | Screen (`:androidApp`) | ViewModel (`:shared`) | Reads from | What the screen shows |
 |---|---|---|---|
-| Sky Tonight | `SkyTonightViewModel` | DeepSkyObject, ObjectImage and Site repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers; date steps, Tonight/Live chip, the Moon, the dusk-to-dawn slider; pull to refresh |
-| Object Details | `ObjectDetailsViewModel` | DeepSkyObject, ObjectImage, Site and ObservingPreferences repositories; `ComputeObjectNightUseCase` | Photo (or a drawn picture by type), coordinates, the night, the Moon, the transit, the altitude chart; `FullscreenChart` in landscape marks the meridian and minimum-altitude crossings |
-| Field of View | `FieldOfViewViewModel` | DeepSkyObject and Equipment repositories; `SkyImageSource` | A survey image under the active setup's camera frame, with pan, pinch, twist, flips and contrast (ADR 0018) |
+| Tonight | `SkyTonightViewModel` | DeepSkyObject, ObjectImage, Photometry, Site, HiddenObject and PlanningTime repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers; date steps, Tonight/Live chip, the Moon, the dusk-to-dawn slider; swipe to hide (ADR 0027); pull to refresh |
+| My list | `MyListViewModel` | ObjectPlan, ObjectImage, Equipment, Site and PlanningTime repositories; `ObserveObjectsUseCase`, `ComputeSkyTonightUseCase` | The bookmarked objects with their pictures and setups, where they are at the time shown, the same header as Tonight; swipe to remove with Undo (ADR 0029) |
+| Photometry | `PhotometryViewModel` | Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | The variable stars and standard fields the user added, where they are at the time shown; a search of the index to add stars; the standard-fields browser; stars still being prepared (ADR 0031, 0032, 0033) |
+| Object Details | `ObjectDetailsViewModel` | DeepSkyObject, ObjectImage, Site, ObservingPreferences, HiddenObject, ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`, `ComputeObjectNightUseCase` | Photo (or a survey picture, or a drawn picture by type), coordinates, the night, the Moon, the transit, the altitude chart, bookmark and setup; a photometry target's predicted events, chart and comparison stars (ADR 0031); `FullscreenChart` in landscape marks the meridian and minimum-altitude crossings |
+| Field of View | `FieldOfViewViewModel` | ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`; `SkyImageSource` | A survey image under the object's setup's camera frame, with pan, pinch, twist and contrast, comparison-star labels for photometry targets, and Save and Reset for the object's framing (ADR 0018, ADR 0029) |
 | Jupiter | `JupiterViewModel` | Site, ObservingPreferences and RedSpot repositories; `ComputeJupiterNightUseCase` | Jupiter drawn north up, east left, with moons, shadows and the Red Spot at the time shown; dusk-to-dawn slider; the night's events, tap to jump to one (ADR 0022) |
 | Polar Alignment | `PolarAlignmentViewModel` | Site and Pointing repositories | Point north: camera preview, pole and Polaris markers, turn/raise guidance. Polaris clock: Polaris's position on a 12-hour dial (ADR 0019) |
+| Add Object | `AddObjectViewModel` | ObjectLookup and DeepSkyObject repositories | A lookup by name outside the catalog, run on a button, never per keystroke; Save adds the object to the catalog's saved objects (ADR 0024) |
 | Settings | `SettingsViewModel` | Site, Equipment and ObservingPreferences repositories | Sites with the add-site form, equipment setups with their field of view, the minimum-altitude stepper |
 
 ViewModels combine their repositories' flows (and a clock, where time moves) with `combine`, run
@@ -58,13 +65,14 @@ heavy calculation on a background dispatcher (`flowOn`), and expose the result w
 
 ### Image loader and camera preview
 
-- **Image loader:** Coil, configured once in `AstroPlannerApplication` with memory and disk caches,
+- **Image loader:** on Android, Coil, configured once in `AstroPlannerApplication` with memory and disk caches,
   an OkHttp client that allows a minute to read, and a User-Agent naming the app. It loads object
   photos from Cloudinary and survey images from the sky image bucket straight into the screens. A
   picture not made yet answers 404; the screen says so and tries again with backoff while it
   shows (ADR 0033). No image
-  bytes pass through the data layer: repositories hand the UI URLs.
-- **Camera preview:** a CameraX `PreviewView`, bound to the screen's lifecycle, under the polar
+  bytes pass through the data layer: repositories hand the UI URLs. iOS loads the same URLs with
+  its own `RemoteImage` view.
+- **Camera preview:** on Android, a CameraX `PreviewView`; on iOS, an AVFoundation preview layer; bound to the screen's lifecycle, under the polar
   alignment overlay. It is UI only; the pointing direction comes from the motion sensors through
   the data layer.
 
@@ -81,15 +89,18 @@ keeps a `ScreenScope` in `@State`; it asks `ScreenViewModels` (`:shared`, iosMai
 ViewModels and clears them when SwiftUI releases the screen. The screen follows
 `viewModel.uiState` with `for await` in a `.task`, through SKIE's Swift flows, and calls the
 ViewModel's functions for events, so data and events flow as on Android. Navigation is a
-`NavigationStack`. Today it has one plain Sky Tonight screen; the rest follow.
+`TabView` with the same four tabs, each a `NavigationStack`, and every screen exists on both
+platforms.
 
 ## Dependency injection
 
 Koin builds the graph from modules in `:shared/di` (ADR 0007): one module per kind of data
-(`deepSkyModule`, `imageModule`, `siteModule`, `equipmentModule`, `preferencesModule`,
-`alignmentModule`, `skyImageModule`), `skyTonightModule` for the use cases, and `viewModelModule`.
-`platformModule` is the only per-OS module: the HTTP engine, the database builder, and the
-location, orientation and declination data sources. Production classes use constructor injection
+(`deepSkyModule`, `lookupModule`, `imageModule`, `jupiterModule`, `siteModule`, `equipmentModule`,
+`preferencesModule`, `hiddenModule`, `plansModule`, `photometryModule`, `alignmentModule`,
+`skyImageModule`), `coreModule` for the HTTP client and the database, `skyTonightModule` for the
+night use cases, and `viewModelModule`. `platformModule` is the only per-OS module: the HTTP
+engine, the App Check token source, the database builder, and the location, orientation and
+declination data sources. Production classes use constructor injection
 and never reference Koin, so tests build them directly with fakes. `AstroPlannerApplication`
 starts Koin on Android, and `KoinGraphTest` resolves every ViewModel to catch missing bindings.
 
@@ -101,6 +112,8 @@ cases are pure and synchronous; the ViewModel chooses the thread.
 | Class | Role |
 |-------|------|
 | `ComputeSkyTonightUseCase` | Deep-sky objects + location + instant → `SkyTonight`: the night, the Moon, and each object's position, the night's transit and next rise or set |
+| `ComputeJupiterNightUseCase` | Location + time + Red Spot position → the night's moon, shadow and Red Spot events, each marked when Jupiter is too low to observe it (ADR 0022) |
+| `ObserveObjectsUseCase` | The catalog's objects plus the user's photometry targets as one list, so a variable star opens in Details and Field of View like any object |
 | `ComputeObjectNightUseCase` | One target + location + instant + minimum altitude → `ObjectNight`: the night, the Moon, position, transit with altitude, rise and set, object and Moon altitudes every 10 minutes for the chart (ADR 0016), and the times the object crosses the minimum altitude (bisected between samples) |
 | `Nights`, `SolarSystemObjects` | Shared rules: which night a time belongs to, the Moon for a night, the transit that belongs to a night (so both screens show the same one), and the Moon and planets with their ids |
 
@@ -145,12 +158,16 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 |---|---|---|---|
 | `DeepSkyObjectRepository` (`OfflineFirst…`) | `deep_sky_objects` and `custom_objects` tables | `KtorDeepSkyObjectNetworkDataSource` → `catalog/v2/catalog.json` | `refresh()` writes the feed into the catalog table and returns a `RefreshResult`; reads join the catalog with the user's saved objects, which a refresh never touches (ADR 0024) |
 | `ObjectLookupRepository` | none (asks each time) | `KtorObjectLookupNetworkDataSource` → lookup service, with a token from `AppCheckTokenSource` | Looks up a name outside the catalog; maps every reply and failure to a `LookupResult`. The service caches for everyone, so the phone doesn't (ADR 0024). Each request carries an App Check token when one can be had (ADR 0025) |
+| `PhotometryRepository` (`OfflineFirst…`) | photometry tables (index, added targets, comparison stars) | `KtorPhotometryNetworkDataSource` → `photometry/v1/` in the bucket; `KtorPreparationNetworkDataSource` → lookup service | The searchable index, refreshed weekly; a target's chart and comparison stars fetched when it is added. A star not prepared yet is asked for with `POST /v1/prepare/{id}` and fetched again while it is pending (ADR 0032, ADR 0033) |
 | `ObjectImageRepository` (`OfflineFirst…`) | `object_images` table | `KtorImageManifestNetworkDataSource` → `images.json` | Picks one photo per object; stores photo and thumbnail URLs only. Objects without a photo get a survey picture framed to their size instead (`thumbnailsWithSurveyPictures`, `framedPictureUrl`), built from the catalog's `frameArcmin` with no extra table |
 | `RedSpotRepository` (`OfflineFirst…`) | `red_spot` table (one row) | `KtorJupiterFeedNetworkDataSource` → `jupiter.json` | The Great Red Spot's System II longitude, epoch and drift; the built-in default until the first fetch, the stored value kept on a failed one (ADR 0022) |
 | `SiteRepository` | `observing_sites` and `site_settings` tables | `FusedDeviceLocationDataSource` | The active site is a saved site or the device location; the last fix is stored with the device's time zone (ADR 0013) |
 | `EquipmentRepository` | `equipment_setups` and `equipment_settings` tables | none | Preset setups inserted on install; the active setup is the selected one, else the first (ADR 0017) |
+| `ObjectPlanRepository` | `object_plans` table | none | Per object, independently: a bookmark (My list), an equipment setup and a saved framing (centre and camera angle); a row goes when all three are empty (ADR 0029) |
+| `HiddenObjectRepository` | `hidden_objects` table | none | Objects the user hid from Tonight (ADR 0027) |
 | `ObservingPreferencesRepository` | `observing_preferences` table | none | The minimum imaging altitude, 30° until changed, kept within 0–80° |
 | `PointingRepository` | none (a live stream) | `AndroidDeviceOrientationDataSource`, `AndroidMagneticDeclinationDataSource` | Rotation matrix → camera direction → smoothing → true azimuth via the site's magnetic declination (ADR 0019) |
+| `PlanningTimeRepository` | memory | none | The date and time the lists show, shared by Tonight, My list and Photometry; not kept across launches |
 | `SkyImageSource` | none | none | Builds the URL of the precomputed survey image around a position in the sky image bucket, 5° for long focal lengths or 10° for short ones (`fieldDegreesFor`); Coil fetches it (ADR 0018) |
 
 Models are mapped at each boundary (`NetworkDeepSkyObject → DeepSkyObjectEntity →
@@ -170,6 +187,14 @@ observe the database, so the app works offline with whatever it last fetched.
 | 4 | Equipment setups and the selection, with the preset setups (automatic migration) |
 | 5 | Observing preferences: one row, absent until the user changes a preference (automatic migration) |
 | 6 | The Great Red Spot's position: one row, absent until the first fetch (automatic migration) |
+| 7 | Objects the user looked up and saved (automatic migration) |
+| 8 | Catalog v2's designations, aliases, catalogs, size and image frame on deep-sky objects (automatic migration) |
+| 9 | Objects the user hid (automatic migration) |
+| 10 | My list items with framings (automatic migration; replaced in 16) |
+| 11–13 | Photometry targets, the variable-star index and what the backend prepared (automatic migrations) |
+| 14 | Photometry read from the bucket: five tables replace seven (manual migration, ADR 0032) |
+| 15 | The lookup's image frame on saved objects (automatic migration) |
+| 16 | Object plans replace My list items; the old items are dropped (automatic migration, ADR 0029) |
 
 Schemas are exported to `shared/schemas`, and `DatabaseMigrationTest` upgrades a database from each
 earlier version. Single-value settings use single-row tables (`id = 0`) rather than a second
@@ -177,33 +202,37 @@ storage mechanism. Images are cached by Coil on disk, never in the database.
 
 ### Remote data sources
 
-All three network data sources (catalog, photo manifest, Jupiter feed) share one Ktor `HttpClient` (`createHttpClient`, ADR 0004) on the OkHttp
-engine: JSON via kotlinx.serialization, `expectSuccess`, and a 30-second request timeout. Both
-sources read public, read-only static files, so there is no authentication, and failed requests are
-not retried automatically: the user retries with pull to refresh. The repository maps failures to
-`RefreshError.NETWORK` or `INVALID_DATA`, and the screen shows them as state.
+Every network data source (catalog, photo manifest, Jupiter feed, photometry files, lookups and
+preparation requests) shares one Ktor `HttpClient` (`createHttpClient`, ADR 0004), on the OkHttp
+engine on Android and Darwin on iOS: JSON via kotlinx.serialization, `expectSuccess`, and a
+30-second request timeout. The static files are public, so they need no authentication; calls to
+the lookup service carry a Firebase App Check token (ADR 0025). Failed requests are not retried by
+the client: the user retries with pull to refresh, and a pending star is fetched again while its
+screen shows. The repositories map failures to `RefreshError.NETWORK` or `INVALID_DATA` (and
+lookups to a `LookupResult`), and the screens show them as state.
 
-The app refreshes when Sky Tonight opens and on pull to refresh. There is no background sync.
+The app refreshes when Tonight opens and on pull to refresh. There is no background sync.
 
 ### Device data sources
 
-Bound per platform in `platformModule`; iOS has placeholders until its Core Location and Core Motion sources are added.
+Bound per platform in `platformModule`.
 
-| Data source | Android implementation |
-|---|---|
-| `DeviceLocationDataSource` | `FusedDeviceLocationDataSource`: one fix, precise when granted, else approximate |
-| `DeviceOrientationDataSource` | `AndroidDeviceOrientationDataSource`: the rotation vector sensor, registered only while collected |
-| `MagneticDeclinationDataSource` | `AndroidMagneticDeclinationDataSource`: Android's World Magnetic Model |
-| `AppCheckTokenSource` | `FirebaseAppCheckTokenSource`: Firebase App Check, with Play Integrity in release builds and debug tokens in debug builds (ADR 0025) |
+| Data source | Android | iOS |
+|---|---|---|
+| `DeviceLocationDataSource` | `FusedDeviceLocationDataSource`: one fix, precise when granted, else approximate | `CoreLocationDeviceLocationDataSource` |
+| `DeviceOrientationDataSource` | `AndroidDeviceOrientationDataSource`: the rotation vector sensor, registered only while collected | `CoreMotionDeviceOrientationDataSource` |
+| `MagneticDeclinationDataSource` | `AndroidMagneticDeclinationDataSource`: Android's World Magnetic Model | `TrueNorthMagneticDeclinationDataSource` |
+| `AppCheckTokenSource` | `FirebaseAppCheckTokenSource`: Firebase App Check, with Play Integrity in release builds and debug tokens in debug builds (ADR 0025) | `NoAppCheckTokenSource` until iOS App Check is added |
 
 ## Outside the app
 
 | Service | Used for |
 |---|---|
-| AstroPlanner sky-image bucket (Cloud Storage) | The deep-sky catalog `catalog/v2/catalog.json`, built and published by the `:catalog` job in AstroPlannerBackend; its format is specified there in `specs/catalog-v2.md`. The app computes each object's constellation from its position |
+| AstroPlanner sky-image bucket (Cloud Storage) | The deep-sky catalog `catalog/v2/catalog.json`, built and published by the `:catalog` job in AstroPlannerBackend; its format is specified there in `specs/catalog-v2.md`. The app computes each object's constellation from its position. Also the photometry index and per-star files under `photometry/v1/` (ADR 0032) |
 | Cloudinary | The photo manifest `images.json`, and the photos and thumbnails themselves (served by its CDN) |
 | Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images, made by AstroPlannerBackend's image job: 5° and 10° fields for the field-of-view preview, and 16:9 heroes and square thumbnails framed to each object, shown where there is no photo; paths specified there in `specs/sky-images.md` |
-| Lookup service (Cloud Run) | Asking for a variable star to be prepared (`POST /v1/prepare/{id}`, ADR 0033), and finding objects outside the catalog by name: AstroPlannerBackend's `GET /v1/objects/resolve`, which asks the catalog, its cache, then CDS Sesame and NED; API in its `specs/openapi.yaml` (ADR 0024) |
+| Lookup service (Cloud Run) | Asking for a variable star to be prepared (`POST /v1/prepare/{id}`, ADR 0033), and finding objects outside the catalog by name: AstroPlannerBackend's `GET /v1/objects/resolve`, which asks the catalog, its cache, OpenNGC, SIMBAD (on whichever mirror answers), then NED; API in its `specs/openapi.yaml` (ADR 0024) |
+| GitHub Pages (AstroPlannerData) | `mobile/jupiter.json`: the Great Red Spot's longitude and drift (ADR 0022) |
 | Firebase App Check | Tokens that prove a lookup comes from a genuine copy of the app: Play Integrity in release builds, debug tokens in debug builds; project `astroplanner-backend` (ADR 0025) |
 | Sentry | Crash reports. `initCrashReporting` starts the SDK first in `AstroPlannerApplication`; debug builds pass a blank DSN, which turns reporting off; release builds upload their R8 mapping file from CI (ADR 0010) |
 | Google Play | Delivery. CI signs release bundles and uploads them to the internal testing track (ADR 0009, [release.md](release.md)) |
@@ -234,11 +263,11 @@ reads only public, static data and keeps everything else on the phone.
 | Part | Why it is absent | When it arrives |
 |---|---|---|
 | Sign-in, token provider, secure token storage | No user accounts; every feed is public | With the backend (Stage 3+, issue #4) |
-| Network dispatcher with retries and backoff | Two idempotent GETs, retried by the user; Ktor's timeout covers hangs | When there is an API to call |
-| Writes to a server, idempotency keys | The app writes only to its own database | With the backend |
+| Network dispatcher with retries and backoff | Idempotent GETs of static files, retried by the user; Ktor's timeout covers hangs | When the backend API grows |
+| Writes to a server, idempotency keys | The one write, asking for a star to be prepared, is idempotent by design (ADR 0033) | With user data on the backend |
 | Push notifications | Nothing changes server-side that the user must hear about | If the backend sends alerts (for example, clear-sky forecasts) |
 | Background sync (WorkManager) | The catalog changes rarely; refreshing on open is enough | With offline sky images (issue #40) |
-| Deep links | One entry point | When notifications or sharing need them |
+| Deep links | One entry point per tab | When notifications or sharing need them |
 
 ## Key choices
 

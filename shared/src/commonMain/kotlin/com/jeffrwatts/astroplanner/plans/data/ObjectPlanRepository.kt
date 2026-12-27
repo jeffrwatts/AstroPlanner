@@ -23,7 +23,7 @@ data class ObjectPlan(
 /**
  * Where the camera points, as the field of view screen leaves it: the frame's centre (J2000,
  * degrees) and the camera's position angle from north through east (the angle to set in capture
- * software). This fixes the frame on the sky; how the picture is mirrored on screen does not.
+ * software).
  */
 data class SavedFraming(
     val centerRaDegrees: Double,

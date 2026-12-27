@@ -1,7 +1,7 @@
 """Draws docs/images/architecture.svg: python3 docs/images/architecture.py docs/images/architecture.svg. Arrows point the way data flows (source -> consumer)."""
 import sys
 
-W, H = 1440, 1262
+W, H = 1640, 1600
 out = []
 FONT = "Helvetica, Arial, sans-serif"
 
@@ -48,103 +48,135 @@ out.append('<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWid
 out.append(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
 
 # ---- Client ---------------------------------------------------------------
-label(30, 30, "Client: Android app (:androidApp) on Kotlin Multiplatform modules (:shared, :astro)")
-region(20, 42, 1090, 1172, "", solid=True, rx=20)
+CLIENT_RIGHT = 1290
+label(30, 30, "Client: Android (:androidApp, Compose) and iOS (iosApp, SwiftUI) apps on Kotlin Multiplatform modules (:shared, :astro)")
+region(20, 42, CLIENT_RIGHT - 20, 1530, "", solid=True, rx=20)
 
 # UI layer
-region(40, 58, 1050, 372, "UI layer  (Compose screens in :androidApp, ViewModels in :shared)")
-box(60, 96, 1020, 44, ["Navigator: AstroPlannerNavigation (Navigation 3 back stack of saved keys)"], fill="#ececec")
+region(40, 58, CLIENT_RIGHT - 60, 372, "UI layer  (Compose and SwiftUI screens; shared ViewModels in :shared)")
+box(60, 96, 1190, 44, ["Navigator: tabs Tonight · My list · Photometry · Alignment, each with its own back stack of saved keys (Navigation 3 / NavigationStack)"], fill="#ececec", size=13)
 screens = [
-    ["!Sky Tonight", "Screen"],
-    ["!Object Details", "Screen", "~+ full-screen chart"],
-    ["!Field of View", "Screen"],
-    ["!Polar Alignment", "Screen", "~+ Polaris clock tab"],
-    ["!Settings", "Screen"],
+    ("Tonight", "SkyTonight"),
+    ("My list", "MyList"),
+    ("Photometry", "Photometry"),
+    ("Alignment", "PolarAlignment"),
+    ("Object Details", "ObjectDetails"),
+    ("Field of View", "FieldOfView"),
+    ("Jupiter", "Jupiter"),
+    ("Add Object", "AddObject"),
+    ("Settings", "Settings"),
 ]
-vms = ["SkyTonight", "ObjectDetails", "FieldOfView", "PolarAlignment", "Settings"]
-for i, (s, vm) in enumerate(zip(screens, vms)):
-    x = 60 + i * 168
-    box(x, 178, 150, 70, s)
-    box(x, 296, 150, 64, [vm, "ViewModel"])
-    arrow([(x + 75, 140), (x + 75, 176)])
-    arrow([(x + 75, 296), (x + 75, 250)])
-box(920, 178, 160, 70, ["!Camera Preview", "CameraX", "~(polar alignment)"])
-box(920, 296, 160, 64, ["!Image Loader", "Coil", "~memory + disk cache"])
+for i, (screen, vm) in enumerate(screens):
+    x = 60 + i * 112
+    box(x, 178, 102, 70, ["!" + screen, "Screen"], size=12)
+    box(x, 296, 102, 64, [vm, "ViewModel"], size=11)
+    arrow([(x + 51, 140), (x + 51, 176)])
+    arrow([(x + 51, 296), (x + 51, 250)])
+box(1080, 178, 170, 70, ["!Camera Preview", "CameraX / AVFoundation", "~(polar alignment)"], size=13)
+box(1080, 296, 170, 64, ["!Image Loader", "Coil / ImageLoader", "~memory + disk cache"], size=13)
 label(60, 395, "State flows up the page from ViewModel to Screen as one immutable StateFlow; user events go back as ViewModel calls.", size=13, bold=False, color="#555")
 
 # DI bar
-box(60, 440, 1020, 40, ["Dependency Injection: Koin modules in :shared/di (constructor injection; platformModule per OS)"], fill="#ececec")
+box(60, 440, 1190, 40, ["Dependency Injection: Koin modules in :shared/di (constructor injection; platformModule per OS)"], fill="#ececec")
 
 # Domain layer
-region(40, 492, 680, 124, "Domain layer  (:shared)")
-box(60, 530, 200, 66, ["ComputeSkyTonight", "UseCase"])
-box(280, 530, 200, 66, ["ComputeObjectNight", "UseCase"])
-box(500, 530, 200, 66, ["Nights", "SolarSystemObjects", "~shared night rules"])
-box(760, 510, 300, 96, ["!:astro module", "Sky, FieldOfViewMath", "~on vendored Astronomy Engine", "~(pure Kotlin, no app dependencies)"], fill="#f4f4f4", rx=10)
-arrow([(760, 563), (702, 563)])
-arrow([(370, 530), (370, 482)])
-arrow([(1085, 630), (1085, 482)])
+region(40, 492, 840, 124, "Domain layer  (:shared)")
+uses = [
+    ["ComputeSkyTonight", "UseCase"],
+    ["ComputeObjectNight", "UseCase"],
+    ["ComputeJupiterNight", "UseCase"],
+    ["ObserveObjects", "UseCase", "~catalog + photometry"],
+    ["Nights", "SolarSystemObjects", "~shared night rules"],
+]
+for i, u in enumerate(uses):
+    box(56 + i * 164, 530, 152, 66, u, size=12)
+box(900, 504, 350, 104, ["!:astro module", "Sky, FieldOfViewMath, Jupiter, ImageStretch", "~on vendored Astronomy Engine", "~(pure Kotlin, no app dependencies)"], fill="#f4f4f4", rx=10, size=13)
+arrow([(900, 563), (874, 563)])
+arrow([(460, 530), (460, 482)])
+arrow([(1265, 640), (1265, 482)])
 
 # Data layer
-region(40, 630, 1050, 570, "Data layer  (:shared; repositories are public interfaces, everything else internal)")
-LANE0, PITCH, BH = 694, 72, 50
+LANE0, PITCH, BH = 694, 64, 48
 lanes = [
-    ("DeepSkyObjectDao", ["!DeepSkyObject", "Repository"], ["DeepSkyObject", "NetworkDataSource"]),
-    ("ObjectImageDao", ["!ObjectImage", "Repository"], ["ImageManifest", "NetworkDataSource"]),
-    ("SiteDao", ["!Site", "Repository"], ["DeviceLocation", "DataSource (fused)"]),
-    ("EquipmentDao", ["!Equipment", "Repository"], None),
-    ("ObservingPreferencesDao", ["!ObservingPreferences", "Repository"], None),
-    (None, ["!Pointing", "Repository"], ["DeviceOrientation", "DataSource"]),
-    (None, ["!SkyImageSource", "~builds SkyView image URLs"], None),
+    (["DeepSkyObjectDao", "CustomObjectDao"], ["!DeepSkyObject", "Repository"], ["DeepSkyObject", "NetworkDataSource"]),
+    (["ObjectImageDao"], ["!ObjectImage", "Repository"], ["ImageManifest", "NetworkDataSource"]),
+    (["PhotometryDao"], ["!Photometry", "Repository"], ["Photometry + Preparation", "NetworkDataSources"]),
+    (None, ["!ObjectLookup", "Repository"], ["ObjectLookup", "NetworkDataSource"]),
+    (["RedSpotDao"], ["!RedSpot", "Repository"], ["JupiterFeed", "NetworkDataSource"]),
+    (["SiteDao"], ["!Site", "Repository"], ["DeviceLocation", "DataSource"]),
+    (["EquipmentDao"], ["!Equipment", "Repository"], None),
+    (["ObjectPlanDao"], ["!ObjectPlan", "Repository"], None),
+    (["HiddenObjectDao"], ["!HiddenObject", "Repository"], None),
+    (["ObservingPreferencesDao"], ["!ObservingPreferences", "Repository"], None),
+    (["MagneticDeclination", "DataSource (WMM)"], ["!Pointing", "Repository"], ["DeviceOrientation", "DataSource"]),
+    (None, ["!SkyImageSource", "~builds bucket image URLs"], None),
+    (None, ["!PlanningTime", "Repository", "~in memory, shared time"], None),
 ]
-label(60, 684, "Local data sources", size=12, bold=False, color="#555")
+region(40, 630, CLIENT_RIGHT - 60, LANE0 - 630 + len(lanes) * PITCH + 24, "Data layer  (:shared; repositories are public interfaces, everything else internal)")
+label(190, 684, "Local data sources", size=12, bold=False, color="#555")
 label(400, 684, "Repositories", size=12, bold=False, color="#555")
 label(630, 684, "Remote and device data sources", size=12, bold=False, color="#555")
-for i, (dao, repo, ds) in enumerate(lanes):
+
+
+def mid(i):
+    return LANE0 + 8 + i * PITCH + BH / 2
+
+
+for i, (local, repo, ds) in enumerate(lanes):
     y = LANE0 + 8 + i * PITCH
-    mid = y + BH / 2
-    box(400, y, 200, BH, repo)
-    if dao:
-        box(190, y, 180, BH, [dao], size=13)
-        arrow([(370, mid), (398, mid)])
-        arrow([(160, mid), (188, mid)])
+    box(400, y, 200, BH, repo, size=13)
+    if local:
+        box(190, y, 180, BH, local, size=12)
+        arrow([(370, mid(i)), (398, mid(i))])
+        if not local[0].startswith("Magnetic"):
+            arrow([(160, mid(i)), (188, mid(i))])
     if ds:
-        box(630, y, 220, BH, ds, size=13)
-        arrow([(630, mid), (602, mid)])
-# Pointing also takes the magnetic declination (a local model, no hardware).
-y6 = LANE0 + 8 + 5 * PITCH
-box(190, y6, 180, BH, ["MagneticDeclination", "DataSource (WMM)"], size=13)
-arrow([(370, y6 + BH / 2), (398, y6 + BH / 2)])
-# Room database, shared by the five DAOs.
-top, bottom = LANE0 + 8, LANE0 + 8 + 4 * PITCH + BH
+        box(630, y, 220, BH, ds, size=12)
+        arrow([(630, mid(i)), (602, mid(i))])
+# Room database, shared by the DAOs.
+top, bottom = LANE0 + 8, LANE0 + 8 + 9 * PITCH + BH
 out.append(f'<path d="M60,{top + 12} a50,12 0 0,1 100,0 V{bottom - 12} a50,12 0 0,1 -100,0 Z" fill="#ffffff" stroke="#222" stroke-width="1.4"/>')
 out.append(f'<path d="M60,{top + 12} a50,12 0 0,0 100,0" fill="none" stroke="#222" stroke-width="1.4"/>')
-for i, t in enumerate(["AstroPlanner", "DB", "", "Room", "(SQLite)", "schema 5"]):
+for i, t in enumerate(["AstroPlanner", "DB", "", "Room", "(SQLite)", "schema 16"]):
     label(110, (top + bottom) / 2 - 40 + i * 18, t, size=13, bold=(i < 2), anchor="middle")
-# Shared HTTP client (the network dispatcher).
-box(880, LANE0 + 8, 190, PITCH + BH, ["!HttpClient", "Ktor + OkHttp engine", "~JSON, 30 s timeout,", "~no retries or auth"])
-arrow([(880, LANE0 + 8 + BH / 2), (852, LANE0 + 8 + BH / 2)])
-arrow([(880, LANE0 + 8 + PITCH + BH / 2), (852, LANE0 + 8 + PITCH + BH / 2)])
+# Shared HTTP client, carrying the five network data sources' requests.
+http_top, http_bottom = LANE0 + 8, LANE0 + 8 + 4 * PITCH + BH
+box(880, http_top, 190, http_bottom - http_top, ["!HttpClient", "Ktor", "~OkHttp / Darwin engine", "~JSON, 30 s timeout", "", "~App Check token on", "~lookup service calls"], size=13)
+for i in range(5):
+    arrow([(880, mid(i)), (852, mid(i))])
 
 # ---- Outside the app ------------------------------------------------------
-box(1160, 90, 220, 60, ["!Sentry", "~crash reports, R8 mappings"])
-arrow([(1110, 120), (1158, 120)], "https", 1118, 112)
-box(1160, 280, 220, 64, ["!NASA SkyView", "~DSS survey cut-outs (JPEG)"])
-arrow([(1160, 312), (1082, 312)], "https", 1114, 304)
-box(1160, 510, 220, 66, ["!Cloudinary", "~images.json manifest", "~+ object photos (CDN)"])
-arrow([(1160, 532), (1130, 532), (1130, 340), (1082, 340)], "https", 1136, 450)
-arrow([(1160, 556), (1145, 556), (1145, 722), (1072, 722)])
-box(1160, 784, 220, 66, ["!Sky-image bucket", "~Cloud Storage", "~catalog/v2/catalog.json"])
-arrow([(1160, 812), (1072, 812)], "https", 1114, 804)
+SX, SW = 1340, 250
+box(SX, 90, SW, 56, ["!Sentry", "~crash reports, R8 mappings"], size=13)
+arrow([(CLIENT_RIGHT, 118), (SX - 2, 118)], "https", CLIENT_RIGHT + 8, 110)
 
-region(1150, 900, 240, 270, "")
-label(1166, 924, "Phone hardware", size=14)
-box(1170, 938, 200, 56, ["!Location", "~fused location provider"])
-box(1170, 1010, 200, 56, ["!Motion sensors", "~rotation vector"])
-box(1170, 1082, 200, 56, ["!Camera", "~back camera"])
-arrow([(1170, 966), (1132, 966), (1132, LANE0 + 8 + 2 * PITCH + BH / 2), (852, LANE0 + 8 + 2 * PITCH + BH / 2)])
-arrow([(1170, 1038), (1124, 1038), (1124, y6 + BH / 2), (852, y6 + BH / 2)])
-arrow([(1370, 1110), (1410, 1110), (1410, 213), (1082, 213)])
+services = [
+    ["!Sky-image bucket", "~Cloud Storage: catalog, photometry", "~index and files, DSS survey images"],
+    ["!Cloudinary", "~images.json manifest", "~+ object photos (CDN)"],
+    ["!Lookup service", "~Cloud Run: resolve names,", "~prepare variable stars"],
+    ["!GitHub Pages", "~AstroPlannerData jupiter.json"],
+    ["!Firebase App Check", "~Play Integrity / debug tokens"],
+]
+SP = (http_bottom - http_top) / len(services)
+for i, s in enumerate(services):
+    y = http_top + i * SP
+    box(SX, y + 2, SW, SP - 8, s, size=13)
+    arrow([(SX, y + SP / 2 - 2), (1072, y + SP / 2 - 2)], "https" if i == 0 else None, 1090, y + SP / 2 - 8)
+# The image loader reads survey images from the bucket and photos from Cloudinary directly.
+arrow([(SX + SW, http_top + SP / 2 - 12), (SX + SW + 20, http_top + SP / 2 - 12), (SX + SW + 20, 336), (1252, 336)])
+arrow([(SX + SW, http_top + SP * 1.5 - 12), (SX + SW + 34, http_top + SP * 1.5 - 12), (SX + SW + 34, 322), (1252, 322)])
+label(1300, 316, "images (https)", size=13, bold=False)
+
+hw_top = LANE0 + 8 + 5 * PITCH - 10
+region(SX - 10, hw_top, SW + 20, 3 * 72 + 50, "")
+label(SX + 6, hw_top + 24, "Phone hardware", size=14)
+hw = [["!Location", "~fused location / Core Location"], ["!Motion sensors", "~rotation vector / Core Motion"], ["!Camera", "~back camera"]]
+for i, h in enumerate(hw):
+    box(SX + 10, hw_top + 36 + i * 72, SW - 20, 56, h, size=13)
+# Location -> DeviceLocation (lane 5); motion -> DeviceOrientation (lane 10); camera -> the preview.
+arrow([(SX + 10, hw_top + 64), (1110, hw_top + 64), (1110, mid(5)), (852, mid(5))])
+arrow([(SX + 10, hw_top + 136), (1124, hw_top + 136), (1124, mid(10)), (852, mid(10))])
+arrow([(SX + SW - 10, hw_top + 208), (SX + SW + 48, hw_top + 208), (SX + SW + 48, 213), (1252, 213)])
 
 out.append("</svg>")
 open(sys.argv[1], "w").write("\n".join(out))

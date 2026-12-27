@@ -178,10 +178,9 @@ class FieldOfViewViewModelTest {
     }
 
     @Test
-    fun resetPutsTheFrameBackOnTheObjectAndKeepsFlips() = runTest {
+    fun resetPutsTheFrameBackOnTheObject() = runTest {
         addC8()
         val vm = FieldOfViewViewModel("m51", objects, equipment, images, plans, photometry)
-        vm.flipHorizontal()
         vm.onGesture(200f, 100f, 3f, 45f, 1000f)
 
         vm.resetView()
@@ -189,7 +188,6 @@ class FieldOfViewViewModelTest {
         val framing = assertNotNull(vm.uiState.value.framing)
         assertEquals(EquatorialPosition(13.4979, 47.1952), vm.uiState.value.frameCenter)
         assertEquals(0.0, framing.rotationDegrees)
-        assertTrue(framing.flipHorizontal)
     }
 
     @Test
@@ -215,7 +213,6 @@ class FieldOfViewViewModelTest {
         val redCat = addRedCat()
         val vm = FieldOfViewViewModel("m51", objects, equipment, images, plans, photometry)
         vm.selectSetup(c8)
-        vm.flipHorizontal()
         vm.onGesture(120f, -80f, 1f, 30f, 1000f)
         val before = vm.uiState.value
 
@@ -231,20 +228,10 @@ class FieldOfViewViewModelTest {
 
         assertEquals(c8, reopened.activeSetup?.id)
         val framing = assertNotNull(reopened.framing)
-        assertFalse(framing.flipHorizontal, "flips are how the picture is shown, not part of the framing")
+        assertEquals(assertNotNull(before.framing).rotationDegrees, framing.rotationDegrees, 1e-6)
         assertEquals(assertNotNull(before.framing).cameraAngleDegrees, framing.cameraAngleDegrees, 1e-6)
         assertEquals(before.frameCenter!!.rightAscensionHours, reopened.frameCenter!!.rightAscensionHours, 1e-7)
         assertEquals(before.frameCenter!!.declinationDegrees, reopened.frameCenter!!.declinationDegrees, 1e-6)
-    }
-
-    @Test
-    fun restoringGivesTheSavedCameraAngleWhateverTheFlips() {
-        val center = EquatorialPosition(13.4979, 47.1952)
-        val saved = SavedFraming(center.rightAscensionHours * 15, center.declinationDegrees, 37.0)
-        for (h in listOf(false, true)) for (v in listOf(false, true)) {
-            val restored = with(FieldOfViewViewModel) { Framing(5.0, 1.0, flipHorizontal = h, flipVertical = v).restoring(saved, center) }
-            assertEquals(37.0, restored.cameraAngleDegrees, 1e-9, "flips $h $v")
-        }
     }
 
     @Test
