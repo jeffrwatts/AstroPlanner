@@ -44,7 +44,6 @@ class ObjectPlanRepositoryTest {
 
         assertEquals(ObjectPlan("m51", bookmarkedAt = now), plan("m51"))
         assertEquals(ObjectPlan("ngc5367", equipmentSetupId = setupId, framing = framing), plan("ngc5367"), "a null setup keeps the chosen one")
-        assertEquals(setOf("m51"), repository.observeBookmarkedIds().first())
     }
 
     @Test

@@ -15,7 +15,7 @@ internal fun MutableList<NavKey>.popOrKeepRoot(): Boolean {
 
 /** Pops back to the first screen of the stack. */
 internal fun MutableList<NavKey>.popToRoot() {
-    while (popOrKeepRoot()) Unit
+    repeat(size - 1) { removeAt(lastIndex) }
 }
 
 /** Restores the invariant that a stack holds at least its [root], e.g. for state saved while empty. */
