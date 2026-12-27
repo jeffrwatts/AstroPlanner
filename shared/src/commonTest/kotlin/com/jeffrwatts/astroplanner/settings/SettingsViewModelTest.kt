@@ -110,55 +110,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun formDefaultsToDeviceTimeZoneAndSaves() = runTest {
-        val vm = newViewModel()
-
-        vm.openSiteForm()
-        val form = vm.uiState.value.siteForm!!
-        assertEquals("America/Los_Angeles", form.timeZoneId)
-
-        vm.updateSiteForm(form.copy(name = "Mauna Kea", latitude = "19.8207", longitude = "-155.4681", elevation = "4205", timeZoneId = "Pacific/Honolulu"))
-        vm.saveSiteForm()
-
-        assertNull(vm.uiState.value.siteForm)
-        assertEquals(listOf(maunaKea.location), vm.uiState.value.savedSites.map { it.location })
-        assertEquals("Pacific/Honolulu", vm.uiState.value.savedSites.single().timeZoneId)
-    }
-
-    @Test
-    fun formReportsFirstInvalidFieldAndClearsItOnEdit() = runTest {
-        val vm = newViewModel()
-        vm.openSiteForm()
-        val form = vm.uiState.value.siteForm!!.copy(name = "X", latitude = "95", longitude = "10")
-
-        vm.updateSiteForm(form)
-        vm.saveSiteForm()
-        assertEquals(SiteFormError.LATITUDE_INVALID, vm.uiState.value.siteForm?.error)
-
-        vm.updateSiteForm(form.copy(latitude = "19.5", timeZoneId = "Hawaii/Nowhere"))
-        assertNull(vm.uiState.value.siteForm?.error)
-        vm.saveSiteForm()
-        assertEquals(SiteFormError.TIME_ZONE_UNKNOWN, vm.uiState.value.siteForm?.error)
-        assertEquals(emptyList(), vm.uiState.value.savedSites)
-    }
-
-    @Test
-    fun formFillsFromLastDeviceFixWhileSavedSiteIsActive() = runTest {
-        repository.refreshResult = LocationRefreshResult.Updated(seattleFix)
-        val vm = newViewModel()
-        vm.selectSite(repository.addSite(maunaKea))
-        assertEquals(seattleFix, vm.uiState.value.lastDeviceFix)
-        vm.openSiteForm()
-
-        vm.fillSiteFormFromDevice()
-
-        val form = vm.uiState.value.siteForm!!
-        assertEquals("47.61", form.latitude)
-        assertEquals("-122.33", form.longitude)
-        assertEquals("America/Los_Angeles", form.timeZoneId)
-    }
-
-    @Test
     fun equipmentSetupsAndTheActiveOneAreShownAndSelectable() = runTest {
         val c8 = equipment.addSetup(NewEquipmentSetup("C8", "Celestron C8", 2032.0, 0.63, "ASI 294MC Pro", 4.63, 4144, 2822))
         val redCat = equipment.addSetup(NewEquipmentSetup("RedCat 61", "RedCat 61", 300.0, 1.0, "ASI 2600MC Duo", 3.76, 6248, 4176))

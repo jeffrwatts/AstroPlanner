@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var state: SettingsUiState?
     @State private var confirmDeleteSite: ObservingSite?
     @State private var confirmDeleteSetup: EquipmentSetup?
+    @State private var addingSite = false
 
     var body: some View {
         let viewModel = scope.viewModels.settings()
@@ -28,10 +29,9 @@ struct SettingsView: View {
             }
         }
         // The forms are open while the shared state holds one; closing the sheet dismisses it there.
-        .sheet(isPresented: Binding(get: { state?.siteForm != nil }, set: { if !$0 { viewModel.dismissSiteForm() } })) {
-            if let form = state?.siteForm {
-                SiteFormView(form: form, canUseDevicePosition: state?.lastDeviceFix != nil, viewModel: viewModel)
-            }
+        // Full screen, so panning the map never drags a sheet closed.
+        .fullScreenCover(isPresented: $addingSite) {
+            AddSiteView(onDone: { addingSite = false })
         }
         .sheet(isPresented: Binding(get: { state?.equipmentForm != nil }, set: { if !$0 { viewModel.dismissEquipmentForm() } })) {
             if let form = state?.equipmentForm {
@@ -68,7 +68,7 @@ struct SettingsView: View {
                     .swipeActions { Button("Delete", role: .destructive) { confirmDeleteSite = site } }
                     .contextMenu { Button("Delete", role: .destructive) { confirmDeleteSite = site } }
             }
-            Button("Add site") { viewModel.openSiteForm() }.font(.headline).frame(minHeight: 44)
+            Button("Add site") { addingSite = true }.font(.headline).frame(minHeight: 44)
         } header: {
             SectionHeader(title: "Observing site", hint: "Rise, set and twilight times are shown in the selected site's time zone.")
         }
@@ -126,6 +126,12 @@ struct SettingsView: View {
                 Spacer()
                 Text(version)
             }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Places").font(.headline)
+                Text("Site elevation and time zone: Open-Meteo.com (CC BY 4.0). Place names and search: Apple Maps.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Sky images").font(.headline)
                 Text(skyImagesCredit).font(.subheadline).foregroundStyle(.secondary)
@@ -222,64 +228,6 @@ private struct LocationStatusView: View {
 
 /// Add a site. The text lives here so typing never waits on the shared state; each change is sent
 /// up for validation, and "Use current position" takes the ViewModel's filled-in values once.
-private struct SiteFormView: View {
-    let canUseDevicePosition: Bool
-    let viewModel: SettingsViewModel
-    let form: SiteForm
-    @State private var name: String
-    @State private var latitude: String
-    @State private var longitude: String
-    @State private var elevation: String
-    @State private var timeZoneId: String
-
-    init(form: SiteForm, canUseDevicePosition: Bool, viewModel: SettingsViewModel) {
-        self.form = form
-        self.canUseDevicePosition = canUseDevicePosition
-        self.viewModel = viewModel
-        _name = State(initialValue: form.name)
-        _latitude = State(initialValue: form.latitude)
-        _longitude = State(initialValue: form.longitude)
-        _elevation = State(initialValue: form.elevation)
-        _timeZoneId = State(initialValue: form.timeZoneId)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                FormField(label: "Name", text: $name, isError: form.error == .nameBlank)
-                FormField(label: "Latitude (°, north positive)", text: $latitude, isError: form.error == .latitudeInvalid, keyboard: .numbersAndPunctuation)
-                FormField(label: "Longitude (°, east positive)", text: $longitude, isError: form.error == .longitudeInvalid, keyboard: .numbersAndPunctuation)
-                FormField(label: "Elevation (m)", text: $elevation, isError: form.error == .elevationInvalid, keyboard: .numbersAndPunctuation)
-                FormField(label: "Time zone (e.g. Pacific/Honolulu)", text: $timeZoneId, isError: form.error == .timeZoneUnknown)
-                if let error = form.error {
-                    Text(siteErrorText(error)).foregroundStyle(.red)
-                }
-                if canUseDevicePosition {
-                    Button("Use current position") { viewModel.fillSiteFormFromDevice() }
-                }
-            }
-            .navigationTitle("Add site")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { viewModel.dismissSiteForm() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { send(); viewModel.saveSiteForm() } }
-            }
-            .onChange(of: [name, latitude, longitude, elevation, timeZoneId]) { send() }
-            // The device fill arrives as new shared values.
-            .onChange(of: [form.latitude, form.longitude, form.elevation, form.timeZoneId]) {
-                latitude = form.latitude
-                longitude = form.longitude
-                elevation = form.elevation
-                timeZoneId = form.timeZoneId
-            }
-        }
-    }
-
-    private func send() {
-        viewModel.updateSiteForm(form: SiteForm(name: name, latitude: latitude, longitude: longitude, elevation: elevation, timeZoneId: timeZoneId, error: form.error))
-    }
-}
-
 private struct EquipmentFormView: View {
     let viewModel: SettingsViewModel
     let form: EquipmentForm
@@ -495,16 +443,6 @@ private struct FormField: View {
 }
 
 // MARK: Text
-
-private func siteErrorText(_ error: SiteFormError) -> String {
-    switch error {
-    case .nameBlank: return "Enter a name."
-    case .latitudeInvalid: return "Latitude must be a number from -90 to 90."
-    case .longitudeInvalid: return "Longitude must be a number from -180 to 180."
-    case .elevationInvalid: return "Elevation must be a number of meters."
-    case .timeZoneUnknown: return "Unknown time zone. Use a name like America/Los_Angeles."
-    }
-}
 
 private func equipmentErrorText(_ error: EquipmentFormError) -> String {
     switch error {

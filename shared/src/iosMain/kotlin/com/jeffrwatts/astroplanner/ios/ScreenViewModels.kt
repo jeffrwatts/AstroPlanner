@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.ios
 
+import com.jeffrwatts.astroplanner.addsite.AddSiteViewModel
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -40,6 +41,8 @@ class ScreenViewModels : KoinComponent {
     fun skyTonight(): SkyTonightViewModel = provide { get() }
 
     fun settings(): SettingsViewModel = provide { get() }
+
+    fun addSite(): AddSiteViewModel = provide { get() }
 
     fun polarAlignment(): PolarAlignmentViewModel = provide { get() }
 

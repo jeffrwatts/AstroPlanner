@@ -84,12 +84,15 @@ jobs:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           test -n "$UPLOAD_KEYSTORE_BASE64" || { echo "::error::UPLOAD_KEYSTORE_BASE64 is not set in the play-internal environment"; exit 1; }
           # Without the mapping upload, release crash reports in Sentry are unreadable.
           test -n "$SENTRY_AUTH_TOKEN" || { echo "::error::SENTRY_AUTH_TOKEN is not set in the play-internal environment"; exit 1; }
           # Without the Firebase config, release lookups carry no App Check token (ADR 0025).
           test -n "$GOOGLE_SERVICES_JSON" || { echo "::error::GOOGLE_SERVICES_JSON is not set in the play-internal environment"; exit 1; }
+          # Without the Maps key, the add-site map shows no tiles (ADR 0035).
+          test -n "$MAPS_API_KEY" || { echo "::error::MAPS_API_KEY is not set in the play-internal environment"; exit 1; }
           echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
           printf '%s' "$GOOGLE_SERVICES_JSON" > androidApp/google-services.json
           # Monotonic version code, above every build of the previous implementation.
@@ -106,6 +109,8 @@ jobs:
           ASTROPLANNER_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
           # Lets the Sentry Gradle plugin upload the R8 mapping file during the build.
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          # The Maps SDK key for the add-site map (ADR 0035).
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           ./gradlew :androidApp:bundleRelease
           # Refuse to upload an unsigned bundle.

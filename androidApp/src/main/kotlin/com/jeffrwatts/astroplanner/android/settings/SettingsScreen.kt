@@ -89,8 +89,6 @@ import com.jeffrwatts.astroplanner.settings.EquipmentSuggestions
 import com.jeffrwatts.astroplanner.settings.LocationStatus
 import com.jeffrwatts.astroplanner.settings.SettingsUiState
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
-import com.jeffrwatts.astroplanner.settings.SiteForm
-import com.jeffrwatts.astroplanner.settings.SiteFormError
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
 import com.jeffrwatts.astroplanner.site.model.LocationFix
 import com.jeffrwatts.astroplanner.site.model.ObservingSite
@@ -100,7 +98,7 @@ import kotlin.time.Instant
 
 /** Connects the screen to its ViewModel and to Android's location permission prompt. */
 @Composable
-fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewModel()) {
+fun SettingsRoute(onBack: () -> Unit, onAddSite: () -> Unit, viewModel: SettingsViewModel = koinViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Android shows Precise and Approximate choices; either one lets the app read a position.
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -120,11 +118,7 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewMod
                     arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
                 )
             },
-            onOpenSiteForm = viewModel::openSiteForm,
-            onUpdateSiteForm = viewModel::updateSiteForm,
-            onFillSiteFormFromDevice = viewModel::fillSiteFormFromDevice,
-            onSaveSiteForm = viewModel::saveSiteForm,
-            onDismissSiteForm = viewModel::dismissSiteForm,
+            onAddSite = onAddSite,
             onSelectSetup = viewModel::selectSetup,
             onDeleteSetup = viewModel::deleteSetup,
             onOpenEquipmentForm = viewModel::openEquipmentForm,
@@ -150,11 +144,7 @@ data class SettingsActions(
     val onDeleteSite: (Long) -> Unit = {},
     val onRefreshLocation: () -> Unit = {},
     val onRequestPermission: () -> Unit = {},
-    val onOpenSiteForm: () -> Unit = {},
-    val onUpdateSiteForm: (SiteForm) -> Unit = {},
-    val onFillSiteFormFromDevice: () -> Unit = {},
-    val onSaveSiteForm: () -> Unit = {},
-    val onDismissSiteForm: () -> Unit = {},
+    val onAddSite: () -> Unit = {},
     val onSelectSetup: (Long) -> Unit = {},
     val onDeleteSetup: (Long) -> Unit = {},
     val onOpenEquipmentForm: () -> Unit = {},
@@ -214,7 +204,7 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
             }
             item {
                 OutlinedButton(
-                    onClick = actions.onOpenSiteForm,
+                    onClick = actions.onAddSite,
                     modifier = Modifier.padding(16.dp).heightIn(min = 56.dp),
                 ) {
                     Text(stringResource(R.string.site_add), style = MaterialTheme.typography.titleMedium)
@@ -271,6 +261,12 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 )
                 Text(
+                    stringResource(R.string.settings_place_data_credit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                )
+                Text(
                     stringResource(R.string.settings_sky_images_credit),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -297,13 +293,6 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
         )
     }
 
-    uiState.siteForm?.let { form ->
-        SiteFormDialog(
-            state = form,
-            canUseDevicePosition = uiState.lastDeviceFix != null,
-            actions = actions,
-        )
-    }
     confirmDelete?.let { site ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
@@ -715,56 +704,6 @@ private fun StatusText(text: String) {
 }
 
 @Composable
-private fun SiteFormDialog(state: SiteForm, canUseDevicePosition: Boolean, actions: SettingsActions) {
-    // As in EquipmentFormDialog: the text lives here so fast typing is not lost. "Use current
-    // position" fills the form in the ViewModel; its result is taken once, when it arrives.
-    var text by remember { mutableStateOf(state) }
-    var awaitingFill by remember { mutableStateOf<SiteForm?>(null) }
-    awaitingFill?.let { before ->
-        if (state.latitude != before.latitude || state.longitude != before.longitude) {
-            text = text.copy(latitude = state.latitude, longitude = state.longitude, elevation = state.elevation, timeZoneId = state.timeZoneId)
-            awaitingFill = null
-        }
-    }
-    val form = text.copy(error = state.error)
-    val onUpdate: (SiteForm) -> Unit = { text = it; actions.onUpdateSiteForm(it) }
-    AlertDialog(
-        onDismissRequest = actions.onDismissSiteForm,
-        title = { Text(stringResource(R.string.site_add)) },
-        text = {
-            // Scrolls so every field stays reachable with the keyboard open.
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FormField(form.name, R.string.site_form_name, form.error == SiteFormError.NAME_BLANK) {
-                    onUpdate(form.copy(name = it))
-                }
-                FormField(form.latitude, R.string.site_form_latitude, form.error == SiteFormError.LATITUDE_INVALID, KeyboardType.Decimal) {
-                    onUpdate(form.copy(latitude = it))
-                }
-                FormField(form.longitude, R.string.site_form_longitude, form.error == SiteFormError.LONGITUDE_INVALID, KeyboardType.Decimal) {
-                    onUpdate(form.copy(longitude = it))
-                }
-                FormField(form.elevation, R.string.site_form_elevation, form.error == SiteFormError.ELEVATION_INVALID, KeyboardType.Decimal) {
-                    onUpdate(form.copy(elevation = it))
-                }
-                FormField(form.timeZoneId, R.string.site_form_time_zone, form.error == SiteFormError.TIME_ZONE_UNKNOWN) {
-                    onUpdate(form.copy(timeZoneId = it))
-                }
-                form.error?.let {
-                    Text(errorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
-                }
-                if (canUseDevicePosition) {
-                    TextButton(onClick = { awaitingFill = state; actions.onFillSiteFormFromDevice() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.site_form_use_current))
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = actions.onSaveSiteForm) { Text(stringResource(R.string.action_save)) } },
-        dismissButton = { TextButton(onClick = actions.onDismissSiteForm) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
-@Composable
 private fun FormField(
     value: String,
     label: Int,
@@ -782,17 +721,6 @@ private fun FormField(
         modifier = Modifier.fillMaxWidth(),
     )
 }
-
-@Composable
-private fun errorText(error: SiteFormError): String = stringResource(
-    when (error) {
-        SiteFormError.NAME_BLANK -> R.string.site_error_name
-        SiteFormError.LATITUDE_INVALID -> R.string.site_error_latitude
-        SiteFormError.LONGITUDE_INVALID -> R.string.site_error_longitude
-        SiteFormError.ELEVATION_INVALID -> R.string.site_error_elevation
-        SiteFormError.TIME_ZONE_UNKNOWN -> R.string.site_error_time_zone
-    },
-)
 
 /** "47.6100°, -122.3300° · ±30 m · 5 min ago" */
 @Composable

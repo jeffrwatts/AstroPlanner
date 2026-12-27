@@ -1,7 +1,6 @@
 package com.jeffrwatts.astroplanner.addsite
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
-import com.jeffrwatts.astroplanner.settings.SiteFormError
 import com.jeffrwatts.astroplanner.site.data.FakePlaceLookupRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.LocationFix
@@ -54,6 +53,14 @@ class AddSiteViewModelTest {
 
         assertEquals(home, vm.uiState.value.cameraTarget?.location)
         assertEquals(AddSiteLocationStatus.IDLE, vm.uiState.value.locationStatus)
+    }
+
+    @Test
+    fun withoutAnyPositionTheMapStartsOnASavedSite() = runTest {
+        sites.addSite(com.jeffrwatts.astroplanner.site.model.NewSite("Summit", maunaKea, "Pacific/Honolulu"))
+        val vm = newViewModel()
+
+        assertEquals(maunaKea, vm.uiState.value.cameraTarget?.location)
     }
 
     @Test

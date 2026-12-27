@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -18,6 +20,16 @@ if (file("google-services.json").exists()) {
 // unset, so release builds are unsigned and debug builds are unaffected.
 fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
 
+// The Maps SDK key (ADR 0035), restricted in Google Cloud to this app's package names and signing
+// certificates. Never committed: developers keep it in local.properties as MAPS_API_KEY, and the
+// release workflow sets the MAPS_API_KEY environment variable. Without it the app builds, and the
+// add-site map shows no tiles.
+val mapsApiKey: String = env("MAPS_API_KEY")
+    ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { file ->
+        Properties().apply { file.inputStream().use { load(it) } }.getProperty("MAPS_API_KEY")
+    }
+    ?: ""
+
 android {
     namespace = "com.jeffrwatts.astroplanner.android"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -31,6 +43,7 @@ android {
         versionCode = env("ASTROPLANNER_VERSION_CODE")?.toInt() ?: 1
         versionName = providers.gradleProperty("astroplanner.versionName").get()
         // Not a secret: the DSN only says where to send reports and ships inside the app.
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("String", "SENTRY_DSN", "\"https://f63f155923eb3039ad4888a3817ef8f6@o4512619805605888.ingest.us.sentry.io/4512619822907392\"")
     }
 
@@ -114,6 +127,9 @@ dependencies {
     // Object photos: loading, memory and disk caching (ADR 0016).
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // The add-site map (ADR 0035); brings the Play services Maps SDK.
+    implementation(libs.maps.compose)
 
     // Camera preview behind the polar alignment guide (ADR 0019).
     implementation(libs.camerax.camera2)
