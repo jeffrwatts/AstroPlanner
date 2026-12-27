@@ -12,9 +12,13 @@ class EquipmentCatalogTest {
 
     @Test
     fun blankQueryListsEveryEntryOfTheKind() {
-        assertEquals(listOf(C8, REDCAT_61), SAMPLE_CATALOG.search(EquipmentKind.TELESCOPE, " "))
+        assertEquals(listOf(C8, REDCAT_61, SEESTAR_S50), SAMPLE_CATALOG.search(EquipmentKind.TELESCOPE, " "))
         assertEquals(listOf(ASI2600MC), SAMPLE_CATALOG.search(EquipmentKind.CAMERA, ""))
-        assertEquals(listOf(SEESTAR_S50), SAMPLE_CATALOG.search(EquipmentKind.SMART_TELESCOPE, ""))
+    }
+
+    @Test
+    fun smartTelescopesAreSearchedWithTelescopes() {
+        assertEquals(listOf(SEESTAR_S50), SAMPLE_CATALOG.search(EquipmentKind.TELESCOPE, "seestar"))
     }
 
     @Test

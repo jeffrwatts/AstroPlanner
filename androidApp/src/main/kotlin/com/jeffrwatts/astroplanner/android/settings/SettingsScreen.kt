@@ -35,6 +35,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -443,6 +449,7 @@ private fun setupParts(setup: EquipmentSetup): String = listOfNotNull(
 private fun fieldText(fov: FieldOfView): String =
     stringResource(R.string.equipment_field, formatFieldSize(fov), formatPixelScale(fov))
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) {
     // The text lives here so typing never waits on the ViewModel's state flow (characters typed
@@ -451,14 +458,37 @@ private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) 
     var text by remember(state.fillCount) { mutableStateOf(state) }
     val form = text.copy(error = state.error)
     val update: (EquipmentForm) -> Unit = { text = it; actions.onUpdateEquipmentForm(it) }
-    AlertDialog(
-        onDismissRequest = actions.onDismissEquipmentForm,
-        title = { Text(stringResource(R.string.equipment_add)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PickButton(R.string.equipment_choose_smart) { actions.onOpenEquipmentPicker(EquipmentKind.SMART_TELESCOPE) }
+    val resolutionError = form.error == EquipmentFormError.RESOLUTION_INVALID
+    Dialog(onDismissRequest = actions.onDismissEquipmentForm, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.equipment_add)) },
+                    navigationIcon = {
+                        IconButton(onClick = actions.onDismissEquipmentForm) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_cancel))
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = actions.onSaveEquipmentForm) {
+                            Text(stringResource(R.string.action_save), style = MaterialTheme.typography.titleMedium)
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            Column(
+                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FieldOfViewSummary(state.fieldOfView)
+                form.error?.let {
+                    Text(equipmentErrorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
+                }
                 FormField(form.name, R.string.equipment_form_name, form.error == EquipmentFormError.NAME_BLANK) { update(form.copy(name = it)) }
-                PickButton(R.string.equipment_choose_telescope) { actions.onOpenEquipmentPicker(EquipmentKind.TELESCOPE) }
+
+                FormSectionHeader(R.string.equipment_section_telescope)
+                ChooseFromListRow(R.string.equipment_choose_telescope) { actions.onOpenEquipmentPicker(EquipmentKind.TELESCOPE) }
                 FormField(form.telescope, R.string.equipment_form_telescope, false) { update(form.copy(telescope = it)) }
                 FormField(form.focalLength, R.string.equipment_form_focal_length, form.error == EquipmentFormError.FOCAL_LENGTH_INVALID, KeyboardType.Decimal) {
                     update(form.copy(focalLength = it))
@@ -466,30 +496,73 @@ private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) 
                 FormField(form.reducerFactor, R.string.equipment_form_reducer, form.error == EquipmentFormError.REDUCER_INVALID, KeyboardType.Decimal) {
                     update(form.copy(reducerFactor = it))
                 }
-                PickButton(R.string.equipment_choose_camera) { actions.onOpenEquipmentPicker(EquipmentKind.CAMERA) }
+
+                FormSectionHeader(R.string.equipment_section_camera)
+                ChooseFromListRow(R.string.equipment_choose_camera) { actions.onOpenEquipmentPicker(EquipmentKind.CAMERA) }
                 FormField(form.camera, R.string.equipment_form_camera, false) { update(form.copy(camera = it)) }
                 FormField(form.pixelSize, R.string.equipment_form_pixel_size, form.error == EquipmentFormError.PIXEL_SIZE_INVALID, KeyboardType.Decimal) {
                     update(form.copy(pixelSize = it))
                 }
-                val resolutionError = form.error == EquipmentFormError.RESOLUTION_INVALID
-                FormField(form.widthPixels, R.string.equipment_form_width, resolutionError, KeyboardType.Number) { update(form.copy(widthPixels = it)) }
-                FormField(form.heightPixels, R.string.equipment_form_height, resolutionError, KeyboardType.Number) { update(form.copy(heightPixels = it)) }
-                state.fieldOfView?.let {
-                    Text(stringResource(R.string.equipment_form_field, fieldText(it)), style = MaterialTheme.typography.bodyLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        FormField(form.widthPixels, R.string.equipment_form_width, resolutionError, KeyboardType.Number) { update(form.copy(widthPixels = it)) }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        FormField(form.heightPixels, R.string.equipment_form_height, resolutionError, KeyboardType.Number) { update(form.copy(heightPixels = it)) }
+                    }
                 }
-                form.error?.let {
-                    Text(equipmentErrorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
-                }
+                Spacer(Modifier.height(24.dp))
             }
-        },
-        confirmButton = { TextButton(onClick = actions.onSaveEquipmentForm) { Text(stringResource(R.string.action_save)) } },
-        dismissButton = { TextButton(onClick = actions.onDismissEquipmentForm) { Text(stringResource(R.string.action_cancel)) } },
-    )
+        }
+    }
+}
+
+/** The field the setup gives, at the top of the form so a pick shows its effect at once. */
+@Composable
+private fun FieldOfViewSummary(fov: FieldOfView?) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.equipment_field_label), style = MaterialTheme.typography.labelLarge)
+            Text(
+                fov?.let { fieldText(it) } ?: stringResource(R.string.equipment_field_pending),
+                style = if (fov != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
+            )
+        }
+    }
 }
 
 @Composable
-private fun PickButton(label: Int, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(label)) }
+private fun FormSectionHeader(label: Int) {
+    Text(
+        stringResource(label),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+}
+
+/** Opens the list for a section; a pick fills the fields below it. */
+@Composable
+private fun ChooseFromListRow(label: Int, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Search, contentDescription = null)
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.equipment_choose_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
 }
 
 /** The equipment list over the form: a search field and every match, tap one to fill the form. */
@@ -507,7 +580,6 @@ private fun EquipmentPickerDialog(state: EquipmentPicker, actions: SettingsActio
                                 when (state.kind) {
                                     EquipmentKind.TELESCOPE -> R.string.equipment_choose_telescope
                                     EquipmentKind.CAMERA -> R.string.equipment_choose_camera
-                                    EquipmentKind.SMART_TELESCOPE -> R.string.equipment_choose_smart
                                 },
                             ),
                         )

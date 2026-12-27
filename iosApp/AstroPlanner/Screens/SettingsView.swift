@@ -304,22 +304,29 @@ private struct EquipmentFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Button("Choose a smart telescope") { viewModel.openEquipmentPicker(kind: .smartTelescope) }
-                    .frame(minHeight: 44)
-                ForEach(0..<8, id: \.self) { i in
-                    if i == 1 {
-                        Button("Choose telescope") { viewModel.openEquipmentPicker(kind: .telescope) }.frame(minHeight: 44)
-                    } else if i == 4 {
-                        Button("Choose camera") { viewModel.openEquipmentPicker(kind: .camera) }.frame(minHeight: 44)
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Field of view").font(.subheadline).foregroundStyle(.secondary)
+                        if let fov = form.fieldOfView {
+                            Text(fieldText(fov)).font(.title3.weight(.semibold))
+                        } else {
+                            Text("Choose or type a telescope and camera to see the field.")
+                        }
                     }
-                    FormField(label: Self.labels[i], text: $fields[i], isError: isError(i),
-                              keyboard: [2, 3, 5].contains(i) ? .decimalPad : [6, 7].contains(i) ? .numberPad : .default)
+                    .padding(.vertical, 4)
+                    if let error = form.error {
+                        Text(equipmentErrorText(error)).foregroundStyle(.red)
+                    }
+                    field(0)
                 }
-                if let fov = form.fieldOfView {
-                    Text("Field of view: \(fieldText(fov))")
+                Section("Telescope") {
+                    ChooseRow(title: "Choose telescope") { viewModel.openEquipmentPicker(kind: .telescope) }
+                    ForEach(1..<4, id: \.self) { field($0) }
                 }
-                if let error = form.error {
-                    Text(equipmentErrorText(error)).foregroundStyle(.red)
+                Section("Camera") {
+                    ChooseRow(title: "Choose camera") { viewModel.openEquipmentPicker(kind: .camera) }
+                    ForEach(4..<6, id: \.self) { field($0) }
+                    HStack(spacing: 16) { field(6); field(7) }
                 }
             }
             .navigationTitle("Add equipment")
@@ -339,6 +346,11 @@ private struct EquipmentFormView: View {
         }
     }
 
+    private func field(_ i: Int) -> some View {
+        FormField(label: Self.labels[i], text: $fields[i], isError: isError(i),
+                  keyboard: [2, 3, 5].contains(i) ? .decimalPad : [6, 7].contains(i) ? .numberPad : .default)
+    }
+
     private func isError(_ i: Int) -> Bool {
         switch form.error {
         case .nameBlank: return i == 0
@@ -355,6 +367,28 @@ private struct EquipmentFormView: View {
             name: fields[0], telescope: fields[1], focalLength: fields[2], reducerFactor: fields[3],
             camera: fields[4], pixelSize: fields[5], widthPixels: fields[6], heightPixels: fields[7], error: form.error,
             fillCount: form.fillCount))
+    }
+}
+
+/** Opens a list for a section; a pick fills the fields below it. */
+private struct ChooseRow: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline).foregroundStyle(.primary)
+                    Text("Search the list to fill the fields below")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: 44)
+        }
     }
 }
 
@@ -393,11 +427,7 @@ private struct EquipmentPickerView: View {
     }
 
     private var title: String {
-        switch picker.kind {
-        case .telescope: return "Choose telescope"
-        case .camera: return "Choose camera"
-        default: return "Choose a smart telescope"
-        }
+        picker.kind == .camera ? "Choose camera" : "Choose telescope"
     }
 }
 
@@ -413,7 +443,7 @@ private func pickerDetail(_ entry: CatalogEntry) -> String {
         return "\(n(c.pixelSizeMicrometers)) µm · \(c.widthPixels) × \(c.heightPixels) · \(c.sensor) \(c.isColor ? "color" : "mono")"
     }
     if let s = entry as? CatalogSmartTelescope {
-        return "\(n(s.focalLengthMillimeters)) mm · \(s.sensor) · \(n(s.pixelSizeMicrometers)) µm · \(s.widthPixels) × \(s.heightPixels)"
+        return "\(n(s.focalLengthMillimeters)) mm · Smart telescope · \(s.sensor) \(n(s.pixelSizeMicrometers)) µm · \(s.widthPixels) × \(s.heightPixels)"
     }
     return ""
 }
