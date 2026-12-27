@@ -2,7 +2,12 @@ package com.jeffrwatts.astroplanner.settings
 
 import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.equipment.data.ASI2600MC
+import com.jeffrwatts.astroplanner.equipment.data.C8
+import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentCatalogRepository
 import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.data.SEESTAR_S50
+import com.jeffrwatts.astroplanner.equipment.model.EquipmentKind
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
@@ -33,6 +38,7 @@ class SettingsViewModelTest {
     private val repository = FakeSiteRepository()
     private val equipment = FakeEquipmentRepository()
     private val preferences = FakeObservingPreferencesRepository()
+    private val catalog = FakeEquipmentCatalogRepository()
     private val maunaKea = NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")
     private val seattleFix = LocationFix(GeoLocation(47.61, -122.33, 50.0), "America/Los_Angeles", Instant.parse("2026-12-18T20:00:00Z"), 30.0)
 
@@ -42,7 +48,7 @@ class SettingsViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.newViewModel() = SettingsViewModel(repository, equipment, preferences, deviceTimeZoneId = { "America/Los_Angeles" }).also { vm ->
+    private fun TestScope.newViewModel() = SettingsViewModel(repository, equipment, preferences, catalog, deviceTimeZoneId = { "America/Los_Angeles" }).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     }
 
@@ -218,4 +224,84 @@ class SettingsViewModelTest {
         assertEquals(0.0, vm.uiState.value.minimumAltitudeDegrees)
     }
 
+    @Test
+    fun thePickerListsTheKindAndFiltersAsTheUserTypes() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+
+        vm.openEquipmentPicker(EquipmentKind.TELESCOPE)
+        assertEquals(2, vm.uiState.value.equipmentPicker?.results?.size)
+        assertEquals(1, catalog.refreshCount)
+
+        vm.updateEquipmentPickerQuery("nexstar")
+        assertEquals(listOf(C8), vm.uiState.value.equipmentPicker?.results)
+
+        vm.dismissEquipmentPicker()
+        assertNull(vm.uiState.value.equipmentPicker)
+        assertNotNull(vm.uiState.value.equipmentForm)
+    }
+
+    @Test
+    fun choosingATelescopeAndCameraFillsTheFormAndSuggestsAName() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+
+        vm.openEquipmentPicker(EquipmentKind.TELESCOPE)
+        vm.chooseEquipment(C8)
+        vm.openEquipmentPicker(EquipmentKind.CAMERA)
+        vm.chooseEquipment(ASI2600MC)
+
+        val form = assertNotNull(vm.uiState.value.equipmentForm)
+        assertNull(vm.uiState.value.equipmentPicker)
+        assertEquals("Celestron C8", form.telescope)
+        assertEquals("2032", form.focalLength)
+        assertEquals("ZWO ASI2600MC", form.camera)
+        assertEquals("3.76", form.pixelSize)
+        assertEquals("6248", form.widthPixels)
+        assertEquals("4176", form.heightPixels)
+        assertEquals("Celestron C8 + ZWO ASI2600MC", form.name)
+        assertEquals(2, form.fillCount)
+        assertNotNull(form.fieldOfView)
+    }
+
+    @Test
+    fun aSmartTelescopeFillsEverything() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+        vm.updateEquipmentForm(vm.uiState.value.equipmentForm!!.copy(reducerFactor = "0.63"))
+
+        vm.openEquipmentPicker(EquipmentKind.SMART_TELESCOPE)
+        vm.chooseEquipment(SEESTAR_S50)
+
+        val form = assertNotNull(vm.uiState.value.equipmentForm)
+        assertEquals("ZWO Seestar S50", form.name)
+        assertEquals("ZWO Seestar S50", form.telescope)
+        assertEquals("250", form.focalLength)
+        assertEquals("1.0", form.reducerFactor)
+        assertEquals("IMX462 (built in)", form.camera)
+        assertEquals("2.9", form.pixelSize)
+    }
+
+    @Test
+    fun aNameTheUserTypedIsKept() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+        vm.updateEquipmentForm(vm.uiState.value.equipmentForm!!.copy(name = "Backyard C8"))
+
+        vm.openEquipmentPicker(EquipmentKind.TELESCOPE)
+        vm.chooseEquipment(C8)
+
+        assertEquals("Backyard C8", vm.uiState.value.equipmentForm?.name)
+    }
+
+    @Test
+    fun closingTheFormClosesThePicker() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+        vm.openEquipmentPicker(EquipmentKind.CAMERA)
+
+        vm.dismissEquipmentForm()
+
+        assertNull(vm.uiState.value.equipmentPicker)
+    }
 }

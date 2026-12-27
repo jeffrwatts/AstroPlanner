@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +51,8 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffrwatts.astroplanner.android.BuildConfig
 import com.jeffrwatts.astroplanner.android.R
@@ -60,9 +65,15 @@ import com.jeffrwatts.astroplanner.core.format.formatFactor
 import com.jeffrwatts.astroplanner.core.format.formatFieldSize
 import com.jeffrwatts.astroplanner.core.format.formatPixelScale
 import com.jeffrwatts.astroplanner.core.format.versionLabel
+import com.jeffrwatts.astroplanner.equipment.model.CatalogCamera
+import com.jeffrwatts.astroplanner.equipment.model.CatalogEntry
+import com.jeffrwatts.astroplanner.equipment.model.CatalogSmartTelescope
+import com.jeffrwatts.astroplanner.equipment.model.CatalogTelescope
+import com.jeffrwatts.astroplanner.equipment.model.EquipmentKind
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.settings.EquipmentForm
 import com.jeffrwatts.astroplanner.settings.EquipmentFormError
+import com.jeffrwatts.astroplanner.settings.EquipmentPicker
 import com.jeffrwatts.astroplanner.settings.LocationStatus
 import com.jeffrwatts.astroplanner.settings.SettingsUiState
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
@@ -108,6 +119,10 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewMod
             onUpdateEquipmentForm = viewModel::updateEquipmentForm,
             onSaveEquipmentForm = viewModel::saveEquipmentForm,
             onDismissEquipmentForm = viewModel::dismissEquipmentForm,
+            onOpenEquipmentPicker = viewModel::openEquipmentPicker,
+            onUpdateEquipmentPickerQuery = viewModel::updateEquipmentPickerQuery,
+            onChooseEquipment = viewModel::chooseEquipment,
+            onDismissEquipmentPicker = viewModel::dismissEquipmentPicker,
             onChangeMinimumAltitude = viewModel::changeMinimumAltitude,
         ),
     )
@@ -132,6 +147,10 @@ data class SettingsActions(
     val onUpdateEquipmentForm: (EquipmentForm) -> Unit = {},
     val onSaveEquipmentForm: () -> Unit = {},
     val onDismissEquipmentForm: () -> Unit = {},
+    val onOpenEquipmentPicker: (EquipmentKind) -> Unit = {},
+    val onUpdateEquipmentPickerQuery: (String) -> Unit = {},
+    val onChooseEquipment: (CatalogEntry) -> Unit = {},
+    val onDismissEquipmentPicker: () -> Unit = {},
     val onChangeMinimumAltitude: (deltaDegrees: Double) -> Unit = {},
 )
 
@@ -246,6 +265,7 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
     }
 
     uiState.equipmentForm?.let { EquipmentFormDialog(it, actions) }
+    uiState.equipmentPicker?.let { EquipmentPickerDialog(it, actions) }
     confirmDeleteSetup?.let { setup ->
         AlertDialog(
             onDismissRequest = { confirmDeleteSetup = null },
@@ -426,8 +446,9 @@ private fun fieldText(fov: FieldOfView): String =
 @Composable
 private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) {
     // The text lives here so typing never waits on the ViewModel's state flow (characters typed
-    // quickly were lost); each change is still sent up for the preview and error handling.
-    var text by remember { mutableStateOf(state) }
+    // quickly were lost); each change is still sent up for the preview and error handling. A pick
+    // from the equipment list (fillCount) replaces it.
+    var text by remember(state.fillCount) { mutableStateOf(state) }
     val form = text.copy(error = state.error)
     val update: (EquipmentForm) -> Unit = { text = it; actions.onUpdateEquipmentForm(it) }
     AlertDialog(
@@ -435,7 +456,9 @@ private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) 
         title = { Text(stringResource(R.string.equipment_add)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PickButton(R.string.equipment_choose_smart) { actions.onOpenEquipmentPicker(EquipmentKind.SMART_TELESCOPE) }
                 FormField(form.name, R.string.equipment_form_name, form.error == EquipmentFormError.NAME_BLANK) { update(form.copy(name = it)) }
+                PickButton(R.string.equipment_choose_telescope) { actions.onOpenEquipmentPicker(EquipmentKind.TELESCOPE) }
                 FormField(form.telescope, R.string.equipment_form_telescope, false) { update(form.copy(telescope = it)) }
                 FormField(form.focalLength, R.string.equipment_form_focal_length, form.error == EquipmentFormError.FOCAL_LENGTH_INVALID, KeyboardType.Decimal) {
                     update(form.copy(focalLength = it))
@@ -443,6 +466,7 @@ private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) 
                 FormField(form.reducerFactor, R.string.equipment_form_reducer, form.error == EquipmentFormError.REDUCER_INVALID, KeyboardType.Decimal) {
                     update(form.copy(reducerFactor = it))
                 }
+                PickButton(R.string.equipment_choose_camera) { actions.onOpenEquipmentPicker(EquipmentKind.CAMERA) }
                 FormField(form.camera, R.string.equipment_form_camera, false) { update(form.copy(camera = it)) }
                 FormField(form.pixelSize, R.string.equipment_form_pixel_size, form.error == EquipmentFormError.PIXEL_SIZE_INVALID, KeyboardType.Decimal) {
                     update(form.copy(pixelSize = it))
@@ -460,6 +484,102 @@ private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) 
         },
         confirmButton = { TextButton(onClick = actions.onSaveEquipmentForm) { Text(stringResource(R.string.action_save)) } },
         dismissButton = { TextButton(onClick = actions.onDismissEquipmentForm) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun PickButton(label: Int, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(label)) }
+}
+
+/** The equipment list over the form: a search field and every match, tap one to fill the form. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EquipmentPickerDialog(state: EquipmentPicker, actions: SettingsActions) {
+    var query by remember { mutableStateOf(state.query) }
+    Dialog(onDismissRequest = actions.onDismissEquipmentPicker, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            stringResource(
+                                when (state.kind) {
+                                    EquipmentKind.TELESCOPE -> R.string.equipment_choose_telescope
+                                    EquipmentKind.CAMERA -> R.string.equipment_choose_camera
+                                    EquipmentKind.SMART_TELESCOPE -> R.string.equipment_choose_smart
+                                },
+                            ),
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = actions.onDismissEquipmentPicker) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.equipment_picker_close))
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it; actions.onUpdateEquipmentPickerQuery(it) },
+                    label = { Text(stringResource(R.string.equipment_picker_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                if (state.results.isEmpty()) {
+                    Text(
+                        stringResource(R.string.equipment_picker_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(state.results, key = { it.id }) { entry ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable(onClickLabel = entry.name) { actions.onChooseEquipment(entry) }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                pickerDetail(entry),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "2032 mm · Schmidt-Cassegrain · 203.2 mm aperture", "3.76 µm · 6248 × 4176 · IMX571 color". */
+@Composable
+private fun pickerDetail(entry: CatalogEntry): String = when (entry) {
+    is CatalogTelescope -> entry.apertureMillimeters?.let {
+        stringResource(R.string.equipment_picker_telescope_aperture, formatFactor(entry.focalLengthMillimeters), entry.designName, formatFactor(it))
+    } ?: stringResource(R.string.equipment_picker_telescope, formatFactor(entry.focalLengthMillimeters), entry.designName)
+    is CatalogCamera -> stringResource(
+        R.string.equipment_picker_camera,
+        formatFactor(entry.pixelSizeMicrometers),
+        entry.widthPixels,
+        entry.heightPixels,
+        entry.sensor,
+        stringResource(if (entry.isColor) R.string.equipment_picker_color else R.string.equipment_picker_mono),
+    )
+    is CatalogSmartTelescope -> stringResource(
+        R.string.equipment_picker_smart,
+        formatFactor(entry.focalLengthMillimeters),
+        entry.sensor,
+        formatFactor(entry.pixelSizeMicrometers),
+        entry.widthPixels,
+        entry.heightPixels,
     )
 }
 

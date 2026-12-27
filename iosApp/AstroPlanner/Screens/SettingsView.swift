@@ -35,7 +35,7 @@ struct SettingsView: View {
         }
         .sheet(isPresented: Binding(get: { state?.equipmentForm != nil }, set: { if !$0 { viewModel.dismissEquipmentForm() } })) {
             if let form = state?.equipmentForm {
-                EquipmentFormView(form: form, viewModel: viewModel)
+                EquipmentFormView(form: form, picker: state?.equipmentPicker, viewModel: viewModel)
             }
         }
         .confirmationDialog("Delete \(confirmDeleteSite?.name ?? "")?", isPresented: Binding(get: { confirmDeleteSite != nil }, set: { if !$0 { confirmDeleteSite = nil } }), titleVisibility: .visible) {
@@ -283,22 +283,35 @@ private struct SiteFormView: View {
 private struct EquipmentFormView: View {
     let viewModel: SettingsViewModel
     let form: EquipmentForm
+    let picker: EquipmentPicker?
     @State private var fields: [String]
 
     private static let labels = ["Name", "Telescope", "Focal length (mm)", "Reducer or Barlow (1 = none)",
                                  "Camera", "Pixel size (µm)", "Width (pixels)", "Height (pixels)"]
 
-    init(form: EquipmentForm, viewModel: SettingsViewModel) {
+    init(form: EquipmentForm, picker: EquipmentPicker?, viewModel: SettingsViewModel) {
         self.form = form
+        self.picker = picker
         self.viewModel = viewModel
-        _fields = State(initialValue: [form.name, form.telescope, form.focalLength, form.reducerFactor,
-                                       form.camera, form.pixelSize, form.widthPixels, form.heightPixels])
+        _fields = State(initialValue: Self.fields(of: form))
+    }
+
+    private static func fields(of form: EquipmentForm) -> [String] {
+        [form.name, form.telescope, form.focalLength, form.reducerFactor,
+         form.camera, form.pixelSize, form.widthPixels, form.heightPixels]
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                Button("Choose a smart telescope") { viewModel.openEquipmentPicker(kind: .smartTelescope) }
+                    .frame(minHeight: 44)
                 ForEach(0..<8, id: \.self) { i in
+                    if i == 1 {
+                        Button("Choose telescope") { viewModel.openEquipmentPicker(kind: .telescope) }.frame(minHeight: 44)
+                    } else if i == 4 {
+                        Button("Choose camera") { viewModel.openEquipmentPicker(kind: .camera) }.frame(minHeight: 44)
+                    }
                     FormField(label: Self.labels[i], text: $fields[i], isError: isError(i),
                               keyboard: [2, 3, 5].contains(i) ? .decimalPad : [6, 7].contains(i) ? .numberPad : .default)
                 }
@@ -316,6 +329,13 @@ private struct EquipmentFormView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { send(); viewModel.saveEquipmentForm() } }
             }
             .onChange(of: fields) { send() }
+            // A pick from the equipment list fills the form in the ViewModel; take its fields.
+            .onChange(of: form.fillCount) { fields = Self.fields(of: form) }
+            .sheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { viewModel.dismissEquipmentPicker() } })) {
+                if let picker {
+                    EquipmentPickerView(picker: picker, viewModel: viewModel)
+                }
+            }
         }
     }
 
@@ -333,8 +353,69 @@ private struct EquipmentFormView: View {
     private func send() {
         viewModel.updateEquipmentForm(form: EquipmentForm(
             name: fields[0], telescope: fields[1], focalLength: fields[2], reducerFactor: fields[3],
-            camera: fields[4], pixelSize: fields[5], widthPixels: fields[6], heightPixels: fields[7], error: form.error))
+            camera: fields[4], pixelSize: fields[5], widthPixels: fields[6], heightPixels: fields[7], error: form.error,
+            fillCount: form.fillCount))
     }
+}
+
+/** The equipment list over the form: search, then tap an entry to fill the form. */
+private struct EquipmentPickerView: View {
+    let picker: EquipmentPicker
+    let viewModel: SettingsViewModel
+    @State private var query = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if picker.results.isEmpty {
+                    Text("No match. Close the list and type the numbers in instead.")
+                }
+                ForEach(picker.results, id: \.id) { entry in
+                    Button { viewModel.chooseEquipment(entry: entry) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.name).font(.headline).foregroundStyle(.primary)
+                            Text(pickerDetail(entry)).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by brand or model")
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .onChange(of: query) { viewModel.updateEquipmentPickerQuery(query: query) }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { viewModel.dismissEquipmentPicker() } }
+            }
+        }
+    }
+
+    private var title: String {
+        switch picker.kind {
+        case .telescope: return "Choose telescope"
+        case .camera: return "Choose camera"
+        default: return "Choose a smart telescope"
+        }
+    }
+}
+
+/** "2032 mm · Schmidt-Cassegrain · 203.2 mm aperture", "3.76 µm · 6248 × 4176 · IMX571 color". */
+private func pickerDetail(_ entry: CatalogEntry) -> String {
+    let n = { (v: Double) in NumbersKt.formatFactor(value: v) }
+    if let t = entry as? CatalogTelescope {
+        let focal = "\(n(t.focalLengthMillimeters)) mm · \(t.designName)"
+        guard let aperture = t.apertureMillimeters?.doubleValue else { return focal }
+        return "\(focal) · \(n(aperture)) mm aperture"
+    }
+    if let c = entry as? CatalogCamera {
+        return "\(n(c.pixelSizeMicrometers)) µm · \(c.widthPixels) × \(c.heightPixels) · \(c.sensor) \(c.isColor ? "color" : "mono")"
+    }
+    if let s = entry as? CatalogSmartTelescope {
+        return "\(n(s.focalLengthMillimeters)) mm · \(s.sensor) · \(n(s.pixelSizeMicrometers)) µm · \(s.widthPixels) × \(s.heightPixels)"
+    }
+    return ""
 }
 
 private struct FormField: View {

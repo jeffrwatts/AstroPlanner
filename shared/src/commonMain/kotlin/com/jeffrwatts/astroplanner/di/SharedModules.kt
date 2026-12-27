@@ -14,7 +14,11 @@ import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
 import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentCatalogRepository
+import com.jeffrwatts.astroplanner.equipment.data.EquipmentCatalogRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.data.network.EquipmentListNetworkDataSource
+import com.jeffrwatts.astroplanner.equipment.data.network.KtorEquipmentListNetworkDataSource
 import com.jeffrwatts.astroplanner.hidden.data.DefaultHiddenObjectRepository
 import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
 import com.jeffrwatts.astroplanner.plans.data.DefaultObjectPlanRepository
@@ -106,6 +110,8 @@ internal val siteModule = module {
 internal val equipmentModule = module {
     single { get<AstroPlannerDatabase>().equipmentDao() }
     single<EquipmentRepository> { DefaultEquipmentRepository(dao = get()) }
+    single<EquipmentListNetworkDataSource> { KtorEquipmentListNetworkDataSource(client = get()) }
+    single<EquipmentCatalogRepository> { DefaultEquipmentCatalogRepository(network = get()) }
 }
 
 internal val preferencesModule = module {
@@ -148,7 +154,7 @@ internal val skyTonightModule = module {
 
 internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), hidden = get(), planning = get(), computeSkyTonight = get()) }
-    viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get()) }
+    viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get(), catalog = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { PhotometryViewModel(photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }

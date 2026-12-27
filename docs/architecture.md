@@ -57,7 +57,7 @@ previewed and tested with any state.
 | Jupiter | `JupiterViewModel` | Site, ObservingPreferences and RedSpot repositories; `ComputeJupiterNightUseCase` | Jupiter drawn north up, east left, with moons, shadows and the Red Spot at the time shown; dusk-to-dawn slider; the night's events, tap to jump to one (ADR 0022) |
 | Polar Alignment | `PolarAlignmentViewModel` | Site and Pointing repositories | Point north: camera preview, pole and Polaris markers, turn/raise guidance. Polaris clock: Polaris's position on a 12-hour dial (ADR 0019) |
 | Add Object | `AddObjectViewModel` | ObjectLookup and DeepSkyObject repositories | A lookup by name outside the catalog, run on a button, never per keystroke; Save adds the object to the catalog's saved objects (ADR 0024) |
-| Settings | `SettingsViewModel` | Site, Equipment and ObservingPreferences repositories | Sites with the add-site form, equipment setups with their field of view, the minimum-altitude stepper |
+| Settings | `SettingsViewModel` | Site, Equipment, EquipmentCatalog and ObservingPreferences repositories | Sites with the add-site form, equipment setups with their field of view and the equipment picker (ADR 0034), the minimum-altitude stepper |
 
 ViewModels combine their repositories' flows (and a clock, where time moves) with `combine`, run
 heavy calculation on a background dispatcher (`flowOn`), and expose the result with
@@ -165,6 +165,7 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 | `EquipmentRepository` | `equipment_setups` and `equipment_settings` tables | none | Preset setups inserted on install; the active setup is the selected one, else the first (ADR 0017) |
 | `ObjectPlanRepository` | `object_plans` table | none | Per object, independently: a bookmark (My list), an equipment setup and a saved framing (centre and camera angle); a row goes when all three are empty (ADR 0029) |
 | `HiddenObjectRepository` | `hidden_objects` table | none | Objects the user hid from Tonight (ADR 0027) |
+| `EquipmentCatalogRepository` | memory, starting from the bundled list | `KtorEquipmentListNetworkDataSource` → `equipment/v1/equipment.json` in the bucket | The telescopes, cameras and smart telescopes the setup picker offers; fetched once per launch when the picker opens, a newer release replacing the bundled copy (ADR 0034) |
 | `ObservingPreferencesRepository` | `observing_preferences` table | none | The minimum imaging altitude, 30° until changed, kept within 0–80° |
 | `PointingRepository` | none (a live stream) | `AndroidDeviceOrientationDataSource`, `AndroidMagneticDeclinationDataSource` | Rotation matrix → camera direction → smoothing → true azimuth via the site's magnetic declination (ADR 0019) |
 | `PlanningTimeRepository` | memory | none | The date and time the lists show, shared by Tonight, My list and Photometry; not kept across launches |
@@ -202,8 +203,8 @@ storage mechanism. Images are cached by Coil on disk, never in the database.
 
 ### Remote data sources
 
-Every network data source (catalog, photo manifest, Jupiter feed, photometry files, lookups and
-preparation requests) shares one Ktor `HttpClient` (`createHttpClient`, ADR 0004), on the OkHttp
+Every network data source (catalog, photo manifest, Jupiter feed, photometry files, equipment list,
+lookups and preparation requests) shares one Ktor `HttpClient` (`createHttpClient`, ADR 0004), on the OkHttp
 engine on Android and Darwin on iOS: JSON via kotlinx.serialization, `expectSuccess`, and a
 30-second request timeout. The static files are public, so they need no authentication; calls to
 the lookup service carry a Firebase App Check token (ADR 0025). Failed requests are not retried by
@@ -228,7 +229,7 @@ Bound per platform in `platformModule`.
 
 | Service | Used for |
 |---|---|
-| AstroPlanner sky-image bucket (Cloud Storage) | The deep-sky catalog `catalog/v2/catalog.json`, built and published by the `:catalog` job in AstroPlannerBackend; its format is specified there in `specs/catalog-v2.md`. The app computes each object's constellation from its position. Also the photometry index and per-star files under `photometry/v1/` (ADR 0032) |
+| AstroPlanner sky-image bucket (Cloud Storage) | The deep-sky catalog `catalog/v2/catalog.json`, built and published by the `:catalog` job in AstroPlannerBackend; its format is specified there in `specs/catalog-v2.md`. The app computes each object's constellation from its position. Also the photometry index and per-star files under `photometry/v1/` (ADR 0032), and the equipment list `equipment/v1/equipment.json` (ADR 0034) |
 | Cloudinary | The photo manifest `images.json`, and the photos and thumbnails themselves (served by its CDN) |
 | Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images, made by AstroPlannerBackend's image job: 5° and 10° fields for the field-of-view preview, and 16:9 heroes and square thumbnails framed to each object, shown where there is no photo; paths specified there in `specs/sky-images.md` |
 | Lookup service (Cloud Run) | Asking for a variable star to be prepared (`POST /v1/prepare/{id}`, ADR 0033), and finding objects outside the catalog by name: AstroPlannerBackend's `GET /v1/objects/resolve`, which asks the catalog, its cache, OpenNGC, SIMBAD (on whichever mirror answers), then NED; API in its `specs/openapi.yaml` (ADR 0024) |
