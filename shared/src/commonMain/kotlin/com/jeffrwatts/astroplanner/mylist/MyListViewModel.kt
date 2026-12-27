@@ -14,8 +14,8 @@ import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
-import com.jeffrwatts.astroplanner.mylist.data.MyListItem
-import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
+import com.jeffrwatts.astroplanner.plans.data.ObjectPlan
+import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -46,9 +47,8 @@ import kotlin.time.Instant
 
 /** One row of My list. */
 data class MyListRow(
-    val id: Long,
     val objectId: String,
-    /** The name the item was saved under. */
+    /** The object's name; its id if it has left the catalog. */
     val name: String,
     /** "NGC 2237 · Emission Nebula" for deep-sky objects, "Planet" or "Moon" otherwise. */
     val description: String?,
@@ -59,7 +59,7 @@ data class MyListRow(
     val thumbnailUrl: String?,
     /** The chosen equipment setup's name, if any. */
     val setupName: String?,
-    /** A framing rather than the object as the catalog frames it. */
+    /** The object has a saved framing. */
     val isFraming: Boolean,
     /** Where it is at the time shown; null without a location or for an object no longer in the catalog. */
     val position: SkyPosition? = null,
@@ -78,7 +78,7 @@ data class MyListUiState(
      * location, most recently added first. Null until loaded.
      */
     val rows: List<MyListRow>? = null,
-    /** The name of the item just removed, while Undo is offered. */
+    /** The name of the object just removed, while Undo is offered. */
     val removedName: String? = null,
     /** IANA id the screen shows times in: the site's. Null until known. */
     val timeZoneId: String? = null,
@@ -90,13 +90,13 @@ data class MyListUiState(
 }
 
 /**
- * State holder for the My list tab (ADR 0029): the saved objects, with their pictures and setups,
- * where they are at the time shown, and the same date, time and Moon header as Tonight. The time
- * is shared with Tonight ([PlanningTimeControls]). An object that left the catalog keeps its row,
- * under the name it was saved with.
+ * State holder for the My list tab (ADR 0029): the bookmarked objects, with their pictures and
+ * setups, where they are at the time shown, and the same date, time and Moon header as Tonight. The
+ * time is shared with Tonight ([PlanningTimeControls]). An object that left the catalog keeps its
+ * row, under its id.
  */
 class MyListViewModel(
-    private val myList: MyListRepository,
+    private val plans: ObjectPlanRepository,
     objects: ObserveObjectsUseCase,
     images: ObjectImageRepository,
     equipment: EquipmentRepository,
@@ -110,14 +110,19 @@ class MyListViewModel(
 
     private val controls = PlanningTimeControls(planning, sites, computeSkyTonight, clock, computeDispatcher, viewModelScope)
 
-    private val removed = MutableStateFlow<MyListItem?>(null)
+    /** The row just removed and when its object was bookmarked, for Undo. */
+    private val removed = MutableStateFlow<Pair<MyListRow, ObjectPlan>?>(null)
+
+    /** Bookmarked plans, most recently bookmarked first. */
+    private val bookmarked: Flow<List<ObjectPlan>> =
+        plans.observePlans().map { all -> all.filter { it.isBookmarked }.sortedByDescending { it.bookmarkedAt } }
 
     private val thumbnails = combine(objects(), images.observeThumbnailUrls(), ::thumbnailsWithSurveyPictures)
 
     /** The sky for the items at the time shown; recomputed on every tick and time change, latest kept. */
     private val sky: Flow<ListSky> = combine(
         sites.observeActiveSite(),
-        myList.observeItems(),
+        bookmarked,
         objects(),
         controls.shownTime(ticks),
         planning.plannedTime,
@@ -134,17 +139,18 @@ class MyListViewModel(
     ) { (site, items, byId, computed), thumbnails, setups, removed ->
         val setupNames = setups.associate { it.id to it.name }
         val rows = items.map { item ->
-                val body = SolarSystemObjects.byId(item.objectId)?.first
+                val solar = SolarSystemObjects.byId(item.objectId)
+                val body = solar?.first
                 val dso = byId[item.objectId]
+                val name = solar?.second ?: dso?.name ?: item.objectId
                 MyListRow(
-                    id = item.id,
                     objectId = item.objectId,
-                    name = item.name,
+                    name = name,
                     description = when {
                         body == SolarSystemBody.MOON -> "Moon"
                         body != null -> "Planet"
                         dso != null -> listOfNotNull(
-                            (dso.designation ?: dso.designations.firstOrNull())?.takeIf { it != item.name },
+                            (dso.designation ?: dso.designations.firstOrNull())?.takeIf { it != name },
                             dso.subType.takeIf { it.isNotBlank() },
                         ).joinToString(" · ").ifEmpty { null }
                         else -> null
@@ -158,14 +164,14 @@ class MyListViewModel(
                     thumbnailUrl = thumbnails[item.objectId],
                     setupName = item.equipmentSetupId?.let(setupNames::get),
                     isFraming = item.framing != null,
-                    position = computed?.rows?.get(item.id)?.position,
-                    transit = computed?.rows?.get(item.id)?.transit,
-                    rises = computed?.rows?.get(item.id)?.rises,
+                    position = computed?.rows?.get(item.objectId)?.position,
+                    transit = computed?.rows?.get(item.objectId)?.transit,
+                    rises = computed?.rows?.get(item.objectId)?.rises,
                 )
             }
         MyListUiState(
             rows = if (computed == null) rows else upFirst(rows),
-            removedName = removed?.name,
+            removedName = removed?.first?.name,
             timeZoneId = site.timeZoneId,
             nightView = computed?.nightView,
         )
@@ -185,19 +191,20 @@ class MyListViewModel(
 
     fun returnToNow() = controls.returnToNow()
 
-    /** Removes an item; [undoRemove] puts it back until the next removal or [removalShown]. */
-    fun remove(id: Long) {
+    /** Takes an object off My list; [undoRemove] puts it back until the next removal or [removalShown]. */
+    fun remove(objectId: String) {
         viewModelScope.launch {
-            val item = item(id) ?: return@launch
-            myList.remove(id)
-            removed.value = item
+            val row = uiState.value.rows?.firstOrNull { it.objectId == objectId } ?: return@launch
+            val plan = bookmarked.first().firstOrNull { it.objectId == objectId } ?: return@launch
+            plans.removeBookmark(objectId)
+            removed.value = row to plan
         }
     }
 
     fun undoRemove() {
-        val item = removed.value ?: return
+        val (_, plan) = removed.value ?: return
         removed.value = null
-        viewModelScope.launch { myList.restore(item) }
+        viewModelScope.launch { plans.bookmark(plan.objectId, plan.bookmarkedAt) }
     }
 
     /** The screen has finished offering Undo. */
@@ -205,12 +212,9 @@ class MyListViewModel(
         removed.value = null
     }
 
-    private suspend fun item(id: Long): MyListItem? =
-        myList.observeItems().first().firstOrNull { it.id == id }
+    private data class ListSky(val site: ActiveSite, val items: List<ObjectPlan>, val objects: Map<String, DeepSkyObject>, val computed: ComputedSky?)
 
-    private data class ListSky(val site: ActiveSite, val items: List<MyListItem>, val objects: Map<String, DeepSkyObject>, val computed: ComputedSky?)
-
-    internal class ComputedSky(val nightView: NightView, val rows: Map<Long, RowSky>)
+    internal class ComputedSky(val nightView: NightView, val rows: Map<String, RowSky>)
 
     internal class RowSky(val position: SkyPosition, val transit: Instant, val rises: Instant?)
 
@@ -227,14 +231,14 @@ class MyListViewModel(
          * horizon, its next rise. A handful of items, so rises are searched for here, unlike on
          * Tonight. Null without a location.
          */
-        fun skyAt(location: GeoLocation?, items: List<MyListItem>, objects: Map<String, DeepSkyObject>, at: Instant, isLive: Boolean): ComputedSky? {
+        fun skyAt(location: GeoLocation?, items: List<ObjectPlan>, objects: Map<String, DeepSkyObject>, at: Instant, isLive: Boolean): ComputedSky? {
             location ?: return null
             val night: Night? = Nights.around(location, at)
             val rows = items.mapNotNull { item ->
                 val target = targetOf(item.objectId, objects) ?: return@mapNotNull null
                 val position = Sky.position(target, at, location)
                 val rises = if (position.altitudeDegrees > 0) null else Sky.nextRise(target, at, location)
-                item.id to RowSky(position, Nights.transitFor(target, night, location, at), rises)
+                item.objectId to RowSky(position, Nights.transitFor(target, night, location, at), rises)
             }.toMap()
             return ComputedSky(NightView(at, isLive, night, Nights.moonFor(night, location, at)), rows)
         }

@@ -1,7 +1,37 @@
 # 0029. My list: saved objects and framings
 
 - **Status:** Accepted
-- **Date:** 2026-12-24 (amended 2026-12-25: one entry per object)
+- **Date:** 2026-12-24 (amended 2026-12-25: one entry per object; amended 2026-12-27: object plans)
+
+## Amendment 2026-12-27: object plans
+
+The bookmark, the setup and the framing become **independent parts of one plan per object**, and
+My list entries lose their names. This replaces the Decision below where they differ.
+
+- **Why.** Saving a framing bookmarked the object, unbookmarking deleted its framing, and the
+  setup could only be chosen for a bookmarked object. Unique names on entries needed a free-name
+  picker ("Rosette Nebula (NGC 2237)"), Rename, and Undo that could fail on a reused name. None of
+  that helped plan an object.
+- **One table, `object_plans`,** keyed by `objectId`, so the database holds one row per object:
+  - `bookmarkedAtEpochMillis` (nullable): set while the object is on My list.
+  - `equipmentSetupId` (nullable): a foreign key with `ON DELETE SET NULL`, as before.
+  - `framing_centerRaDegrees`, `framing_centerDecDegrees`, `framing_cameraAngleDegrees` (nullable):
+    where the camera points. **Flips are not stored:** they mirror the picture on screen and do not
+    move the frame on the sky. The field of view keeps its flip buttons as a viewing choice.
+  - A row exists while any part is set; clearing the last one deletes it.
+- **Behaviour:**
+  - **Bookmark** toggles My list only. Removing it keeps the setup and framing; Undo restores the
+    original date.
+  - **The setup** is chosen on the details screen for any deep-sky object, bookmarked or not. The
+    field of view opens with it.
+  - **Save framing** stores the frame's centre and camera angle, and the setup in use. It does not
+    bookmark. **Reset** in the field of view returns to the default framing and clears the saved one.
+  - **Names** are the object's own. My list shows an object that left the catalog by its id.
+  - **Deleting a saved lookup** forgets its plan.
+- **`ObjectPlanRepository`** (interface) with `DefaultObjectPlanRepository` over `ObjectPlanDao`.
+  Each write is one SQL upsert; no transaction is needed.
+- **Database version 16:** an automatic migration drops `my_list_items` and creates `object_plans`.
+  Existing entries are not carried over, by the owner's choice: the app is in internal testing.
 
 ## Context
 

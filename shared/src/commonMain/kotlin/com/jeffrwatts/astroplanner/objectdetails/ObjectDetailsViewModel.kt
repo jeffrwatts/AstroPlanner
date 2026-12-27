@@ -20,12 +20,8 @@ import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
-import com.jeffrwatts.astroplanner.mylist.NameProblem
-import com.jeffrwatts.astroplanner.mylist.data.MyListItem
-import com.jeffrwatts.astroplanner.mylist.problem
-import com.jeffrwatts.astroplanner.mylist.data.MyListRepository
-import com.jeffrwatts.astroplanner.mylist.myListNames
-import com.jeffrwatts.astroplanner.mylist.saveUnderAFreeName
+import com.jeffrwatts.astroplanner.plans.data.ObjectPlan
+import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
 import com.jeffrwatts.astroplanner.skyimage.data.FramedPicture
 import com.jeffrwatts.astroplanner.skyimage.data.framedPictureUrl
@@ -95,20 +91,13 @@ data class ObjectDetailsUiState(
     val canHide: Boolean = true,
     /** The user hid it from their lists (ADR 0027); the screen offers Unhide. */
     val isHidden: Boolean = false,
-    /**
-     * The object is on My list (ADR 0029). The screen offers Remove from list instead of Hide,
-     * and the choice of equipment setup.
-     */
+    /** The object is bookmarked on My list (ADR 0029). The screen offers Remove from list instead of Hide. */
     val isOnMyList: Boolean = false,
-    /** Its My list item has a framing; the field of view opens on it. */
+    /** Its plan has a framing; the field of view opens on it. */
     val hasFraming: Boolean = false,
     /** The object was just taken off My list; the screen offers Undo, then calls `removalShown`. */
     val removedFromMyList: Boolean = false,
-    /** The name the object is saved under, which the user can change; null when not saved. */
-    val myListName: String? = null,
-    /** Why the last rename was refused; cleared by the next attempt. */
-    val nameProblem: NameProblem? = null,
-    /** The setup chosen for the saved object; null for none or when it is not saved. */
+    /** The setup chosen for the object, bookmarked or not; null for none. */
     val equipmentSetupId: Long? = null,
     /** The setups the user can choose from, in the order Settings lists them. */
     val equipmentSetups: List<SetupOption> = emptyList(),
@@ -143,7 +132,7 @@ data class ObjectDetailsUiState(
      */
     val canSaveToMyList: Boolean get() = !isPhotometryTarget || isInPhotometry || isOnMyList
 
-    /** The More menu has something to offer; an unsaved photometry target has nothing to hide, rename or delete. */
+    /** The More menu has something to offer; an unsaved photometry target has nothing to hide or delete. */
     val hasMoreActions: Boolean get() = isOnMyList || isHidden || canHide || isCustom
 }
 
@@ -165,22 +154,20 @@ class ObjectDetailsViewModel(
     sites: SiteRepository,
     preferences: ObservingPreferencesRepository,
     private val hidden: HiddenObjectRepository,
-    private val myList: MyListRepository,
+    private val plans: ObjectPlanRepository,
     equipment: EquipmentRepository,
     private val computeObjectNight: ComputeObjectNightUseCase,
     photometry: PhotometryRepository,
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
-    /** The user's choices about this object: hidden, saved, and the setups to pick from. */
-    private val curation = combine(hidden.observeHiddenIds(), myList.observeItems(), equipment.observeSetups()) { hiddenIds, items, setups ->
-        Curation(objectId in hiddenIds, items.savedItemOf(objectId), setups)
+    /** The user's choices about this object: hidden, its plan, and the setups to pick from. */
+    private val curation = combine(hidden.observeHiddenIds(), plans.observePlans(), equipment.observeSetups()) { hiddenIds, plans, setups ->
+        Curation(objectId in hiddenIds, plans.firstOrNull { it.objectId == objectId }, setups)
     }
 
-    private val nameProblem = MutableStateFlow<NameProblem?>(null)
-
-    /** The item [removeFromMyList] took away, kept for Undo until the screen has shown it. */
-    private val removedItem = MutableStateFlow<MyListItem?>(null)
+    /** When the object was bookmarked, kept after [removeFromMyList] for Undo until the screen has shown it. */
+    private val removedBookmark = MutableStateFlow<Instant?>(null)
 
     /** This object as a photometry target, with its chart's stars; null for other objects. */
     private val photometryRepository = photometry
@@ -246,10 +233,9 @@ class ObjectDetailsViewModel(
             needsLocation = location == null,
             isJupiter = body?.first == SolarSystemBody.JUPITER,
             isHidden = curation.isHidden,
-            isOnMyList = curation.savedItem != null,
-            myListName = curation.savedItem?.name,
-            hasFraming = curation.savedItem?.framing != null,
-            equipmentSetupId = curation.savedItem?.equipmentSetupId,
+            isOnMyList = curation.plan?.isBookmarked == true,
+            hasFraming = curation.plan?.framing != null,
+            equipmentSetupId = curation.plan?.equipmentSetupId,
             equipmentSetups = curation.setups.map { SetupOption(it.id, it.name) },
             // Photometry targets are measured, not imaged for show: an AstroBin search has nothing to offer.
             astroBinUrl = if (dso?.type?.isPhotometry == true) {
@@ -273,8 +259,7 @@ class ObjectDetailsViewModel(
             isInPhotometry = t.id in added,
         )
     }.flowOn(computeDispatcher)
-        .combine(nameProblem) { state, problem -> state.copy(nameProblem = problem) }
-        .combine(removedItem) { state, removed -> state.copy(removedFromMyList = removed != null) }
+        .combine(removedBookmark) { state, removed -> state.copy(removedFromMyList = removed != null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())
 
     private val removed = MutableStateFlow(false)
@@ -288,6 +273,7 @@ class ObjectDetailsViewModel(
         viewModelScope.launch {
             deepSkyObjects.removeCustomObject(objectId)
             hidden.unhide(objectId)
+            plans.forget(objectId)
             removed.value = true
         }
     }
@@ -331,68 +317,51 @@ class ObjectDetailsViewModel(
      */
     fun hide() {
         viewModelScope.launch {
-            if (savedItem() == null) hidden.hide(objectId)
+            if (plan()?.isBookmarked != true) hidden.hide(objectId)
         }
     }
 
-    /**
-     * Saves the object to My list under its name, and unhides it: saving says the user wants it.
-     * If another item already uses the name, the designation or the catalog id tells them apart.
-     */
+    /** Bookmarks the object on My list, and unhides it: bookmarking says the user wants it. */
     fun saveToMyList() {
         val state = uiState.value
         if (state.notFound || state.kind == null || state.isOnMyList) return
         viewModelScope.launch {
             hidden.unhide(objectId)
-            saveUnderAFreeName(myListNames(state.name, state.designation, objectId)) { myList.addObject(objectId, it) }
+            plans.bookmark(objectId)
         }
     }
 
-    /** Renames the saved object's My list item. */
-    fun rename(name: String) {
-        viewModelScope.launch {
-            val item = savedItem() ?: return@launch
-            nameProblem.value = myList.rename(item.id, name).problem()
-        }
-    }
-
-    fun nameProblemShown() {
-        nameProblem.value = null
-    }
-
-    /** Takes the object off My list, with its framing and setup; [undoRemoveFromMyList] puts it back. */
+    /** Takes the object off My list; its setup and framing stay. [undoRemoveFromMyList] puts it back. */
     fun removeFromMyList() {
         viewModelScope.launch {
-            val item = savedItem() ?: return@launch
-            myList.remove(item.id)
-            removedItem.value = item
+            val at = plan()?.bookmarkedAt ?: return@launch
+            plans.removeBookmark(objectId)
+            removedBookmark.value = at
         }
     }
 
     fun undoRemoveFromMyList() {
-        val item = removedItem.value ?: return
-        removedItem.value = null
-        viewModelScope.launch { myList.restore(item) }
+        val at = removedBookmark.value ?: return
+        removedBookmark.value = null
+        viewModelScope.launch { plans.bookmark(objectId, at) }
     }
 
     fun removalShown() {
-        removedItem.value = null
+        removedBookmark.value = null
     }
 
-    /** Chooses the saved object's equipment setup, or none ([setupId] null). */
+    /** Chooses the object's equipment setup, or none ([setupId] null), bookmarked or not. */
     fun setEquipment(setupId: Long?) {
-        viewModelScope.launch { savedItem()?.let { myList.setEquipment(it.id, setupId) } }
+        viewModelScope.launch { plans.setEquipment(objectId, setupId) }
     }
 
-    private suspend fun savedItem(): MyListItem? = myList.observeItems().first().savedItemOf(objectId)
+    private suspend fun plan(): ObjectPlan? = plans.observePlans().first().firstOrNull { it.objectId == objectId }
 
     fun unhide() {
         viewModelScope.launch { hidden.unhide(objectId) }
     }
 
-    private fun List<MyListItem>.savedItemOf(id: String) = filter { it.objectId == id }.minByOrNull { it.id }
-
-    private class Curation(val isHidden: Boolean, val savedItem: MyListItem?, val setups: List<EquipmentSetup>)
+    private class Curation(val isHidden: Boolean, val plan: ObjectPlan?, val setups: List<EquipmentSetup>)
 
     private fun constellationLabel(name: String?, abbreviation: String?): String? {
         name ?: return null

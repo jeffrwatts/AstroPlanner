@@ -107,7 +107,7 @@ fun MyListScreen(
     uiState: MyListUiState,
     onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String) -> Unit = {},
-    onRemove: (id: Long) -> Unit = {},
+    onRemove: (objectId: String) -> Unit = {},
     onUndoRemove: () -> Unit = {},
     onRemovalShown: () -> Unit = {},
     header: NightHeaderActions = NightHeaderActions(),
@@ -153,12 +153,12 @@ fun MyListScreen(
                     Text(stringResource(R.string.my_list_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 }
                 else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(rows, key = { it.id }) { row ->
+                    items(rows, key = { it.objectId }) { row ->
                         // Every entry opens its details, framed or not; Field of view is one tap from there.
                         RemovableRow(
                             row, zone,
                             onClick = { onOpenObject(row.objectId) },
-                            onRemove = { onRemove(row.id) },
+                            onRemove = { onRemove(row.objectId) },
                         )
                         HorizontalDivider()
                     }
@@ -263,8 +263,8 @@ private fun MyListScreenPreview() {
         MyListScreen(
             MyListUiState(
                 rows = listOf(
-                    MyListRow(1, "ngc5367", "NGC 5367", "Reflection Nebula", SkyObjectKind.DEEP_SKY, ObjectType.NEBULA, null, "Seestar", false),
-                    MyListRow(2, "jupiter", "Jupiter", "Planet", SkyObjectKind.PLANET, null, null, null, false),
+                    MyListRow("ngc5367", "NGC 5367", "Reflection Nebula", SkyObjectKind.DEEP_SKY, ObjectType.NEBULA, null, "Seestar", false),
+                    MyListRow("jupiter", "Jupiter", "Planet", SkyObjectKind.PLANET, null, null, null, false),
                 ),
             ),
             onOpenSettings = {},

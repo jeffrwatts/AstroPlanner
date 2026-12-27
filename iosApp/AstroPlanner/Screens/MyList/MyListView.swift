@@ -80,7 +80,7 @@ struct MyListView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List {
-                        ForEach(rows, id: \.id) { row in
+                        ForEach(rows, id: \.objectId) { row in
                             Button {
                                 // Every entry opens its details at the time shown, as from Tonight, framed
                                 // or not; Field of view is one tap from there.
@@ -92,7 +92,7 @@ struct MyListView: View {
                             .buttonStyle(.plain)
                             // A full swipe removes at once; Undo puts it back. VoiceOver gets it as an action.
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button("Remove") { viewModel.remove(id: row.id) }.tint(.indigo)
+                                Button("Remove") { viewModel.remove(objectId: row.objectId) }.tint(.indigo)
                             }
                         }
                     }

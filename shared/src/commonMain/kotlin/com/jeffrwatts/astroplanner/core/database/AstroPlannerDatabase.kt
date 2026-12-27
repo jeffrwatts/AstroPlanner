@@ -7,6 +7,7 @@ import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryIndexEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryIndexInfoEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.TargetDetailsEntity
 import androidx.room.AutoMigration
+import androidx.room.DeleteTable
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -29,8 +30,8 @@ import com.jeffrwatts.astroplanner.image.data.local.ObjectImageDao
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageEntity
 import com.jeffrwatts.astroplanner.jupiter.data.local.RedSpotDao
 import com.jeffrwatts.astroplanner.jupiter.data.local.RedSpotEntity
-import com.jeffrwatts.astroplanner.mylist.data.local.MyListDao
-import com.jeffrwatts.astroplanner.mylist.data.local.MyListItemEntity
+import com.jeffrwatts.astroplanner.plans.data.local.ObjectPlanDao
+import com.jeffrwatts.astroplanner.plans.data.local.ObjectPlanEntity
 import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesDao
 import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesEntity
 import com.jeffrwatts.astroplanner.site.data.local.SiteDao
@@ -68,16 +69,20 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *     (backend ADR 0008).
  * 14. Photometry read from the bucket (ADR 0032): five tables replace seven ([MIGRATION_13_14],
  *     a manual migration).
+ * 15. The lookup's frame on saved objects (new column; automatic migration). Empty for objects
+ *     saved before it.
+ * 16. Object plans replace My list items (ADR 0029, amended): one row per object with an optional
+ *     bookmark, setup and framing ([Migration15To16]; the old items are dropped).
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
-        RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class, MyListItemEntity::class,
+        RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class, ObjectPlanEntity::class,
         PhotometryIndexEntity::class, PhotometryIndexInfoEntity::class, AddedTargetEntity::class,
         TargetDetailsEntity::class, ComparisonStarEntity::class,
     ],
-    version = 15,
+    version = 16,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -92,6 +97,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16, spec = Migration15To16::class),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -104,7 +110,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun redSpotDao(): RedSpotDao
     abstract fun customObjectDao(): CustomObjectDao
     abstract fun hiddenObjectDao(): HiddenObjectDao
-    abstract fun myListDao(): MyListDao
+    abstract fun objectPlanDao(): ObjectPlanDao
     abstract fun photometryDao(): PhotometryDao
 }
 
@@ -117,6 +123,13 @@ internal class Migration1To2 : AutoMigrationSpec {
 internal class Migration3To4 : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) = insertPresetEquipment(connection)
 }
+
+/**
+ * My list's items become object plans (ADR 0029, amended 2026-12-27): bookmarks, setups and framings
+ * independent of each other, without names. The old items are dropped, not carried over.
+ */
+@DeleteTable(tableName = "my_list_items")
+internal class Migration15To16 : AutoMigrationSpec
 
 /** Inserts the preloaded sites and preset equipment when the database file is first created. */
 internal object PreloadDefaults : RoomDatabase.Callback() {
