@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1560" viewBox="0 0 1600 1560">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#222" stroke-width="1.4"/></marker></defs>
+<rect width="1600" height="1560" fill="#ffffff"/>
+<text x="24" y="32" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" fill="#222">Photometry in the app: the Photometry tab, Object Details and Field of View over one repository</text>
+<text x="24" y="54" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#555">Shared Kotlin (:shared, :astro) under Compose and SwiftUI screens. Arrows point the way data flows; events go back as ViewModel calls.</text>
+<rect x="20" y="70" width="1560" height="330" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="36" y="94" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">UI layer</text>
+<rect x="50" y="108" width="420" height="56" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="260.0" y="131.8" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Photometry tab</text>
+<text x="260.0" y="150.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">PhotometryScreen (Compose) · PhotometryView (SwiftUI)</text>
+<rect x="590" y="108" width="420" height="56" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="800.0" y="131.8" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Object Details</text>
+<text x="800.0" y="150.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">ObjectDetailsScreen · ObjectDetailsView</text>
+<rect x="1130" y="108" width="420" height="56" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1340.0" y="131.8" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Field of View</text>
+<text x="1340.0" y="150.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">FieldOfViewScreen · FieldOfViewView</text>
+<path d="M470,136 L588,136" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="482" y="128" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">opens a row</text>
+<path d="M1010,136 L1128,136" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1022" y="128" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">Field of view</text>
+<rect x="50" y="224" width="420" height="150" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="62" y="258.4" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">PhotometryViewModel</text>
+<text x="62" y="276.59999999999997" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">state: added targets, up first, then by rise time</text>
+<text x="62" y="294.79999999999995" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">night header (date, time, Moon); search matches</text>
+<text x="62" y="313.0" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">index status: loading · ready · unavailable</text>
+<text x="62" y="331.2" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">events: search · searchKind · scrub or shift the night</text>
+<text x="62" y="349.4" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">startFetchingPending / stop… while the tab shows</text>
+<path d="M220.0,222 L220.0,166" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="176.0" y="198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">state</text>
+<path d="M300.0,166 L300.0,222" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="308.0" y="198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">events</text>
+<rect x="590" y="224" width="420" height="150" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="602" y="258.4" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">ObjectDetailsViewModel</text>
+<text x="602" y="276.59999999999997" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">state: period, range, tonight's predicted maxima or minima</text>
+<text x="602" y="294.79999999999995" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">chart id, comparison-star count and bands</text>
+<text x="602" y="313.0" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">pending state; chart stars circled on the hero picture</text>
+<text x="602" y="331.2" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">events: addToPhotometry · removeFromPhotometry</text>
+<text x="602" y="349.4" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">retries the file and picture while the screen shows</text>
+<path d="M760.0,222 L760.0,166" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="716.0" y="198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">state</text>
+<path d="M840.0,166 L840.0,222" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="848.0" y="198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">events</text>
+<rect x="1130" y="224" width="420" height="150" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1142" y="276.59999999999997" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">FieldOfViewViewModel</text>
+<text x="1142" y="294.79999999999995" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">state: the user's frame on the survey image,</text>
+<text x="1142" y="312.99999999999994" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">with the variable and chart stars labelled (V × 10)</text>
+<text x="1142" y="331.19999999999993" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">events: move, rotate, choose a setup</text>
+<path d="M1300.0,222 L1300.0,166" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1256.0" y="198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">state</text>
+<path d="M1380.0,166 L1380.0,222" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1388.0" y="198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">events</text>
+<rect x="20" y="420" width="1560" height="220" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="36" y="444" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">Domain  (plain Kotlin, no storage)</text>
+<rect x="50" y="456" width="240" height="92" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="170.0" y="481.2" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">PlanningTimeControls</text>
+<text x="170.0" y="498.09999999999997" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">+ ComputeSkyTonightUseCase</text>
+<text x="170.0" y="515.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">shown time, night header,</text>
+<text x="170.0" y="531.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">minute ticks</text>
+<rect x="305" y="456" width="240" height="92" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="425.0" y="489.65000000000003" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Nights</text>
+<text x="425.0" y="506.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">dark start and end, Moon,</text>
+<text x="425.0" y="523.45" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">transit during the night</text>
+<rect x="560" y="456" width="240" height="92" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="680.0" y="481.2" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">ObserveObjectsUseCase</text>
+<text x="680.0" y="498.09999999999997" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">photometry targets as objects,</text>
+<text x="680.0" y="515.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">so Details and Field of View</text>
+<text x="680.0" y="531.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">treat them like any object</text>
+<rect x="815" y="456" width="240" height="92" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="935.0" y="481.2" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">PhotometryTarget.details()</text>
+<text x="935.0" y="498.09999999999997" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">tonight's predicted events,</text>
+<text x="935.0" y="515.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">each with its altitude</text>
+<text x="935.0" y="531.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">at the site</text>
+<rect x="1070" y="456" width="240" height="92" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1190.0" y="489.65000000000003" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">ComputeObjectNightUseCase</text>
+<text x="1190.0" y="506.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">altitude through the night</text>
+<text x="1190.0" y="523.45" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">for the night chart</text>
+<rect x="1325" y="456" width="240" height="92" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1445.0" y="481.2" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">photometryMarkers()</text>
+<text x="1445.0" y="498.09999999999997" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">the variable and chart stars</text>
+<text x="1445.0" y="515.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">placed in the picture,</text>
+<text x="1445.0" y="531.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">faintest first</text>
+<rect x="50" y="566" width="1500" height="56" rx="6" fill="#f4f4f4" stroke="#222" stroke-width="1.4"/>
+<text x="800.0" y="590.0999999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">:astro module (pure Kotlin, on vendored Astronomy Engine)</text>
+<text x="800.0" y="606.9999999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">Sky.position · Sky.nextRise · VariableStars.eventsBetween (ephemeris → maxima or minima, with uncertainty) · Constellations.at</text>
+<path d="M800,420 L800,376" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="812" y="404" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">ViewModels call these</text>
+<rect x="20" y="660" width="1560" height="760" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="36" y="684" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">Data layer  (repositories are public interfaces; DAOs and data sources are internal)</text>
+<rect x="560" y="700" width="500" height="300" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="572" y="745.6999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">PhotometryRepository</text>
+<text x="572" y="763.9" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">OfflineFirstPhotometryRepository: reads always come from Room</text>
+<text x="572" y="782.0999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222"></text>
+<text x="572" y="800.3" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">reads: observeTargets · observeTarget(id) · observeAddedIds</text>
+<text x="572" y="818.4999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">observeComparisonStars(id) · search(query, kind) · standardFields</text>
+<text x="572" y="836.6999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">writes: add(id) · remove(id)</text>
+<text x="572" y="854.8999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">refresh(): the index when 7 days old; each file after 60 days</text>
+<text x="572" y="873.0999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">fetchPending(ids): fetch the file; on its first 404, ask once</text>
+<text x="572" y="891.3" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">for the star to be prepared</text>
+<text x="572" y="909.4999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">observePending(): per target, in memory (ADR 0033): downloading ·</text>
+<text x="572" y="927.6999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">preparing · taking longer (5 min) · waiting for a connection ·</text>
+<text x="572" y="945.8999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">prepared tomorrow (daily limit)</text>
+<text x="572" y="964.0999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">one attempt pass at a time (Mutex); failures → RefreshError</text>
+<path d="M810,700 L810,640" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="822" y="680" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">Flows of domain models, to use cases and ViewModels</text>
+<rect x="40" y="700" width="490" height="700" rx="10" fill="none" stroke="#222" stroke-width="1.6"/>
+<text x="56" y="724" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">Room: AstroPlanner DB (schema 16)</text>
+<rect x="60" y="736" width="450" height="62" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="285.0" y="754.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">PhotometryDao</text>
+<text x="285.0" y="771.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">observeAdded = added ⋈ index ⟕ details, in order added</text>
+<text x="285.0" y="788.4499999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">replaceIndex, replaceDetails: one transaction each</text>
+<path d="M510,767 L558,767" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="60" y="830" width="215" height="268" rx="4" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<rect x="60" y="830" width="215" height="40" rx="4" fill="#eef3f8" stroke="#222" stroke-width="1.4"/>
+<text x="70" y="848" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">photometry_index</text>
+<text x="70" y="864" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">cache · replaced whole</text>
+<text x="70" y="888" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#222">targetId</text>
+<text x="70" y="906" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">kind  (variable | standard_field)</text>
+<text x="70" y="924" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">displayName</text>
+<text x="70" y="942" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">searchKey  (indexed)</text>
+<text x="70" y="960" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">raHours, decDegrees</text>
+<text x="70" y="978" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">frameArcmin</text>
+<text x="70" y="996" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">vsxOid, variableType</text>
+<text x="70" y="1014" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">magnitudeBright, Faint</text>
+<text x="70" y="1032" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">magnitudeBand</text>
+<text x="70" y="1050" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">periodDays</text>
+<text x="70" y="1068" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">periodUncertaintyDays</text>
+<text x="70" y="1086" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">epochHjd, epochKind</text>
+<rect x="60" y="1122" width="215" height="106" rx="4" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<rect x="60" y="1122" width="215" height="40" rx="4" fill="#eef3f8" stroke="#222" stroke-width="1.4"/>
+<text x="70" y="1140" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">photometry_index_info</text>
+<text x="70" y="1156" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">cache · one row</text>
+<text x="70" y="1180" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#222">id = 0</text>
+<text x="70" y="1198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">vsxVersion</text>
+<text x="70" y="1216" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">downloadedAtEpochMillis</text>
+<rect x="295" y="830" width="215" height="88" rx="4" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<rect x="295" y="830" width="215" height="40" rx="4" fill="#fdf3e3" stroke="#222" stroke-width="1.4"/>
+<text x="305" y="848" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">added_targets</text>
+<text x="305" y="864" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">user data · never replaced</text>
+<text x="305" y="888" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#222">targetId</text>
+<text x="305" y="906" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">addedAtEpochMillis</text>
+<rect x="295" y="966" width="215" height="124" rx="4" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<rect x="295" y="966" width="215" height="40" rx="4" fill="#eef3f8" stroke="#222" stroke-width="1.4"/>
+<text x="305" y="984" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">target_details</text>
+<text x="305" y="1000" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">cache · from the target's file</text>
+<text x="305" y="1024" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#222">targetId  → added_targets</text>
+<text x="305" y="1042" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">chartId  (AAVSO chart)</text>
+<text x="305" y="1060" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">auid</text>
+<text x="305" y="1078" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">fetchedAt  (UTC day)</text>
+<rect x="295" y="1138" width="215" height="160" rx="4" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<rect x="295" y="1138" width="215" height="40" rx="4" fill="#eef3f8" stroke="#222" stroke-width="1.4"/>
+<text x="305" y="1156" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">comparison_stars</text>
+<text x="305" y="1172" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">cache · brightest first</text>
+<text x="305" y="1196" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#222">targetId  → target_details</text>
+<text x="305" y="1214" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#222">auid</text>
+<text x="305" y="1232" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">raHours, decDegrees</text>
+<text x="305" y="1250" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">label  (V × 10)</text>
+<text x="305" y="1268" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">bandsJson</text>
+<text x="305" y="1286" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#444">position</text>
+<path d="M402,966 L402,920" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="410" y="948" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">FK, cascade</text>
+<path d="M402,1138 L402,1092" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="410" y="1120" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">FK, cascade</text>
+<path d="M275,860 L295,860" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4"/>
+<text x="60" y="1340" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">- - -  joined by targetId, deliberately without a foreign key:</text>
+<text x="60" y="1356" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">a new index never takes the user's choices with it.</text>
+<text x="60" y="1378" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">Removing a target deletes its row; details and stars cascade.</text>
+<rect x="1110" y="700" width="450" height="112" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1335.0" y="735.1999999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">PhotometryNetworkDataSource</text>
+<text x="1335.0" y="752.0999999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">GET photometry/v1/index.json (0.7 MB gzipped, 120 s)</text>
+<text x="1335.0" y="768.9999999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">GET stars/&lt;id&gt;.json · fields/&lt;id&gt;.json</text>
+<text x="1335.0" y="785.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">404 → null: not prepared yet</text>
+<rect x="1110" y="836" width="450" height="112" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="1335.0" y="871.1999999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">PreparationNetworkDataSource</text>
+<text x="1335.0" y="888.0999999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">POST /v1/prepare/{id} → 202, no body</text>
+<text x="1335.0" y="904.9999999999999" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">App Check token + per-launch install id</text>
+<text x="1335.0" y="921.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">429 with a long Retry-After → daily limit</text>
+<path d="M1110,756 L1062,756" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M1110,892 L1062,892" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="1110" y="980" width="215" height="70" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="1217.5" y="1002.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">HttpClient</text>
+<text x="1217.5" y="1019.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">Ktor, shared</text>
+<text x="1217.5" y="1036.45" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">OkHttp / Darwin</text>
+<rect x="1345" y="980" width="215" height="70" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="1452.5" y="1002.65" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">AppCheckTokenSource</text>
+<text x="1452.5" y="1019.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">Play Integrity /</text>
+<text x="1452.5" y="1036.45" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">App Attest</text>
+<path d="M1217,980 L1217,950" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1312" y="1140" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">one client carries</text>
+<text x="1312" y="1156" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">both sources' requests</text>
+<path d="M1452,980 L1452,950" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="560" y="1040" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Also read by these ViewModels</text>
+<rect x="560" y="1056" width="245" height="60" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="682.5" y="1082.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">SiteRepository</text>
+<text x="682.5" y="1099.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">active site, time zone</text>
+<rect x="815" y="1056" width="245" height="60" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="937.5" y="1082.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">PlanningTimeRepository</text>
+<text x="937.5" y="1099.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">the time being planned</text>
+<rect x="560" y="1128" width="245" height="60" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="682.5" y="1154.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">ObjectPlanRepository</text>
+<text x="682.5" y="1171.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">My list bookmark, setup</text>
+<rect x="815" y="1128" width="245" height="60" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="937.5" y="1154.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">SkyImageSource</text>
+<text x="937.5" y="1171.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">framed survey picture URLs</text>
+<text x="560" y="1230" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">Legend</text>
+<rect x="560" y="1244" width="26" height="18" rx="3" fill="#eef3f8" stroke="#222" stroke-width="1.4"/>
+<text x="573.0" y="1257.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222"></text>
+<text x="596" y="1258" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">cache: rebuilt from the bucket</text>
+<rect x="560" y="1272" width="26" height="18" rx="3" fill="#fdf3e3" stroke="#222" stroke-width="1.4"/>
+<text x="573.0" y="1285.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222"></text>
+<text x="596" y="1286" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">user data: only the user changes it</text>
+<rect x="560" y="1300" width="26" height="18" rx="3" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="573.0" y="1313.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#222"></text>
+<text x="596" y="1314" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">shared with the other features</text>
+<path d="M560,1340 L610,1340" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="620" y="1345" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">data flow (source → consumer)</text>
+<rect x="20" y="1436" width="1560" height="108" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="36" y="1460" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">Outside the app  (see photometry-backend.svg)</text>
+<rect x="560" y="1468" width="480" height="62" rx="6" fill="#f4f4f4" stroke="#222" stroke-width="1.4"/>
+<text x="800.0" y="1495.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Public bucket: photometry/v1/</text>
+<text x="800.0" y="1512.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">index.json · stars/&lt;id&gt;.json · fields/&lt;id&gt;.json (pictures go to the image loader)</text>
+<rect x="1110" y="1468" width="450" height="62" rx="6" fill="#f4f4f4" stroke="#222" stroke-width="1.4"/>
+<text x="1335.0" y="1495.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Lookup service (Cloud Run)</text>
+<text x="1335.0" y="1512.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">POST /v1/prepare/{id}: queues the star's preparation</text>
+<path d="M1040,1499 L1080,1499 L1080,1100 L1160,1100 L1160,1052" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1088" y="1420" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">https: index and target files</text>
+<path d="M1300,1466 L1300,1052" fill="none" stroke="#222" stroke-width="1.3" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="1308" y="1420" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333">https: prepare requests</text>
+</svg>
