@@ -6,7 +6,13 @@ import com.jeffrwatts.astroplanner.astro.FieldOfView
 import com.jeffrwatts.astroplanner.astro.FieldOfViewMath
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.Optics
+import com.jeffrwatts.astroplanner.equipment.data.EquipmentCatalogRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.model.CatalogCamera
+import com.jeffrwatts.astroplanner.equipment.model.CatalogEntry
+import com.jeffrwatts.astroplanner.equipment.model.CatalogSmartTelescope
+import com.jeffrwatts.astroplanner.equipment.model.CatalogTelescope
+import com.jeffrwatts.astroplanner.equipment.model.EquipmentKind
 import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
@@ -41,6 +47,8 @@ data class SettingsUiState(
     val activeSetupId: Long? = null,
     /** The add-equipment form while it is open, or null. */
     val equipmentForm: EquipmentForm? = null,
+    /** The equipment list, open over the form while the user picks a telescope or camera, or null. */
+    val equipmentPicker: EquipmentPicker? = null,
     /** Altitude below which the user does not image; marked on the full-screen night chart. */
     val minimumAltitudeDegrees: Double = ObservingPreferencesRepository.DEFAULT_MINIMUM_ALTITUDE,
 )
@@ -80,6 +88,11 @@ data class EquipmentForm(
     val widthPixels: String = "",
     val heightPixels: String = "",
     val error: EquipmentFormError? = null,
+    /**
+     * Counts picks from the equipment list. A form that keeps its own copy of the text while typing
+     * takes the fields again when this changes.
+     */
+    val fillCount: Int = 0,
 ) {
     /** The field of view these numbers give, shown while typing; null until they are all valid. */
     val fieldOfView: FieldOfView?
@@ -94,6 +107,13 @@ data class EquipmentForm(
         return Optics(focal, pixel, width, height, reducer)
     }
 }
+
+/** The equipment list filtered by [query]: every entry of [kind] when the query is blank. */
+data class EquipmentPicker(
+    val kind: EquipmentKind,
+    val query: String = "",
+    val results: List<CatalogEntry> = emptyList(),
+)
 
 enum class EquipmentFormError { NAME_BLANK, FOCAL_LENGTH_INVALID, REDUCER_INVALID, PIXEL_SIZE_INVALID, RESOLUTION_INVALID }
 
@@ -112,12 +132,22 @@ class SettingsViewModel(
     private val sites: SiteRepository,
     private val equipment: EquipmentRepository,
     private val preferences: ObservingPreferencesRepository,
+    private val catalog: EquipmentCatalogRepository,
     private val deviceTimeZoneId: () -> String = { TimeZone.currentSystemDefault().id },
 ) : ViewModel() {
 
     private val locationStatus = MutableStateFlow<LocationStatus>(LocationStatus.Idle)
     private val siteForm = MutableStateFlow<SiteForm?>(null)
     private val equipmentForm = MutableStateFlow<EquipmentForm?>(null)
+    private val pickerRequest = MutableStateFlow<EquipmentPicker?>(null)
+    /** The setup name the last pick suggested; a pick replaces the name only while it is still this (or blank). */
+    private var suggestedName: String? = null
+
+    private val picker = combine(pickerRequest, catalog.observeCatalog()) { request, list ->
+        request?.copy(results = list.search(request.kind, request.query))
+    }
+
+    private val equipmentFormState = combine(equipmentForm, picker) { form, picker -> form to picker }
 
     private val siteState = combine(
         sites.observeActiveSite(),
@@ -133,10 +163,16 @@ class SettingsViewModel(
         siteState,
         equipment.observeSetups(),
         equipment.observeActiveSetup(),
-        equipmentForm,
+        equipmentFormState,
         preferences.observeMinimumAltitude(),
-    ) { state, setups, active, form, minimumAltitude ->
-        state.copy(equipmentSetups = setups, activeSetupId = active?.id, equipmentForm = form, minimumAltitudeDegrees = minimumAltitude)
+    ) { state, setups, active, (form, picker), minimumAltitude ->
+        state.copy(
+            equipmentSetups = setups,
+            activeSetupId = active?.id,
+            equipmentForm = form,
+            equipmentPicker = picker,
+            minimumAltitudeDegrees = minimumAltitude,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     init {
@@ -241,6 +277,58 @@ class SettingsViewModel(
 
     fun openEquipmentForm() {
         equipmentForm.value = EquipmentForm()
+        suggestedName = null
+    }
+
+    /** Opens the equipment list for [kind] and fetches the published list if this launch hasn't yet. */
+    fun openEquipmentPicker(kind: EquipmentKind) {
+        if (equipmentForm.value == null) return
+        pickerRequest.value = EquipmentPicker(kind)
+        // On failure the bundled list stays in use; the picker never shows an error for it.
+        viewModelScope.launch { catalog.refresh() }
+    }
+
+    fun updateEquipmentPickerQuery(query: String) {
+        pickerRequest.value = pickerRequest.value?.copy(query = query)
+    }
+
+    fun dismissEquipmentPicker() {
+        pickerRequest.value = null
+    }
+
+    /**
+     * Fills the form from [entry] and closes the list: a telescope sets its name and focal length, a
+     * camera its name, pixel size and array, and a smart telescope all of them. The setup name is
+     * suggested from the picks unless the user has typed their own.
+     */
+    fun chooseEquipment(entry: CatalogEntry) {
+        val form = equipmentForm.value ?: return
+        pickerRequest.value = null
+        val filled = when (entry) {
+            is CatalogTelescope -> form.copy(telescope = entry.name, focalLength = entry.focalLengthMillimeters.formField())
+            is CatalogCamera -> form.copy(
+                camera = entry.name,
+                pixelSize = entry.pixelSizeMicrometers.formField(),
+                widthPixels = entry.widthPixels.toString(),
+                heightPixels = entry.heightPixels.toString(),
+            )
+            is CatalogSmartTelescope -> form.copy(
+                telescope = entry.name,
+                focalLength = entry.focalLengthMillimeters.formField(),
+                reducerFactor = "1.0",
+                camera = "${entry.sensor} (built in)",
+                pixelSize = entry.pixelSizeMicrometers.formField(),
+                widthPixels = entry.widthPixels.toString(),
+                heightPixels = entry.heightPixels.toString(),
+            )
+        }
+        val suggestion = when {
+            entry is CatalogSmartTelescope -> entry.name
+            filled.telescope.isNotBlank() && filled.camera.isNotBlank() -> "${filled.telescope} + ${filled.camera}"
+            else -> filled.telescope.ifBlank { filled.camera }
+        }
+        val name = if (form.name.isBlank() || form.name == suggestedName) suggestion.also { suggestedName = it } else form.name
+        equipmentForm.value = filled.copy(name = name, error = null, fillCount = form.fillCount + 1)
     }
 
     /** The form after an edit. Any shown error is cleared, since the input changed. */
@@ -250,6 +338,7 @@ class SettingsViewModel(
 
     fun dismissEquipmentForm() {
         equipmentForm.value = null
+        pickerRequest.value = null
     }
 
     fun saveEquipmentForm() {
@@ -290,5 +379,7 @@ class SettingsViewModel(
     fun changeMinimumAltitude(deltaDegrees: Double) {
         viewModelScope.launch { preferences.setMinimumAltitude(uiState.value.minimumAltitudeDegrees + deltaDegrees) }
     }
-
 }
+
+/** "2032" for 2032.0, "3.76" as is: how a person would type the number. */
+private fun Double.formField(): String = if (this % 1.0 == 0.0) toLong().toString() else toString()
