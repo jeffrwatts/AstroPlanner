@@ -35,7 +35,7 @@ struct SettingsView: View {
         }
         .sheet(isPresented: Binding(get: { state?.equipmentForm != nil }, set: { if !$0 { viewModel.dismissEquipmentForm() } })) {
             if let form = state?.equipmentForm {
-                EquipmentFormView(form: form, picker: state?.equipmentPicker, viewModel: viewModel)
+                EquipmentFormView(form: form, picker: state?.equipmentPicker, suggestions: state?.equipmentSuggestions, viewModel: viewModel)
             }
         }
         .confirmationDialog("Delete \(confirmDeleteSite?.name ?? "")?", isPresented: Binding(get: { confirmDeleteSite != nil }, set: { if !$0 { confirmDeleteSite = nil } }), titleVisibility: .visible) {
@@ -284,14 +284,17 @@ private struct EquipmentFormView: View {
     let viewModel: SettingsViewModel
     let form: EquipmentForm
     let picker: EquipmentPicker?
+    let suggestions: EquipmentSuggestions?
     @State private var fields: [String]
+    @FocusState private var focused: Int?
 
     private static let labels = ["Name", "Telescope", "Focal length (mm)", "Reducer or Barlow (1 = none)",
                                  "Camera", "Pixel size (µm)", "Width (pixels)", "Height (pixels)"]
 
-    init(form: EquipmentForm, picker: EquipmentPicker?, viewModel: SettingsViewModel) {
+    init(form: EquipmentForm, picker: EquipmentPicker?, suggestions: EquipmentSuggestions?, viewModel: SettingsViewModel) {
         self.form = form
         self.picker = picker
+        self.suggestions = suggestions
         self.viewModel = viewModel
         _fields = State(initialValue: Self.fields(of: form))
     }
@@ -319,14 +322,22 @@ private struct EquipmentFormView: View {
                     }
                     field(0)
                 }
-                Section("Telescope") {
-                    ChooseRow(title: "Choose telescope") { viewModel.openEquipmentPicker(kind: .telescope) }
-                    ForEach(1..<4, id: \.self) { field($0) }
+                Section {
+                    autocompleteField(1, kind: .telescope)
+                    ForEach(2..<4, id: \.self) { field($0) }
+                } header: {
+                    Text("Telescope")
+                } footer: {
+                    Text("Type to see matches, or tap the list icon.")
                 }
-                Section("Camera") {
-                    ChooseRow(title: "Choose camera") { viewModel.openEquipmentPicker(kind: .camera) }
-                    ForEach(4..<6, id: \.self) { field($0) }
+                Section {
+                    autocompleteField(4, kind: .camera)
+                    field(5)
                     HStack(spacing: 16) { field(6); field(7) }
+                } header: {
+                    Text("Camera")
+                } footer: {
+                    Text("Type to see matches, or tap the list icon.")
                 }
             }
             .navigationTitle("Add equipment")
@@ -349,6 +360,45 @@ private struct EquipmentFormView: View {
     private func field(_ i: Int) -> some View {
         FormField(label: Self.labels[i], text: $fields[i], isError: isError(i),
                   keyboard: [2, 3, 5].contains(i) ? .decimalPad : [6, 7].contains(i) ? .numberPad : .default)
+            .focused($focused, equals: i)
+    }
+
+    /**
+     * The telescope or camera field: typing lists matching equipment under it, a tap fills the
+     * section, and text that matches nothing stays as typed. The list icon opens the whole list.
+     */
+    @ViewBuilder
+    private func autocompleteField(_ i: Int, kind: EquipmentKind) -> some View {
+        // Only typing asks for suggestions; a pick replacing the text does not.
+        let typed = Binding(get: { fields[i] }, set: { fields[i] = $0; viewModel.suggestEquipment(kind: kind, query: $0) })
+        HStack(alignment: .bottom) {
+            FormField(label: Self.labels[i], text: typed, isError: false)
+                .focused($focused, equals: i)
+            Button {
+                viewModel.dismissEquipmentSuggestions()
+                viewModel.openEquipmentPicker(kind: kind)
+            } label: {
+                Image(systemName: "list.bullet").frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(kind == .camera ? "Choose camera" : "Choose telescope")
+        }
+        if focused == i, let suggestions, suggestions.kind == kind {
+            ForEach(suggestions.results, id: \.id) { entry in
+                Button {
+                    viewModel.chooseEquipment(entry: entry)
+                    focused = nil
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.name).font(.headline).foregroundStyle(.primary)
+                        Text(pickerDetail(entry)).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.leading, 12)
+                }
+                .listRowBackground(Color(.tertiarySystemGroupedBackground))
+            }
+        }
     }
 
     private func isError(_ i: Int) -> Bool {
@@ -367,28 +417,6 @@ private struct EquipmentFormView: View {
             name: fields[0], telescope: fields[1], focalLength: fields[2], reducerFactor: fields[3],
             camera: fields[4], pixelSize: fields[5], widthPixels: fields[6], heightPixels: fields[7], error: form.error,
             fillCount: form.fillCount))
-    }
-}
-
-/** Opens a list for a section; a pick fills the fields below it. */
-private struct ChooseRow: View {
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.tint)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(.primary)
-                    Text("Search the list to fill the fields below")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            .frame(minHeight: 44)
-        }
     }
 }
 

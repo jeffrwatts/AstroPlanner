@@ -49,6 +49,7 @@ data class SettingsUiState(
     val equipmentForm: EquipmentForm? = null,
     /** The equipment list, open over the form while the user picks a telescope or camera, or null. */
     val equipmentPicker: EquipmentPicker? = null,
+    val equipmentSuggestions: EquipmentSuggestions? = null,
     /** Altitude below which the user does not image; marked on the full-screen night chart. */
     val minimumAltitudeDegrees: Double = ObservingPreferencesRepository.DEFAULT_MINIMUM_ALTITUDE,
 )
@@ -115,7 +116,19 @@ data class EquipmentPicker(
     val results: List<CatalogEntry> = emptyList(),
 )
 
+/**
+ * The list entries matching what the user is typing in the telescope or camera field, shown under
+ * that field. Empty when nothing matches, so the typed text simply stays as the user's own.
+ */
+data class EquipmentSuggestions(
+    val kind: EquipmentKind,
+    val results: List<CatalogEntry>,
+)
+
 enum class EquipmentFormError { NAME_BLANK, FOCAL_LENGTH_INVALID, REDUCER_INVALID, PIXEL_SIZE_INVALID, RESOLUTION_INVALID }
+
+private const val MIN_SUGGESTION_LENGTH = 2
+private const val MAX_SUGGESTION_COUNT = 6
 
 private fun String.positiveDouble(): Double? = trim().toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
 private fun String.positiveInt(): Int? = trim().toIntOrNull()?.takeIf { it > 0 }
@@ -140,14 +153,19 @@ class SettingsViewModel(
     private val siteForm = MutableStateFlow<SiteForm?>(null)
     private val equipmentForm = MutableStateFlow<EquipmentForm?>(null)
     private val pickerRequest = MutableStateFlow<EquipmentPicker?>(null)
+    private val suggestionRequest = MutableStateFlow<Pair<EquipmentKind, String>?>(null)
     /** The setup name the last pick suggested; a pick replaces the name only while it is still this (or blank). */
     private var suggestedName: String? = null
 
-    private val picker = combine(pickerRequest, catalog.observeCatalog()) { request, list ->
-        request?.copy(results = list.search(request.kind, request.query))
+    private val lists = combine(pickerRequest, suggestionRequest, catalog.observeCatalog()) { request, typed, list ->
+        val picker = request?.copy(results = list.search(request.kind, request.query))
+        val suggestions = typed?.let { (kind, query) ->
+            EquipmentSuggestions(kind, list.search(kind, query).take(MAX_SUGGESTION_COUNT))
+        }
+        picker to suggestions
     }
 
-    private val equipmentFormState = combine(equipmentForm, picker) { form, picker -> form to picker }
+    private val equipmentFormState = combine(equipmentForm, lists) { form, (picker, suggestions) -> Triple(form, picker, suggestions) }
 
     private val siteState = combine(
         sites.observeActiveSite(),
@@ -165,12 +183,13 @@ class SettingsViewModel(
         equipment.observeActiveSetup(),
         equipmentFormState,
         preferences.observeMinimumAltitude(),
-    ) { state, setups, active, (form, picker), minimumAltitude ->
+    ) { state, setups, active, (form, picker, suggestions), minimumAltitude ->
         state.copy(
             equipmentSetups = setups,
             activeSetupId = active?.id,
             equipmentForm = form,
             equipmentPicker = picker,
+            equipmentSuggestions = suggestions,
             minimumAltitudeDegrees = minimumAltitude,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
@@ -278,14 +297,29 @@ class SettingsViewModel(
     fun openEquipmentForm() {
         equipmentForm.value = EquipmentForm()
         suggestedName = null
+        suggestionRequest.value = null
+        // Fetches the published list if this launch hasn't yet. On failure the bundled list stays
+        // in use; the form never shows an error for it.
+        viewModelScope.launch { catalog.refresh() }
     }
 
-    /** Opens the equipment list for [kind] and fetches the published list if this launch hasn't yet. */
+    /**
+     * The user typed [query] in the telescope or camera field: list matching entries under it, from
+     * the second character on. A pick fills the form ([chooseEquipment]); otherwise the text stays.
+     */
+    fun suggestEquipment(kind: EquipmentKind, query: String) {
+        if (equipmentForm.value == null) return
+        suggestionRequest.value = if (query.trim().length < MIN_SUGGESTION_LENGTH) null else kind to query
+    }
+
+    fun dismissEquipmentSuggestions() {
+        suggestionRequest.value = null
+    }
+
+    /** Opens the whole equipment list for [kind], to scroll or search. */
     fun openEquipmentPicker(kind: EquipmentKind) {
         if (equipmentForm.value == null) return
         pickerRequest.value = EquipmentPicker(kind)
-        // On failure the bundled list stays in use; the picker never shows an error for it.
-        viewModelScope.launch { catalog.refresh() }
     }
 
     fun updateEquipmentPickerQuery(query: String) {
@@ -304,6 +338,7 @@ class SettingsViewModel(
     fun chooseEquipment(entry: CatalogEntry) {
         val form = equipmentForm.value ?: return
         pickerRequest.value = null
+        suggestionRequest.value = null
         val filled = when (entry) {
             is CatalogTelescope -> form.copy(telescope = entry.name, focalLength = entry.focalLengthMillimeters.formField())
             is CatalogCamera -> form.copy(
@@ -339,6 +374,7 @@ class SettingsViewModel(
     fun dismissEquipmentForm() {
         equipmentForm.value = null
         pickerRequest.value = null
+        suggestionRequest.value = null
     }
 
     fun saveEquipmentForm() {
@@ -357,6 +393,7 @@ class SettingsViewModel(
             return
         }
         equipmentForm.value = null
+        suggestionRequest.value = null
         viewModelScope.launch {
             val id = equipment.addSetup(
                 NewEquipmentSetup(

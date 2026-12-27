@@ -304,4 +304,35 @@ class SettingsViewModelTest {
 
         assertNull(vm.uiState.value.equipmentPicker)
     }
+
+    @Test
+    fun typingInAFieldSuggestsMatchesFromTheSecondCharacter() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+        assertEquals(1, catalog.refreshCount)
+
+        vm.suggestEquipment(EquipmentKind.TELESCOPE, "c")
+        assertNull(vm.uiState.value.equipmentSuggestions)
+
+        vm.suggestEquipment(EquipmentKind.TELESCOPE, "nexstar 8")
+        assertEquals(EquipmentSuggestions(EquipmentKind.TELESCOPE, listOf(C8)), vm.uiState.value.equipmentSuggestions)
+
+        vm.suggestEquipment(EquipmentKind.CAMERA, "my own camera")
+        assertEquals(EquipmentSuggestions(EquipmentKind.CAMERA, emptyList()), vm.uiState.value.equipmentSuggestions)
+
+        vm.dismissEquipmentSuggestions()
+        assertNull(vm.uiState.value.equipmentSuggestions)
+    }
+
+    @Test
+    fun choosingASuggestionFillsTheFormAndClearsTheSuggestions() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+        vm.suggestEquipment(EquipmentKind.CAMERA, "2600")
+
+        vm.chooseEquipment(ASI2600MC)
+
+        assertNull(vm.uiState.value.equipmentSuggestions)
+        assertEquals("3.76", vm.uiState.value.equipmentForm?.pixelSize)
+    }
 }

@@ -167,7 +167,7 @@
     <string name="equipment_form_field">Field of view: %1$s</string>
     <string name="equipment_choose_telescope">Choose telescope</string>
     <string name="equipment_choose_camera">Choose camera</string>
-    <string name="equipment_choose_hint">Search the list to fill the fields below</string>
+    <string name="equipment_autocomplete_hint">Type to see matches, or tap the list icon</string>
     <string name="equipment_section_telescope">Telescope</string>
     <string name="equipment_section_camera">Camera</string>
     <string name="equipment_field_label">Field of view</string>
