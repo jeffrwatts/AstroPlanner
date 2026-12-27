@@ -135,6 +135,27 @@ private fun String.positiveInt(): Int? = trim().toIntOrNull()?.takeIf { it > 0 }
 
 enum class SiteFormError { NAME_BLANK, LATITUDE_INVALID, LONGITUDE_INVALID, ELEVATION_INVALID, TIME_ZONE_UNKNOWN }
 
+internal sealed interface SiteFormCheck {
+    data class Valid(val site: NewSite) : SiteFormCheck
+    data class Invalid(val error: SiteFormError) : SiteFormCheck
+}
+
+/** The site these fields describe, or the first problem with them. A blank elevation counts as 0. */
+internal fun SiteForm.check(): SiteFormCheck {
+    val latitude = latitude.trim().toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+    val longitude = longitude.trim().toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+    val elevation = elevation.trim().ifEmpty { "0" }.toDoubleOrNull()?.takeIf { it.isFinite() }
+    val timeZoneId = timeZoneId.trim()
+    return when {
+        name.isBlank() -> SiteFormCheck.Invalid(SiteFormError.NAME_BLANK)
+        latitude == null -> SiteFormCheck.Invalid(SiteFormError.LATITUDE_INVALID)
+        longitude == null -> SiteFormCheck.Invalid(SiteFormError.LONGITUDE_INVALID)
+        elevation == null -> SiteFormCheck.Invalid(SiteFormError.ELEVATION_INVALID)
+        !isValidTimeZoneId(timeZoneId) -> SiteFormCheck.Invalid(SiteFormError.TIME_ZONE_UNKNOWN)
+        else -> SiteFormCheck.Valid(NewSite(name.trim(), GeoLocation(latitude, longitude, elevation), timeZoneId))
+    }
+}
+
 /**
  * State holder for the Settings screen: the active site, saved sites and the add-site form, and
  * the equipment setups with their add form.
@@ -264,26 +285,15 @@ class SettingsViewModel(
 
     fun saveSiteForm() {
         val form = siteForm.value ?: return
-        val latitude = form.latitude.trim().toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-        val longitude = form.longitude.trim().toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-        val elevation = form.elevation.trim().ifEmpty { "0" }.toDoubleOrNull()
-        val timeZoneId = form.timeZoneId.trim()
-        val error = when {
-            form.name.isBlank() -> SiteFormError.NAME_BLANK
-            latitude == null -> SiteFormError.LATITUDE_INVALID
-            longitude == null -> SiteFormError.LONGITUDE_INVALID
-            elevation == null -> SiteFormError.ELEVATION_INVALID
-            !isValidTimeZoneId(timeZoneId) -> SiteFormError.TIME_ZONE_UNKNOWN
-            else -> null
-        }
-        if (error != null || latitude == null || longitude == null || elevation == null) {
-            siteForm.value = form.copy(error = error)
-            return
+        val site = when (val checked = form.check()) {
+            is SiteFormCheck.Invalid -> {
+                siteForm.value = form.copy(error = checked.error)
+                return
+            }
+            is SiteFormCheck.Valid -> checked.site
         }
         siteForm.value = null
-        viewModelScope.launch {
-            sites.addSite(NewSite(form.name, GeoLocation(latitude, longitude, elevation), timeZoneId))
-        }
+        viewModelScope.launch { sites.addSite(site) }
     }
 
     fun selectSetup(setupId: Long) {

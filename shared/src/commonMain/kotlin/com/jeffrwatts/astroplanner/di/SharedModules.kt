@@ -1,5 +1,10 @@
 package com.jeffrwatts.astroplanner.di
 
+import com.jeffrwatts.astroplanner.addsite.AddSiteViewModel
+import com.jeffrwatts.astroplanner.site.data.DefaultPlaceLookupRepository
+import com.jeffrwatts.astroplanner.site.data.PlaceLookupRepository
+import com.jeffrwatts.astroplanner.site.data.network.OpenMeteoPointDetailsNetworkDataSource
+import com.jeffrwatts.astroplanner.site.data.network.PointDetailsNetworkDataSource
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.OfflineFirstPhotometryRepository
@@ -105,6 +110,8 @@ internal val jupiterModule = module {
 internal val siteModule = module {
     single { get<AstroPlannerDatabase>().siteDao() }
     single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get()) }
+    single<PointDetailsNetworkDataSource> { OpenMeteoPointDetailsNetworkDataSource(client = get()) }
+    single<PlaceLookupRepository> { DefaultPlaceLookupRepository(geocoder = get(), network = get()) }
 }
 
 internal val equipmentModule = module {
@@ -155,6 +162,7 @@ internal val skyTonightModule = module {
 internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), hidden = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get(), catalog = get()) }
+    viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { PhotometryViewModel(photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
