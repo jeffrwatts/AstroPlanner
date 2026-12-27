@@ -8,6 +8,8 @@ import com.jeffrwatts.astroplanner.core.appcheck.AppCheckTokenSource
 import com.jeffrwatts.astroplanner.core.appcheck.NoAppCheckTokenSource
 import com.jeffrwatts.astroplanner.core.database.databaseBuilder
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
+import com.jeffrwatts.astroplanner.site.data.device.AppleGeocoderDataSource
+import com.jeffrwatts.astroplanner.site.data.device.GeocoderDataSource
 import com.jeffrwatts.astroplanner.site.data.device.CoreLocationDeviceLocationDataSource
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
@@ -19,6 +21,7 @@ internal actual val platformModule: Module = module {
     single<AppCheckTokenSource> { NoAppCheckTokenSource }
     single { databaseBuilder() }
     single<DeviceLocationDataSource> { CoreLocationDeviceLocationDataSource() }
+    single<GeocoderDataSource> { AppleGeocoderDataSource() }
     single<DeviceOrientationDataSource> { CoreMotionDeviceOrientationDataSource() }
     single<MagneticDeclinationDataSource> { TrueNorthMagneticDeclinationDataSource() }
 }
