@@ -165,9 +165,13 @@
     <string name="equipment_form_width">Width (pixels)</string>
     <string name="equipment_form_height">Height (pixels)</string>
     <string name="equipment_form_field">Field of view: %1$s</string>
-    <string name="equipment_choose_smart">Choose a smart telescope</string>
     <string name="equipment_choose_telescope">Choose telescope</string>
     <string name="equipment_choose_camera">Choose camera</string>
+    <string name="equipment_choose_hint">Search the list to fill the fields below</string>
+    <string name="equipment_section_telescope">Telescope</string>
+    <string name="equipment_section_camera">Camera</string>
+    <string name="equipment_field_label">Field of view</string>
+    <string name="equipment_field_pending">Choose or type a telescope and camera to see the field.</string>
     <string name="equipment_picker_search">Search by brand or model</string>
     <string name="equipment_picker_close">Close</string>
     <string name="equipment_picker_empty">No match. Close the list and type the numbers in instead.</string>
@@ -176,7 +180,7 @@
     <string name="equipment_picker_camera">%1$s µm · %2$d × %3$d · %4$s %5$s</string>
     <string name="equipment_picker_color">color</string>
     <string name="equipment_picker_mono">mono</string>
-    <string name="equipment_picker_smart">%1$s mm · %2$s · %3$s µm · %4$d × %5$d</string>
+    <string name="equipment_picker_smart">%1$s mm · Smart telescope · %2$s %3$s µm · %4$d × %5$d</string>
     <string name="equipment_error_name">Enter a name.</string>
     <string name="equipment_error_focal_length">Enter the telescope\'s focal length in millimeters.</string>
     <string name="equipment_error_reducer">Enter the reducer or Barlow factor, or 1 for none.</string>

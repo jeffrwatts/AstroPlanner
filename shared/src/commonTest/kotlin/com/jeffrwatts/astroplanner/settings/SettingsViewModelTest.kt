@@ -230,7 +230,7 @@ class SettingsViewModelTest {
         vm.openEquipmentForm()
 
         vm.openEquipmentPicker(EquipmentKind.TELESCOPE)
-        assertEquals(2, vm.uiState.value.equipmentPicker?.results?.size)
+        assertEquals(3, vm.uiState.value.equipmentPicker?.results?.size)
         assertEquals(1, catalog.refreshCount)
 
         vm.updateEquipmentPickerQuery("nexstar")
@@ -270,7 +270,7 @@ class SettingsViewModelTest {
         vm.openEquipmentForm()
         vm.updateEquipmentForm(vm.uiState.value.equipmentForm!!.copy(reducerFactor = "0.63"))
 
-        vm.openEquipmentPicker(EquipmentKind.SMART_TELESCOPE)
+        vm.openEquipmentPicker(EquipmentKind.TELESCOPE)
         vm.chooseEquipment(SEESTAR_S50)
 
         val form = assertNotNull(vm.uiState.value.equipmentForm)

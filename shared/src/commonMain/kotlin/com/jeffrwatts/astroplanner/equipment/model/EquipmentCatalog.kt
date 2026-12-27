@@ -11,16 +11,22 @@ data class EquipmentCatalog(
     val cameras: List<CatalogCamera>,
     val smartTelescopes: List<CatalogSmartTelescope>,
 ) {
-    /** The entries of [kind] matching [query], in list order (brand, then model); all of them for a blank query. */
+    /**
+     * The entries of [kind] matching [query], by brand then model; all of them for a blank query.
+     * Telescopes include smart telescopes, whose pick also sets the camera.
+     */
     fun search(kind: EquipmentKind, query: String): List<CatalogEntry> {
         val entries: List<CatalogEntry> = when (kind) {
-            EquipmentKind.TELESCOPE -> telescopes
+            EquipmentKind.TELESCOPE -> allTelescopes
             EquipmentKind.CAMERA -> cameras
-            EquipmentKind.SMART_TELESCOPE -> smartTelescopes
         }
         val tokens = query.lowercase().split(' ', '-').filter { it.isNotBlank() }
         if (tokens.isEmpty()) return entries
         return entries.filter { entry -> entry.searchText.let { text -> tokens.all { it in text } } }
+    }
+
+    private val allTelescopes: List<CatalogEntry> by lazy {
+        (telescopes + smartTelescopes).sortedWith(compareBy({ it.brand.lowercase() }, { it.model.lowercase() }))
     }
 
     companion object {
@@ -28,7 +34,8 @@ data class EquipmentCatalog(
     }
 }
 
-enum class EquipmentKind { TELESCOPE, CAMERA, SMART_TELESCOPE }
+/** Which list the picker shows; telescopes include smart telescopes. */
+enum class EquipmentKind { TELESCOPE, CAMERA }
 
 /** One entry of the list; [name] is what the setup form shows ("Celestron C8"). */
 sealed interface CatalogEntry {
