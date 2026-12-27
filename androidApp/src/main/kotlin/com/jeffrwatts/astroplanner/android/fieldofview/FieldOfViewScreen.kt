@@ -208,8 +208,9 @@ private fun SkyView(
     // is started, unless it is made only once the target is added to Photometry.
     val lifecycleOwner = LocalLifecycleOwner.current
     val failed = painterState is AsyncImagePainter.State.Error
-    LaunchedEffect(failed, uiState.addToGetPicture, attempt) {
-        if (!failed || uiState.addToGetPicture) return@LaunchedEffect
+    val noPictureComing = uiState.addToGetPicture || uiState.lookUpAgainForPicture
+    LaunchedEffect(failed, noPictureComing, attempt) {
+        if (!failed || noPictureComing) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             delay(pendingRetryDelayMillis(attempt))
             attempt++
@@ -268,7 +269,13 @@ private fun SkyView(
                 Text(stringResource(R.string.fov_loading), color = Color.White, style = MaterialTheme.typography.bodyLarge)
             }
             is AsyncImagePainter.State.Error -> Text(
-                stringResource(if (uiState.addToGetPicture) R.string.fov_add_to_photometry else R.string.fov_picture_pending),
+                stringResource(
+                    when {
+                        uiState.addToGetPicture -> R.string.fov_add_to_photometry
+                        uiState.lookUpAgainForPicture -> R.string.fov_look_up_again
+                        else -> R.string.fov_picture_pending
+                    },
+                ),
                 color = Color.White,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,

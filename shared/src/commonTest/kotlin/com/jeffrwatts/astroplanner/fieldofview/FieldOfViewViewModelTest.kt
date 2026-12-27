@@ -103,6 +103,19 @@ class FieldOfViewViewModelTest {
     }
 
     @Test
+    fun anObjectSavedWithoutAFrameHasNoPictureComing() = runTest {
+        catalog.objects.value = listOf(
+            m51,
+            DeepSkyObject("custom-ugc1810", "Rose Galaxy", 2.358, 39.38, ObjectType.GALAXY, "Interacting Galaxies", "Andromeda", "And", isCustom = true),
+            DeepSkyObject("custom-arp274", "Arp 274", 14.594, 5.45, ObjectType.GALAXY, "Interacting Galaxies", "Virgo", "Vir", isCustom = true, frameArcmin = 30),
+        )
+
+        assertTrue(FieldOfViewViewModel("custom-ugc1810", objects, equipment, images, myList, photometry).uiState.value.lookUpAgainForPicture)
+        assertFalse(FieldOfViewViewModel("custom-arp274", objects, equipment, images, myList, photometry).uiState.value.lookUpAgainForPicture, "saved with a frame: pictures were asked for")
+        assertFalse(FieldOfViewViewModel("m51", objects, equipment, images, myList, photometry).uiState.value.lookUpAgainForPicture)
+    }
+
+    @Test
     fun aCatalogObjectHasNoMarkers() = runTest {
         assertEquals(emptyList(), FieldOfViewViewModel("m51", objects, equipment, images, myList, photometry).uiState.value.markers)
     }
@@ -275,6 +288,7 @@ class FieldOfViewViewModelTest {
 }
 
 private class FakeCatalog(objects: List<DeepSkyObject>) : DeepSkyObjectRepository {
+    val objects get() = flow
     private val flow = MutableStateFlow(objects)
     override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> = flow
     override suspend fun refresh(): RefreshResult = RefreshResult.Success(flow.value.size)

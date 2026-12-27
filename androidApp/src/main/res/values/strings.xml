@@ -96,6 +96,7 @@
     <string name="fov_view_description">Survey image of %1$s under the %2$s camera frame. Drag to move, pinch to zoom, twist to rotate.</string>
     <string name="fov_loading">Fetching the survey image…</string>
     <string name="fov_picture_pending">No picture for this field yet. Pictures usually arrive within a few minutes; it will appear here when ready.</string>
+    <string name="fov_look_up_again">No survey picture for this object yet. Look it up again in Add object to ask for one.</string>
     <string name="fov_add_to_photometry">Add it to Photometry to get its images and comparison stars.</string>
     <string name="fov_frame">Frame %1$s · %2$s″/px</string>
     <string name="fov_center">Centre RA %1$s · Dec %2$s</string>

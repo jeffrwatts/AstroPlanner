@@ -107,6 +107,8 @@ private struct SkyView: View {
                 } else if failed {
                     Text(state.addToGetPicture
                          ? "Add it to Photometry to get its images and comparison stars."
+                         : state.lookUpAgainForPicture
+                         ? "No survey picture for this object yet. Look it up again in Add object to ask for one."
                          : "No picture for this field yet. Pictures usually arrive within a few minutes; it will appear here when ready.")
                         .multilineTextAlignment(.center).foregroundStyle(.white)
                         .padding(24)
@@ -135,17 +137,19 @@ private struct SkyView: View {
             .accessibilityElement()
             .accessibilityLabel("Survey image of \(state.name) under the \(state.activeSetup?.name ?? "") camera frame. Drag to move, pinch to zoom, twist to rotate.")
         }
-        .task(id: "\(image.url)#\(state.addToGetPicture)") { await load() }
+        .task(id: "\(image.url)#\(noPictureComing)") { await load() }
     }
 
     /// ADR 0033: a picture not made yet is tried again with backoff while the view shows, unless
     /// it is made only once the target is added to Photometry.
+    private var noPictureComing: Bool { state.addToGetPicture || state.lookUpAgainForPicture }
+
     private func load() async {
         guard let url = URL(string: image.url) else { return }
         var loaded = await ImageLoader.shared.image(url)
         if loaded == nil {
             failed = true
-            if !state.addToGetPicture { loaded = await ImageLoader.shared.imageWhenReady(url) }
+            if !noPictureComing { loaded = await ImageLoader.shared.imageWhenReady(url) }
         }
         guard !Task.isCancelled else { return }
         uiImage = loaded

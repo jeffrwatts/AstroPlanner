@@ -62,6 +62,7 @@ class DefaultObjectLookupRepositoryTest {
             assertEquals("Interacting Galaxies", subType)
             assertEquals("Andromeda", constellation)
             assertNull(catalogId)
+            assertEquals(30, frameArcmin, "the frame its pictures are made at (backend ADR 0006)")
         }
     }
 
@@ -158,6 +159,6 @@ class DefaultObjectLookupRepositoryTest {
 
     private companion object {
         const val FOUND = """{"status":"found","obj":{"mainId":"UGC 1810","names":["Arp 273","UGC 1810"],"raDegrees":35.3696,"decDegrees":39.3756,
-            "type":"galaxy","subType":"Interacting Galaxies","sourceType":"IG","source":"sesame","catalogId":null},"cached":false,"message":null}"""
+            "type":"galaxy","subType":"Interacting Galaxies","sourceType":"IG","source":"sesame","catalogId":null,"frameArcmin":30},"cached":false,"message":null}"""
     }
 }

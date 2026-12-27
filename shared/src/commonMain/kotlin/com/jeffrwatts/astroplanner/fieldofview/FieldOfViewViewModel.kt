@@ -67,6 +67,11 @@ data class FieldOfViewUiState(
      * the screen tries again while it shows (ADR 0033).
      */
     val addToGetPicture: Boolean = false,
+    /**
+     * An object saved before lookups asked for pictures (backend ADR 0006): none is coming until it
+     * is looked up again, so a missing one says so and is not tried again.
+     */
+    val lookUpAgainForPicture: Boolean = false,
 )
 
 /** A star circled over the field: where it is from the image centre, and its label. */
@@ -173,6 +178,7 @@ class FieldOfViewViewModel(
                             designation = dso.designation ?: dso.designations.firstOrNull(),
                             markers = target?.let { (t, stars) -> markersFor(t, stars, image) }.orEmpty(),
                             addToGetPicture = addToGetPicture,
+                            lookUpAgainForPicture = dso.isCustom && dso.frameArcmin == null,
                         ).withFraming(shown)
                     }
                 }

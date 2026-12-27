@@ -50,6 +50,7 @@ internal class OfflineFirstDeepSkyObjectRepository(
                 constellation = found.constellation,
                 source = found.source,
                 addedAtEpochMillis = clock.now().toEpochMilliseconds(),
+                frameArcmin = found.frameArcmin,
             ),
         )
         return id

@@ -58,6 +58,7 @@ internal fun CustomObjectEntity.toDomain() = DeepSkyObject(
     constellationAbbreviation = constellation?.let { IauConstellations.abbreviation(it) },
     isCustom = true,
     designation = designation,
+    frameArcmin = frameArcmin,
 )
 
 /** Unknown categories map to [ObjectType.OTHER] so a new feed value never breaks installed apps. */
