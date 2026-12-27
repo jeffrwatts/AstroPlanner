@@ -35,7 +35,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -104,8 +103,6 @@ fun FieldOfViewRoute(
         actions = FieldOfViewActions(
             onGesture = viewModel::onGesture,
             onSelectSetup = viewModel::selectSetup,
-            onFlipHorizontal = viewModel::flipHorizontal,
-            onFlipVertical = viewModel::flipVertical,
             onReset = viewModel::resetView,
             onContrast = viewModel::setContrast,
             onShowMarkers = viewModel::showMarkers,
@@ -118,8 +115,6 @@ fun FieldOfViewRoute(
 class FieldOfViewActions(
     val onGesture: (panX: Float, panY: Float, zoom: Float, rotation: Float, viewWidth: Float) -> Unit = { _, _, _, _, _ -> },
     val onSelectSetup: (Long) -> Unit = {},
-    val onFlipHorizontal: () -> Unit = {},
-    val onFlipVertical: () -> Unit = {},
     val onReset: () -> Unit = {},
     val onContrast: (Float) -> Unit = {},
     val onShowMarkers: (Boolean) -> Unit = {},
@@ -140,7 +135,6 @@ fun FieldOfViewScreen(uiState: FieldOfViewUiState, onBack: () -> Unit, actions: 
             actions.onSavedShown()
         }
     }
-    val canSave = uiState.framing != null && uiState.image != null
     Scaffold(
         topBar = {
             TopAppBar(
@@ -148,14 +142,6 @@ fun FieldOfViewScreen(uiState: FieldOfViewUiState, onBack: () -> Unit, actions: 
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    if (canSave) {
-                        // Writes to the object's My list item, saving the object if it is not there yet.
-                        TextButton(onClick = actions.onSave) {
-                            Text(stringResource(R.string.fov_save_framing), style = MaterialTheme.typography.titleMedium)
-                        }
                     }
                 },
             )
@@ -179,7 +165,7 @@ fun FieldOfViewScreen(uiState: FieldOfViewUiState, onBack: () -> Unit, actions: 
 
 /**
  * The survey image under a fixed camera frame. The image is drawn with the view's [Framing]:
- * moved so the frame sits over [Framing.frameOffset], turned, flipped and scaled. Gestures report
+ * moved so the frame sits over [Framing.frameOffset], turned and scaled. Gestures report
  * up to the ViewModel, which updates the framing; nothing here fetches.
  */
 @Composable
@@ -293,7 +279,6 @@ private fun DrawScope.drawSkyImage(painter: AsyncImagePainter, image: SkyImage, 
     withTransform({
         translate(size.width / 2 + cx.toFloat(), size.height / 2 + cy.toFloat())
         rotate(framing.rotationDegrees.toFloat(), pivot = Offset.Zero)
-        scale(if (framing.flipHorizontal) -1f else 1f, if (framing.flipVertical) -1f else 1f, pivot = Offset.Zero)
     }) {
         translate(-side / 2, -side / 2) {
             with(painter) { draw(Size(side, side), colorFilter = stretchFilter(contrast, background)) }
@@ -326,7 +311,7 @@ private fun stretchFilter(contrast: Float, background: Double?): ColorFilter? {
     )
 }
 
-/** The markers where [framing] puts their sky, upright however the image is turned or flipped. */
+/** The markers where [framing] puts their sky, upright however the image is turned. */
 private fun DrawScope.drawMarkers(markers: List<FieldMarker>, framing: Framing, textMeasurer: TextMeasurer) {
     drawStarMarkers(
         markers.map { marker ->
@@ -369,8 +354,8 @@ private fun Controls(uiState: FieldOfViewUiState, framing: Framing, actions: Fie
         }
         Text(stringResource(R.string.fov_angle, framing.cameraAngleDegrees.roundToInt() % 360), style = MaterialTheme.typography.bodyLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = framing.flipHorizontal, onClick = actions.onFlipHorizontal, label = { Text(stringResource(R.string.fov_flip_horizontal)) })
-            FilterChip(selected = framing.flipVertical, onClick = actions.onFlipVertical, label = { Text(stringResource(R.string.fov_flip_vertical)) })
+            // Save keeps where the frame points and its angle for this object; Reset goes back to the default.
+            Button(onClick = actions.onSave) { Text(stringResource(R.string.fov_save)) }
             OutlinedButton(onClick = actions.onReset) { Text(stringResource(R.string.fov_reset)) }
             if (uiState.markers.isNotEmpty()) {
                 FilterChip(selected = uiState.showMarkers, onClick = { actions.onShowMarkers(!uiState.showMarkers) }, label = { Text(stringResource(R.string.fov_star_labels)) })

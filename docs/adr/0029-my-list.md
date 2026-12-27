@@ -17,7 +17,9 @@ My list entries lose their names. This replaces the Decision below where they di
   - `equipmentSetupId` (nullable): a foreign key with `ON DELETE SET NULL`, as before.
   - `framing_centerRaDegrees`, `framing_centerDecDegrees`, `framing_cameraAngleDegrees` (nullable):
     where the camera points. **Flips are not stored:** they mirror the picture on screen and do not
-    move the frame on the sky. The field of view keeps its flip buttons as a viewing choice.
+    move the frame on the sky. The field of view's flip buttons were then removed (2026-12-27):
+    capture software shows the image unmirrored, so they had no use left. Its controls are **Save**
+    and **Reset**.
   - A row exists while any part is set; clearing the last one deletes it.
 - **Behaviour:**
   - **Bookmark** toggles My list only. Removing it keeps the setup and framing; Undo restores the

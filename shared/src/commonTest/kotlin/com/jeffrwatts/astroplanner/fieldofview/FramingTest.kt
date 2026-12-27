@@ -30,11 +30,9 @@ class FramingTest {
     }
 
     @Test
-    fun dragsFollowTheImageWhenTurnedOrFlipped() {
+    fun dragsFollowTheImageWhenTurned() {
         // Turned 90° clockwise, north points right: dragging right moves the frame south.
         assertOffset(east = 0.0, north = -0.2, actual = framing.copy(rotationDegrees = 90.0).panBy(100f, 0f, width))
-        // Flipped left-right, east is on the right: dragging right moves the frame west.
-        assertOffset(east = -0.2, north = 0.0, actual = framing.copy(flipHorizontal = true).panBy(100f, 0f, width))
     }
 
     @Test
@@ -44,7 +42,7 @@ class FramingTest {
 
     @Test
     fun imageCentreOnScreenUndoesTheDrag() {
-        val dragged = framing.copy(rotationDegrees = 37.0, flipVertical = true).panBy(120f, -45f, width)
+        val dragged = framing.copy(rotationDegrees = 37.0).panBy(120f, -45f, width)
 
         val (x, y) = dragged.imageCenterOnScreen(width)
 
@@ -68,8 +66,6 @@ class FramingTest {
         assertVector(1.0, 0.0, turned.northOnScreen)
         assertVector(0.0, -1.0, turned.eastOnScreen)
 
-        assertVector(1.0, 0.0, framing.copy(flipHorizontal = true).eastOnScreen)
-        assertVector(0.0, 1.0, framing.copy(flipVertical = true).northOnScreen)
     }
 
     @Test
@@ -77,9 +73,6 @@ class FramingTest {
         assertEquals(0.0, framing.cameraAngleDegrees, 1e-9)
         // Turned 90° clockwise, east is up: the frame's top points east.
         assertEquals(90.0, framing.copy(rotationDegrees = 90.0).cameraAngleDegrees, 1e-9)
-        assertEquals(270.0, framing.copy(rotationDegrees = 90.0, flipHorizontal = true).cameraAngleDegrees, 1e-9)
-        assertEquals(90.0, framing.copy(rotationDegrees = 90.0, flipVertical = true).cameraAngleDegrees, 1e-9)
-        assertEquals(270.0, framing.copy(rotationDegrees = 90.0, flipHorizontal = true, flipVertical = true).cameraAngleDegrees, 1e-9)
         assertEquals(350.0, framing.rotateBy(-10f).cameraAngleDegrees, 1e-6)
     }
 
@@ -111,8 +104,7 @@ class FramingTest {
         assertVector(0.0, 0.0, panned.screenPositionOf(SkyOffset(1.0, 0.0), 1000f))
         val center = panned.imageCenterOnScreen(1000f)
         assertVector(center.first, center.second, panned.screenPositionOf(SkyOffset(0.0, 0.0), 1000f))
-        // Turned 90° clockwise, north points right; flipped left–right, east points right.
+        // Turned 90° clockwise, north points right.
         assertVector(500.0, 0.0, framing.copy(rotationDegrees = 90.0).screenPositionOf(SkyOffset(0.0, 1.0), 1000f))
-        assertVector(500.0, 0.0, framing.copy(flipHorizontal = true).screenPositionOf(SkyOffset(1.0, 0.0), 1000f))
     }
 }
