@@ -40,8 +40,6 @@ data class SettingsUiState(
     /** The last device fix, shown even while a saved site is selected. */
     val lastDeviceFix: LocationFix? = null,
     val locationStatus: LocationStatus = LocationStatus.Idle,
-    /** The add-site form while it is open, or null. */
-    val siteForm: SiteForm? = null,
     val equipmentSetups: List<EquipmentSetup> = emptyList(),
     /** The setup framing uses: the selected one, else the first. */
     val activeSetupId: Long? = null,
@@ -64,16 +62,6 @@ sealed interface LocationStatus {
     data object Unavailable : LocationStatus
     data class TooImprecise(val accuracyMeters: Double) : LocationStatus
 }
-
-/** The add-site form. Fields are the text as typed; [error] is the first problem found on save. */
-data class SiteForm(
-    val name: String = "",
-    val latitude: String = "",
-    val longitude: String = "",
-    val elevation: String = "0",
-    val timeZoneId: String,
-    val error: SiteFormError? = null,
-)
 
 /**
  * The add-equipment form. Fields are the text as typed; [error] is the first problem found on
@@ -133,29 +121,6 @@ private const val MAX_SUGGESTION_COUNT = 6
 private fun String.positiveDouble(): Double? = trim().toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
 private fun String.positiveInt(): Int? = trim().toIntOrNull()?.takeIf { it > 0 }
 
-enum class SiteFormError { NAME_BLANK, LATITUDE_INVALID, LONGITUDE_INVALID, ELEVATION_INVALID, TIME_ZONE_UNKNOWN }
-
-internal sealed interface SiteFormCheck {
-    data class Valid(val site: NewSite) : SiteFormCheck
-    data class Invalid(val error: SiteFormError) : SiteFormCheck
-}
-
-/** The site these fields describe, or the first problem with them. A blank elevation counts as 0. */
-internal fun SiteForm.check(): SiteFormCheck {
-    val latitude = latitude.trim().toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-    val longitude = longitude.trim().toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-    val elevation = elevation.trim().ifEmpty { "0" }.toDoubleOrNull()?.takeIf { it.isFinite() }
-    val timeZoneId = timeZoneId.trim()
-    return when {
-        name.isBlank() -> SiteFormCheck.Invalid(SiteFormError.NAME_BLANK)
-        latitude == null -> SiteFormCheck.Invalid(SiteFormError.LATITUDE_INVALID)
-        longitude == null -> SiteFormCheck.Invalid(SiteFormError.LONGITUDE_INVALID)
-        elevation == null -> SiteFormCheck.Invalid(SiteFormError.ELEVATION_INVALID)
-        !isValidTimeZoneId(timeZoneId) -> SiteFormCheck.Invalid(SiteFormError.TIME_ZONE_UNKNOWN)
-        else -> SiteFormCheck.Valid(NewSite(name.trim(), GeoLocation(latitude, longitude, elevation), timeZoneId))
-    }
-}
-
 /**
  * State holder for the Settings screen: the active site, saved sites and the add-site form, and
  * the equipment setups with their add form.
@@ -171,7 +136,6 @@ class SettingsViewModel(
 ) : ViewModel() {
 
     private val locationStatus = MutableStateFlow<LocationStatus>(LocationStatus.Idle)
-    private val siteForm = MutableStateFlow<SiteForm?>(null)
     private val equipmentForm = MutableStateFlow<EquipmentForm?>(null)
     private val pickerRequest = MutableStateFlow<EquipmentPicker?>(null)
     private val suggestionRequest = MutableStateFlow<Pair<EquipmentKind, String>?>(null)
@@ -193,9 +157,8 @@ class SettingsViewModel(
         sites.observeSavedSites(),
         sites.observeLastDeviceFix(),
         locationStatus,
-        siteForm,
-    ) { active, saved, fix, status, form ->
-        SettingsUiState(active, saved, fix, status, form)
+    ) { active, saved, fix, status ->
+        SettingsUiState(active, saved, fix, status)
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -255,45 +218,6 @@ class SettingsViewModel(
     /** The user declined the permission prompt. */
     fun locationPermissionDenied() {
         locationStatus.value = LocationStatus.PermissionNeeded
-    }
-
-    fun openSiteForm() {
-        siteForm.value = SiteForm(timeZoneId = deviceTimeZoneId())
-    }
-
-    /** The form after an edit. Any shown error is cleared, since the input changed. */
-    fun updateSiteForm(form: SiteForm) {
-        if (siteForm.value != null) siteForm.value = form.copy(error = null)
-    }
-
-    /** Fills the coordinates and time zone from the last device fix, to save where you stand. */
-    fun fillSiteFormFromDevice() {
-        val form = siteForm.value ?: return
-        val fix = uiState.value.lastDeviceFix ?: return
-        siteForm.value = form.copy(
-            latitude = fix.location.latitudeDegrees.toString(),
-            longitude = fix.location.longitudeDegrees.toString(),
-            elevation = fix.location.elevationMeters.toString(),
-            timeZoneId = fix.timeZoneId,
-            error = null,
-        )
-    }
-
-    fun dismissSiteForm() {
-        siteForm.value = null
-    }
-
-    fun saveSiteForm() {
-        val form = siteForm.value ?: return
-        val site = when (val checked = form.check()) {
-            is SiteFormCheck.Invalid -> {
-                siteForm.value = form.copy(error = checked.error)
-                return
-            }
-            is SiteFormCheck.Valid -> checked.site
-        }
-        siteForm.value = null
-        viewModelScope.launch { sites.addSite(site) }
     }
 
     fun selectSetup(setupId: Long) {

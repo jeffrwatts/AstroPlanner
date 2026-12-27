@@ -57,8 +57,8 @@ previewed and tested with any state.
 | Jupiter | `JupiterViewModel` | Site, ObservingPreferences and RedSpot repositories; `ComputeJupiterNightUseCase` | Jupiter drawn north up, east left, with moons, shadows and the Red Spot at the time shown; dusk-to-dawn slider; the night's events, tap to jump to one (ADR 0022) |
 | Polar Alignment | `PolarAlignmentViewModel` | Site and Pointing repositories | Point north: camera preview, pole and Polaris markers, turn/raise guidance. Polaris clock: Polaris's position on a 12-hour dial (ADR 0019) |
 | Add Object | `AddObjectViewModel` | ObjectLookup and DeepSkyObject repositories | A lookup by name outside the catalog, run on a button, never per keystroke; Save adds the object to the catalog's saved objects (ADR 0024) |
-| Add Site | `AddSiteViewModel` | Site and PlaceLookup repositories | A map with a fixed centre pin: search by place, the pin's coordinates, name, elevation and time zone filled in and editable, Save (ADR 0035). Screens follow in a later change |
-| Settings | `SettingsViewModel` | Site, Equipment, EquipmentCatalog and ObservingPreferences repositories | Sites with the add-site form, equipment setups with their field of view and the equipment picker (ADR 0034), the minimum-altitude stepper |
+| Add Site | `AddSiteViewModel` | Site and PlaceLookup repositories | A map with a fixed centre pin (Google Maps / MapKit): search by place, the pin's coordinates, name, elevation and time zone filled in and editable, saved sites shown as markers, Save (ADR 0035) |
+| Settings | `SettingsViewModel` | Site, Equipment, EquipmentCatalog and ObservingPreferences repositories | Sites (Add site opens the Add Site screen), equipment setups with their field of view and the equipment picker (ADR 0034), the minimum-altitude stepper |
 
 ViewModels combine their repositories' flows (and a clock, where time moves) with `combine`, run
 heavy calculation on a background dispatcher (`flowOn`), and expose the result with
@@ -206,7 +206,7 @@ storage mechanism. Images are cached by Coil on disk, never in the database.
 ### Remote data sources
 
 Every network data source (catalog, photo manifest, Jupiter feed, photometry files, equipment list,
-lookups and preparation requests) shares one Ktor `HttpClient` (`createHttpClient`, ADR 0004), on the OkHttp
+Open-Meteo point details, lookups and preparation requests) shares one Ktor `HttpClient` (`createHttpClient`, ADR 0004), on the OkHttp
 engine on Android and Darwin on iOS: JSON via kotlinx.serialization, `expectSuccess`, and a
 30-second request timeout. The static files are public, so they need no authentication; calls to
 the lookup service carry a Firebase App Check token (ADR 0025). Failed requests are not retried by

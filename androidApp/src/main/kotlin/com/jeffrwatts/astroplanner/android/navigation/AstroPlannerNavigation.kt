@@ -28,6 +28,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.addobject.AddObjectRoute
+import com.jeffrwatts.astroplanner.android.addsite.AddSiteRoute
 import com.jeffrwatts.astroplanner.android.alignment.CompassIcon
 import com.jeffrwatts.astroplanner.android.alignment.PolarAlignmentRoute
 import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
@@ -53,6 +54,10 @@ data object PhotometryKey : NavKey
 
 @Serializable
 data object SettingsKey : NavKey
+
+/** Add an observing site by moving a map under a pin (ADR 0035). */
+@Serializable
+data object AddSiteKey : NavKey
 
 /** Rough polar alignment with the phone's orientation sensors. */
 @Serializable
@@ -181,6 +186,9 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
         )
     }
+    entry<AddSiteKey> {
+        AddSiteRoute(onBack = back)
+    }
     entry<PolarAlignmentKey> {
         PolarAlignmentRoute(onOpenSettings = openSettings)
     }
@@ -211,6 +219,6 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         FieldOfViewRoute(objectId = key.objectId, onBack = back)
     }
     entry<SettingsKey> {
-        SettingsRoute(onBack = back)
+        SettingsRoute(onBack = back, onAddSite = { stack.add(AddSiteKey) })
     }
 }

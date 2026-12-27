@@ -3,9 +3,6 @@ package com.jeffrwatts.astroplanner.addsite
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.astro.GeoLocation
-import com.jeffrwatts.astroplanner.settings.SiteForm
-import com.jeffrwatts.astroplanner.settings.SiteFormCheck
-import com.jeffrwatts.astroplanner.settings.check
 import com.jeffrwatts.astroplanner.site.data.PlaceLookupRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
@@ -77,8 +74,10 @@ class AddSiteViewModel(
 
     init {
         viewModelScope.launch {
-            // Start where calculations already are, then move to a fresh fix if one comes quickly.
-            sites.observeActiveSite().first().location?.let { moveCamera(it) }
+            // Start where calculations already are (or the first saved site before any device fix),
+            // then move to a fresh fix if one comes.
+            val start = sites.observeActiveSite().first().location ?: sites.observeSavedSites().first().firstOrNull()?.location
+            start?.let { moveCamera(it) }
             locate()
         }
     }

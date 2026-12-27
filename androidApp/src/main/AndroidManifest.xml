@@ -25,6 +25,10 @@
         <meta-data
             android:name="io.sentry.auto-init"
             android:value="false" />
+        <!-- Maps SDK key from the build (MAPS_API_KEY); see androidApp/build.gradle.kts. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${MAPS_API_KEY}" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
