@@ -41,6 +41,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Surface
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +85,7 @@ import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.settings.EquipmentForm
 import com.jeffrwatts.astroplanner.settings.EquipmentFormError
 import com.jeffrwatts.astroplanner.settings.EquipmentPicker
+import com.jeffrwatts.astroplanner.settings.EquipmentSuggestions
 import com.jeffrwatts.astroplanner.settings.LocationStatus
 import com.jeffrwatts.astroplanner.settings.SettingsUiState
 import com.jeffrwatts.astroplanner.settings.SettingsViewModel
@@ -129,6 +135,8 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewMod
             onUpdateEquipmentPickerQuery = viewModel::updateEquipmentPickerQuery,
             onChooseEquipment = viewModel::chooseEquipment,
             onDismissEquipmentPicker = viewModel::dismissEquipmentPicker,
+            onSuggestEquipment = viewModel::suggestEquipment,
+            onDismissEquipmentSuggestions = viewModel::dismissEquipmentSuggestions,
             onChangeMinimumAltitude = viewModel::changeMinimumAltitude,
         ),
     )
@@ -157,6 +165,8 @@ data class SettingsActions(
     val onUpdateEquipmentPickerQuery: (String) -> Unit = {},
     val onChooseEquipment: (CatalogEntry) -> Unit = {},
     val onDismissEquipmentPicker: () -> Unit = {},
+    val onSuggestEquipment: (EquipmentKind, String) -> Unit = { _, _ -> },
+    val onDismissEquipmentSuggestions: () -> Unit = {},
     val onChangeMinimumAltitude: (deltaDegrees: Double) -> Unit = {},
 )
 
@@ -270,7 +280,7 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
         }
     }
 
-    uiState.equipmentForm?.let { EquipmentFormDialog(it, actions) }
+    uiState.equipmentForm?.let { EquipmentFormDialog(it, uiState.equipmentSuggestions, actions) }
     uiState.equipmentPicker?.let { EquipmentPickerDialog(it, actions) }
     confirmDeleteSetup?.let { setup ->
         AlertDialog(
@@ -451,7 +461,7 @@ private fun fieldText(fov: FieldOfView): String =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) {
+private fun EquipmentFormDialog(state: EquipmentForm, suggestions: EquipmentSuggestions?, actions: SettingsActions) {
     // The text lives here so typing never waits on the ViewModel's state flow (characters typed
     // quickly were lost); each change is still sent up for the preview and error handling. A pick
     // from the equipment list (fillCount) replaces it.
@@ -488,8 +498,9 @@ private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) 
                 FormField(form.name, R.string.equipment_form_name, form.error == EquipmentFormError.NAME_BLANK) { update(form.copy(name = it)) }
 
                 FormSectionHeader(R.string.equipment_section_telescope)
-                ChooseFromListRow(R.string.equipment_choose_telescope) { actions.onOpenEquipmentPicker(EquipmentKind.TELESCOPE) }
-                FormField(form.telescope, R.string.equipment_form_telescope, false) { update(form.copy(telescope = it)) }
+                AutocompleteField(form.telescope, R.string.equipment_form_telescope, EquipmentKind.TELESCOPE, suggestions, actions) {
+                    update(form.copy(telescope = it))
+                }
                 FormField(form.focalLength, R.string.equipment_form_focal_length, form.error == EquipmentFormError.FOCAL_LENGTH_INVALID, KeyboardType.Decimal) {
                     update(form.copy(focalLength = it))
                 }
@@ -498,8 +509,9 @@ private fun EquipmentFormDialog(state: EquipmentForm, actions: SettingsActions) 
                 }
 
                 FormSectionHeader(R.string.equipment_section_camera)
-                ChooseFromListRow(R.string.equipment_choose_camera) { actions.onOpenEquipmentPicker(EquipmentKind.CAMERA) }
-                FormField(form.camera, R.string.equipment_form_camera, false) { update(form.copy(camera = it)) }
+                AutocompleteField(form.camera, R.string.equipment_form_camera, EquipmentKind.CAMERA, suggestions, actions) {
+                    update(form.copy(camera = it))
+                }
                 FormField(form.pixelSize, R.string.equipment_form_pixel_size, form.error == EquipmentFormError.PIXEL_SIZE_INVALID, KeyboardType.Decimal) {
                     update(form.copy(pixelSize = it))
                 }
@@ -541,26 +553,57 @@ private fun FormSectionHeader(label: Int) {
     )
 }
 
-/** Opens the list for a section; a pick fills the fields below it. */
+/**
+ * A text field that lists matching equipment under it as the user types: tapping one fills the
+ * section, and text that matches nothing stays as typed. The list icon opens the whole list.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChooseFromListRow(label: Int, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Search, contentDescription = null)
-            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.equipment_choose_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun AutocompleteField(
+    value: String,
+    label: Int,
+    kind: EquipmentKind,
+    suggestions: EquipmentSuggestions?,
+    actions: SettingsActions,
+    onValueChange: (String) -> Unit,
+) {
+    val matches = suggestions?.takeIf { it.kind == kind }?.results.orEmpty()
+    val focus = LocalFocusManager.current
+    ExposedDropdownMenuBox(expanded = matches.isNotEmpty(), onExpandedChange = {}) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onValueChange(it); actions.onSuggestEquipment(kind, it) },
+            label = { Text(stringResource(label)) },
+            supportingText = { Text(stringResource(R.string.equipment_autocomplete_hint)) },
+            singleLine = true,
+            trailingIcon = {
+                IconButton(onClick = { actions.onDismissEquipmentSuggestions(); actions.onOpenEquipmentPicker(kind) }) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.List,
+                        contentDescription = stringResource(
+                            if (kind == EquipmentKind.CAMERA) R.string.equipment_choose_camera else R.string.equipment_choose_telescope,
+                        ),
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+        )
+        ExposedDropdownMenu(expanded = matches.isNotEmpty(), onDismissRequest = actions.onDismissEquipmentSuggestions) {
+            matches.forEach { entry ->
+                DropdownMenuItem(
+                    text = {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                pickerDetail(entry),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    onClick = { actions.onChooseEquipment(entry); focus.clearFocus() },
                 )
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
 }
