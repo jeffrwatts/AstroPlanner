@@ -349,8 +349,8 @@ private struct AboutSection: View {
     }
 }
 
-/// The title, then the icon: "AstroBin ↗".
-private struct TrailingIconLabelStyle: LabelStyle {
+/// The title, then the icon: "AstroBin ↗", "Campaign forum ↗".
+struct TrailingIconLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6) {
             configuration.title

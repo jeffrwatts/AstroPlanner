@@ -47,6 +47,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -95,6 +96,7 @@ import kotlin.time.Instant
 fun PhotometryRoute(
     onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String, time: Instant) -> Unit,
+    onOpenCampaigns: () -> Unit = {},
     viewModel: PhotometryViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +113,7 @@ fun PhotometryRoute(
         onSearch = viewModel::search,
         header = NightHeaderActions(viewModel::shiftNights, viewModel::scrubNight, viewModel::showTonight, viewModel::returnToNow),
         onSelectNight = viewModel::selectNight,
+        onOpenCampaigns = onOpenCampaigns,
     )
 }
 
@@ -124,6 +127,7 @@ fun PhotometryScreen(
     onSearch: (String) -> Unit = {},
     header: NightHeaderActions = NightHeaderActions(),
     onSelectNight: (LocalDate) -> Unit = {},
+    onOpenCampaigns: () -> Unit = {},
 ) {
     var pickingDate by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(uiState.isSearching) }
@@ -133,6 +137,10 @@ fun PhotometryScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.photometry_title)) },
                 actions = {
+                    // AAVSO campaigns (ADR 0038): text, as no core icon says it, and it reads at large text sizes.
+                    if (!searchOpen) {
+                        TextButton(onClick = onOpenCampaigns) { Text(stringResource(R.string.photometry_campaigns)) }
+                    }
                     IconButton(onClick = {
                         if (searchOpen) onSearch("")
                         searchOpen = !searchOpen
@@ -169,6 +177,7 @@ fun PhotometryScreen(
                 rows.isEmpty() -> EmptyTab(
                     onFindVariable = { onSearchKind(PhotometryKind.VARIABLE); searchOpen = true },
                     onBrowseFields = { onSearchKind(PhotometryKind.STANDARD_FIELD); searchOpen = true },
+                    onOpenCampaigns = onOpenCampaigns,
                 )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(rows, key = { it.id }) { row ->
@@ -189,9 +198,9 @@ fun PhotometryScreen(
     }
 }
 
-/** Nothing added yet: the two ways to start. */
+/** Nothing added yet: the ways to start. */
 @Composable
-private fun EmptyTab(onFindVariable: () -> Unit, onBrowseFields: () -> Unit) {
+private fun EmptyTab(onFindVariable: () -> Unit, onBrowseFields: () -> Unit, onOpenCampaigns: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -200,6 +209,7 @@ private fun EmptyTab(onFindVariable: () -> Unit, onBrowseFields: () -> Unit) {
         Text(stringResource(R.string.photometry_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         Button(onClick = onFindVariable) { Text(stringResource(R.string.photometry_search)) }
         OutlinedButton(onClick = onBrowseFields) { Text(stringResource(R.string.photometry_browse_fields)) }
+        OutlinedButton(onClick = onOpenCampaigns) { Text(stringResource(R.string.photometry_campaigns_open)) }
     }
 }
 

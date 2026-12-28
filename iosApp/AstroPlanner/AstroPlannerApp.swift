@@ -60,6 +60,9 @@ enum Route: Hashable {
     /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
     case addObject(query: String, openedAtMillis: Int64)
     case jupiter(openedAtMillis: Int64)
+    /// AAVSO's current photometry campaigns (ADR 0038), and one by its number.
+    case campaigns
+    case campaign(campaignId: Int32)
 }
 
 /// The tab bar and a navigation stack per tab. A tab keeps its place while another is shown;
@@ -123,6 +126,12 @@ struct RootView: View {
             if environment["AP_OPEN_ALIGNMENT"] != nil { selected = .alignment }
             if environment["AP_OPEN_MY_LIST"] != nil { selected = .myList }
             if environment["AP_OPEN_PHOTOMETRY"] != nil { selected = .photometry }
+            // `AP_OPEN_CAMPAIGN=926` opens the campaign list, then that campaign; `0` the list alone.
+            if let campaign = environment["AP_OPEN_CAMPAIGN"].flatMap(Int32.init), photometryPath.isEmpty {
+                selected = .photometry
+                photometryPath.append(.campaigns)
+                if campaign > 0 { photometryPath.append(.campaign(campaignId: campaign)) }
+            }
             if let query = environment["AP_OPEN_ADD_OBJECT"], tonightPath.isEmpty {
                 tonightPath.append(.addObject(query: query, openedAtMillis: now))
             }
@@ -156,6 +165,10 @@ struct RootView: View {
             SettingsView()
         case let .jupiter(openedAtMillis):
             JupiterView(openedAtMillis: openedAtMillis)
+        case .campaigns:
+            CampaignsView(open: { path.wrappedValue.append($0) })
+        case let .campaign(campaignId):
+            CampaignView(campaignId: campaignId, open: { path.wrappedValue.append($0) })
         case let .addObject(query, openedAtMillis):
             AddObjectView(
                 query: query,

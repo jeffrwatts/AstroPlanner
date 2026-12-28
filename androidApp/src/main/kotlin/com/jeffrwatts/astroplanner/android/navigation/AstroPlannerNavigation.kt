@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.android.navigation
 
+import com.jeffrwatts.astroplanner.android.photometry.CampaignRoute
+import com.jeffrwatts.astroplanner.android.photometry.CampaignsRoute
 import com.jeffrwatts.astroplanner.android.photometry.PhotometryRoute
 import kotlin.time.Clock
 import androidx.annotation.StringRes
@@ -51,6 +53,14 @@ data object MyListKey : NavKey
 /** Variable stars to time and standard fields to calibrate with. */
 @Serializable
 data object PhotometryKey : NavKey
+
+/** AAVSO's current photometry campaigns (ADR 0038). */
+@Serializable
+data object CampaignsKey : NavKey
+
+/** One AAVSO campaign, by its number. */
+@Serializable
+data class CampaignKey(val campaignId: Int) : NavKey
 
 @Serializable
 data object SettingsKey : NavKey
@@ -184,6 +194,17 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         PhotometryRoute(
             onOpenSettings = openSettings,
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
+            onOpenCampaigns = { stack.add(CampaignsKey) },
+        )
+    }
+    entry<CampaignsKey> {
+        CampaignsRoute(onBack = back, onOpenCampaign = { stack.add(CampaignKey(it)) })
+    }
+    entry<CampaignKey> { key ->
+        CampaignRoute(
+            campaignId = key.campaignId,
+            onBack = back,
+            onOpenObject = { id -> stack.add(ObjectDetailsKey(id, Clock.System.now().toEpochMilliseconds())) },
         )
     }
     entry<AddSiteKey> {
