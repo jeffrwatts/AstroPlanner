@@ -3,9 +3,10 @@
 | Layer | Where | Runs | What it covers |
 |---|---|---|---|
 | Unit tests | `shared/src/commonTest`, `androidApp/src/test`, `astro/src/commonTest` | `./gradlew check`, on every PR | ViewModels, repositories, mappers and the astronomy math, with fakes and in-memory databases |
-| Device tests | `androidApp/src/androidTest` | By hand on an emulator or phone; Firebase Test Lab next | Journeys through the real app on a device, network included |
+| Device tests (Android) | `androidApp/src/androidTest` | By hand on an emulator or phone; nightly on Firebase Test Lab | Journeys through the real app on a device, network included |
+| UI tests (iOS) | `iosApp/AstroPlannerUITests` | By hand on a simulator; Firebase Test Lab later (ADR 0036) | The same journeys, through the SwiftUI app |
 
-## Device tests
+## Device tests (Android)
 
 `AppJourneysTest` drives the debug app with Compose UI tests, as a user would:
 
@@ -46,3 +47,48 @@ data goes with it, so the `adb` route is the one to use on a device you also use
 - Leave no trace: undo what a test adds, as `TestSiteRule` does.
 - Avoid flows that reach the lookup service (Add Object, adding a Photometry target). Those need
   an App Check debug token, which the test setup doesn't have yet.
+
+### On Firebase Test Lab
+
+The **Device tests** workflow (`.github/workflows/device-tests.yml`, ADR 0036) builds the debug
+app and its tests and runs them on Firebase Test Lab: one virtual device and one physical phone,
+nightly and from the Actions tab (Run workflow, on `main`). A failure on either device fails the
+run; each result in the test project's Test Lab history has the log and a video.
+
+It runs in a dedicated test project that CI signs in to without a key. One-time setup, by the
+owner:
+
+1. In the Firebase console, create a project for testing only (Spark plan, no Analytics).
+2. In Cloud Shell, run `ops/setup-test-lab.sh <project-id>`. It enables the APIs, creates the
+   `test-lab-runner` service account, and lets this repository's workflows on `main` act as it.
+3. Add the three repository variables it prints: `TEST_LAB_PROJECT`,
+   `TEST_LAB_WORKLOAD_IDENTITY_PROVIDER` and `TEST_LAB_SERVICE_ACCOUNT`.
+
+## UI tests (iOS)
+
+`AppJourneysUITests` covers the same four journeys with XCUITest, finding elements by the labels
+a user sees, as on Android. CI compiles them on every PR (`xcodebuild build-for-testing`) but
+doesn't run them.
+
+XCUITest runs in its own process and can't reach the app's code, so the test site is selected
+through a launch argument instead of a rule:
+
+- `-uiTestSite`: the app selects the fixed test site (`UiTestSite.select()` in `:shared`,
+  iosMain), remembering the site selected before.
+- `-uiTestRestore`: each test's `tearDown` relaunches the app with this to select the previous
+  site again and delete the test site.
+
+Debug builds only: `prepareForUITests()` in `AstroPlannerApp.swift` is compiled under `#if DEBUG`.
+
+### Running them
+
+On a simulator (any booted one; pass its id):
+
+```sh
+cd iosApp
+xcodebuild test -project AstroPlanner.xcodeproj -scheme AstroPlanner -configuration Debug \
+  -destination 'id=<simulator id>'
+```
+
+One test: add `-only-testing:AstroPlannerUITests/AppJourneysUITests/testAddSiteOpensTheMapAndCancels`.
+In Xcode: the AstroPlanner scheme's Test action (⌘U), or the diamond beside a test.

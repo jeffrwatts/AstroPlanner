@@ -25,8 +25,22 @@ struct AstroPlannerApp: App {
                 // Dark, as on Android: the app is used outdoors at night.
                 .preferredColorScheme(.dark)
                 .tint(SkyColors.accent)
+                .task { await prepareForUITests() }
         }
     }
+}
+
+/// Launch arguments from the UI tests (iosApp/AstroPlannerUITests): `-uiTestSite` selects the
+/// fixed test site, `-uiTestRestore` puts back the site selected before. Debug builds only.
+private func prepareForUITests() async {
+    #if DEBUG
+    let arguments = ProcessInfo.processInfo.arguments
+    if arguments.contains("-uiTestSite") {
+        try? await UiTestSite.shared.select()
+    } else if arguments.contains("-uiTestRestore") {
+        try? await UiTestSite.shared.restore()
+    }
+    #endif
 }
 
 /// The tabs, in bar order (ADR 0028). Each has its own navigation stack; Settings is not a tab,

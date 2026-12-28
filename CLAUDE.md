@@ -11,7 +11,7 @@ This repository is a from-scratch rebuild; the previous implementation lives in
    repositories and single-purpose data sources). Shared Kotlin ViewModels; only the UI
    differs per platform, with exceptions for low-level platform functionality.
 2. **CI/CD.** Automated build and test on every PR; signed builds uploaded automatically
-   to Google Play (first) and TestFlight (later); device testing on AWS Device Farm.
+   to Google Play (first) and TestFlight (later); device testing on Firebase Test Lab (ADR 0036).
 3. **Agentic engineering.** Agents build, review, monitor production (Sentry), fix
    issues, and prepare redeployments. The workflow itself is documented as a feature of
    the project.
