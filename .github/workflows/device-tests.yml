@@ -1,8 +1,8 @@
 name: Device tests
 
-# The device tests (docs/testing.md): Android on Firebase Test Lab, iOS on a simulator on a hosted
-# macOS runner. Nightly, and by hand from the Actions tab. Not on pull requests: each Android
-# device counts against Test Lab's daily quota.
+# The device tests (docs/testing.md, ADR 0037) on GitHub-hosted runners: Android on an emulator,
+# iOS on a simulator. Nightly, and by hand from the Actions tab. Not on pull requests, to keep PR
+# checks quick; hosted runners are free for a public repository either way.
 on:
   schedule:
     - cron: "0 12 * * *" # 02:00 in Hawaii, 12:00 UTC
@@ -14,22 +14,12 @@ concurrency:
 
 permissions:
   contents: read
-  # Keyless sign-in to the dedicated test project (ops/setup-test-lab.sh); no key is stored.
-  id-token: write
-
-env:
-  # One virtual device and one physical phone: two test runs a day of the free quota. List the
-  # current choices with `gcloud firebase test android models list`.
-  VIRTUAL_DEVICE: model=MediumPhone.arm,version=34,locale=en,orientation=portrait
-  PHYSICAL_DEVICE: model=oriole,version=33,locale=en,orientation=portrait
 
 jobs:
   android:
-    name: Android on Firebase Test Lab
-    # The identity provider accepts tokens from main only; other refs would fail to sign in.
-    if: github.ref == 'refs/heads/main'
+    name: Android on an emulator
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -40,36 +30,38 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Build the app and its device tests
-        run: ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest
+      # Hardware acceleration for the emulator; without it, it is too slow to run UI tests.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
 
-      # Third-party actions pinned to a commit SHA (ADR 0003).
-      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+      # Builds the app and its tests, starts an emulator, installs both and runs the tests. A fresh
+      # emulator each night, so the task's uninstall afterwards costs nothing.
+      # Third-party action pinned to a commit SHA (ADR 0003).
+      - name: Run the device tests
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          workload_identity_provider: ${{ vars.TEST_LAB_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.TEST_LAB_SERVICE_ACCOUNT }}
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: ./gradlew :androidApp:connectedDebugAndroidTest
 
-      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-
-      # Fails the job when a test fails on any device; one retry marks a test that passes on the
-      # second attempt as flaky rather than failed.
-      - name: Run on Test Lab
-        run: >
-          gcloud firebase test android run
-          --project "${{ vars.TEST_LAB_PROJECT }}"
-          --type instrumentation
-          --app androidApp/build/outputs/apk/debug/androidApp-debug.apk
-          --test androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
-          --device "$VIRTUAL_DEVICE"
-          --device "$PHYSICAL_DEVICE"
-          --timeout 15m
-          --num-flaky-test-attempts 1
-          --results-history-name AstroPlanner
+      # The HTML report and each test's log; open index.html.
+      - name: Keep the results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-device-tests
+          path: androidApp/build/reports/androidTests/connected/
+          retention-days: 14
 
   ios:
     name: iOS on a simulator
-    # GitHub's hosted macOS runners are free for public repositories and need no signing, unlike
-    # physical iPhones on Test Lab (ADR 0036).
+    # Simulator builds need no signing.
     runs-on: macos-latest
     timeout-minutes: 60
     steps:

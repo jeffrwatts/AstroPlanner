@@ -3,8 +3,8 @@
 | Layer | Where | Runs | What it covers |
 |---|---|---|---|
 | Unit tests | `shared/src/commonTest`, `androidApp/src/test`, `astro/src/commonTest` | `./gradlew check`, on every PR | ViewModels, repositories, mappers and the astronomy math, with fakes and in-memory databases |
-| Device tests (Android) | `androidApp/src/androidTest` | By hand on an emulator or phone; nightly on Firebase Test Lab | Journeys through the real app on a device, network included |
-| UI tests (iOS) | `iosApp/AstroPlannerUITests` | By hand on a simulator; nightly on a GitHub-hosted simulator (ADR 0036) | The same journeys, through the SwiftUI app |
+| Device tests (Android) | `androidApp/src/androidTest` | By hand on an emulator or phone; nightly on a GitHub-hosted emulator (ADR 0037) | Journeys through the real app on a device, network included |
+| UI tests (iOS) | `iosApp/AstroPlannerUITests` | By hand on a simulator; nightly on a GitHub-hosted simulator (ADR 0037) | The same journeys, through the SwiftUI app |
 
 ## Device tests (Android)
 
@@ -48,21 +48,12 @@ data goes with it, so the `adb` route is the one to use on a device you also use
 - Avoid flows that reach the lookup service (Add Object, adding a Photometry target). Those need
   an App Check debug token, which the test setup doesn't have yet.
 
-### On Firebase Test Lab
+### Nightly
 
-The **Device tests** workflow (`.github/workflows/device-tests.yml`, ADR 0036) builds the debug
-app and its tests and runs them on Firebase Test Lab: one virtual device and one physical phone,
-nightly and from the Actions tab (Run workflow, on `main`). A failure on either device fails the
-run; each result in the test project's Test Lab history has the log and a video.
-
-It runs in a dedicated test project that CI signs in to without a key. One-time setup, by the
-owner:
-
-1. In the Firebase console, create a project for testing only (Spark plan, no Analytics).
-2. In Cloud Shell, run `ops/setup-test-lab.sh <project-id>`. It enables the APIs, creates the
-   `test-lab-runner` service account, and lets this repository's workflows on `main` act as it.
-3. Add the three repository variables it prints: `TEST_LAB_PROJECT`,
-   `TEST_LAB_WORKLOAD_IDENTITY_PROVIDER` and `TEST_LAB_SERVICE_ACCOUNT`.
+The **Device tests** workflow (`.github/workflows/device-tests.yml`, ADR 0037) runs them every night,
+and from the Actions tab (Run workflow), on an emulator on a GitHub-hosted Ubuntu runner: API 34,
+Pixel 6 profile, animations off. When a test fails, the HTML report (`androidTests/connected`) is
+kept as a run artifact for 14 days.
 
 ## UI tests (iOS)
 
@@ -83,12 +74,9 @@ Debug builds only: `prepareForUITests()` in `AstroPlannerApp.swift` is compiled 
 ### Nightly
 
 The **Device tests** workflow's iOS job runs them on the newest iPhone simulator of a
-GitHub-hosted macOS runner, alongside the Android run on Test Lab. Hosted runners are free for a
-public repository and need no signing. When a test fails, the result bundle (`.xcresult`, with each
+GitHub-hosted macOS runner, alongside the Android run. Hosted runners are free for a public
+repository and need no signing. When a test fails, the result bundle (`.xcresult`, with each
 test's log and screenshots) is kept as a run artifact for 14 days; open it in Xcode.
-
-Firebase Test Lab shuts down on 30 September 2027 (ADR 0036, amendment); the plan is to move the
-Android run to an emulator on a hosted runner before then.
 
 ### Running them
 

@@ -1,6 +1,6 @@
 # 0036. Device tests on Firebase Test Lab
 
-- **Status:** Proposed
+- **Status:** Superseded by [0037](0037-device-tests-on-github-hosted-runners.md)
 - **Date:** 2026-12-27
 
 ## Context
@@ -44,25 +44,3 @@ themselves don't depend on the choice. What differs is cost and what each brings
   debug token registered for the test builds; until then the journeys avoid them.
 - Results stay in the test project's Test Lab history (`AstroPlanner`), with logs and videos for
   each device, for 90 days.
-
-## Amendment (2026-12-28): Test Lab is deprecated
-
-After this decision, the Firebase console announced that **Test Lab shuts down on 30 September
-2027** ([deprecation FAQ](https://firebase.google.com/docs/test-lab/migrate-faq)). Its
-replacement, Google Cloud's Developer Device Platform, matches Test Lab's rates until 30 April
-2027 and then moves to new pricing, and it **requires billing**: there is no equivalent of Test
-Lab's no-cost use.
-
-The first run passed on both Android devices (four tests each), and the setup costs nothing, so
-Android stays on Test Lab until then. What changes:
-
-- **iOS runs on a simulator on a GitHub-hosted macOS runner**, not on Test Lab's iPhones, in the
-  same Device tests workflow. Hosted runners are free for public repositories and need no
-  signing; Test Lab would need a signed device build, bringing Apple signing into a test
-  workflow for a service with nine months left.
-- **The long-term default is emulators and simulators on GitHub-hosted runners**, for Android as
-  for iOS. It costs nothing and could run on every pull request. Moving Android there is planned
-  before Test Lab shuts down.
-- **Physical devices become a paid option**, decided closer to the date: Developer Device
-  Platform with billing and a budget alert, or another farm. The tests are standard
-  instrumentation tests and XCUITest, so they move unchanged.
