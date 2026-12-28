@@ -38,6 +38,8 @@ android {
         // Ships on the existing Play listing of the previous implementation.
         applicationId = "com.islandskiesastro.astroplanner"
         minSdk = libs.versions.android.minSdk.get().toInt()
+        // Device tests (src/androidTest): journeys through the real app, on an emulator or Test Lab.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // 1 marks a local build; CI uploads use 100 + the release run number (docs/release.md).
         versionCode = env("ASTROPLANNER_VERSION_CODE")?.toInt() ?: 1
@@ -150,4 +152,14 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+
+    // Device tests: Compose UI tests driving the real app (docs/testing.md).
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    // Compose's test library brings Espresso 3.5, which fails on Android 15 and later.
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(libs.kotlin.test)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
