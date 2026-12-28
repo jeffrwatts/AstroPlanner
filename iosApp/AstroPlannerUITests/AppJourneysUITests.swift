@@ -58,9 +58,10 @@ final class AppJourneysUITests: XCTestCase {
     }
 
     func testAddSiteOpensTheMapAndCancels() {
-        let settings = app.buttons["Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.tap()
+        app.tabBars.buttons["Tools"].tap()
+        let sites = app.buttons["Sites"].firstMatch
+        XCTAssertTrue(sites.waitForExistence(timeout: 10))
+        sites.tap()
         let addSite = app.buttons["Add site"]
         XCTAssertTrue(addSite.waitForExistence(timeout: 10))
         for _ in 0..<5 where !addSite.isHittable { app.swipeUp() }

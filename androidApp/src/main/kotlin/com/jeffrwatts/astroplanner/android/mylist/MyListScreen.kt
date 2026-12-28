@@ -16,13 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -83,14 +79,12 @@ import kotlin.time.Instant
  */
 @Composable
 fun MyListRoute(
-    onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String, time: Instant) -> Unit,
     viewModel: MyListViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     MyListScreen(
         uiState,
-        onOpenSettings = onOpenSettings,
         // Details opens at the time shown, as from Tonight.
         onOpenObject = { id -> onOpenObject(id, uiState.nightView?.time ?: Clock.System.now()) },
         onRemove = viewModel::remove,
@@ -105,7 +99,6 @@ fun MyListRoute(
 @Composable
 fun MyListScreen(
     uiState: MyListUiState,
-    onOpenSettings: () -> Unit,
     onOpenObject: (objectId: String) -> Unit = {},
     onRemove: (objectId: String) -> Unit = {},
     onUndoRemove: () -> Unit = {},
@@ -130,11 +123,6 @@ fun MyListScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.my_list_title)) },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                    }
-                },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -266,7 +254,6 @@ private fun MyListScreenPreview() {
                     MyListRow("jupiter", "Jupiter", "Planet", SkyObjectKind.PLANET, null, null, null),
                 ),
             ),
-            onOpenSettings = {},
         )
     }
 }
@@ -274,5 +261,5 @@ private fun MyListScreenPreview() {
 @Preview
 @Composable
 private fun MyListEmptyPreview() {
-    AstroPlannerTheme { MyListScreen(MyListUiState(rows = emptyList()), onOpenSettings = {}) }
+    AstroPlannerTheme { MyListScreen(MyListUiState(rows = emptyList())) }
 }

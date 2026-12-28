@@ -41,7 +41,7 @@ data goes with it, so the `adb` route is the one to use on a device you also use
 ### Writing one
 
 - Find elements by the text or content description a user sees (`hasText("Add site")`,
-  `hasContentDescription("Settings")`). That keeps each test honest about what is on screen.
+  `hasContentDescription("Search")`). That keeps each test honest about what is on screen.
 - Wait with `waitUntilAtLeastOneExists` for anything that depends on the network or a computation.
   Never sleep.
 - Leave no trace: undo what a test adds, as `TestSiteRule` does.

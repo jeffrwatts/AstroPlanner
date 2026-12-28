@@ -43,10 +43,10 @@ private func prepareForUITests() async {
     #endif
 }
 
-/// The tabs, in bar order (ADR 0028). Each has its own navigation stack; Settings is not a tab,
-/// each tab's toolbar opens it on that tab's stack.
+/// The tabs, in bar order (ADR 0028). Each has its own navigation stack. Sites also opens on
+/// another tab's stack when a screen there needs a position (Tonight's site sheet, for one).
 enum AppTab: Hashable {
-    case tonight, myList, photometry, alignment
+    case tonight, myList, photometry, tools
 }
 
 /// The screens pushed within a tab (ADR 0020: navigation is SwiftUI's NavigationStack).
@@ -56,7 +56,11 @@ enum Route: Hashable {
     case objectDetails(objectId: String, openedAtMillis: Int64)
     /// `framingItemId`: a My list framing to restore, or 0 for a fresh look at the object.
     case fieldOfView(objectId: String)
-    case settings
+    /// Tools: polar alignment, sites, equipment and credits.
+    case polarAlignment
+    case sites
+    case equipment
+    case credits
     /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
     case addObject(query: String, openedAtMillis: Int64)
     case jupiter(openedAtMillis: Int64)
@@ -72,7 +76,7 @@ struct RootView: View {
     @State private var tonightPath: [Route] = []
     @State private var myListPath: [Route] = []
     @State private var photometryPath: [Route] = []
-    @State private var alignmentPath: [Route] = []
+    @State private var toolsPath: [Route] = []
 
     var body: some View {
         TabView(selection: Binding(
@@ -90,25 +94,25 @@ struct RootView: View {
             .tag(AppTab.tonight)
 
             NavigationStack(path: $myListPath) {
-                MyListView(open: { myListPath.append($0) }, openSettings: { myListPath.append(.settings) })
+                MyListView(open: { myListPath.append($0) })
                     .navigationDestination(for: Route.self) { destination($0, path: $myListPath) }
             }
             .tabItem { Label("My list", systemImage: "list.bullet") }
             .tag(AppTab.myList)
 
             NavigationStack(path: $photometryPath) {
-                PhotometryView(open: { photometryPath.append($0) }, openSettings: { photometryPath.append(.settings) })
+                PhotometryView(open: { photometryPath.append($0) })
                     .navigationDestination(for: Route.self) { destination($0, path: $photometryPath) }
             }
             .tabItem { Label("Photometry", systemImage: "chart.xyaxis.line") }
             .tag(AppTab.photometry)
 
-            NavigationStack(path: $alignmentPath) {
-                PolarAlignmentView(openSettings: { alignmentPath.append(.settings) })
-                    .navigationDestination(for: Route.self) { destination($0, path: $alignmentPath) }
+            NavigationStack(path: $toolsPath) {
+                ToolsView(open: { toolsPath.append($0) })
+                    .navigationDestination(for: Route.self) { destination($0, path: $toolsPath) }
             }
-            .tabItem { Label("Alignment", systemImage: "safari") }
-            .tag(AppTab.alignment)
+            .tabItem { Label("Tools", systemImage: "square.grid.2x2.fill") }
+            .tag(AppTab.tools)
         }
         #if DEBUG
         // Debug builds only: `AP_OPEN_OBJECT=m63` in the launch environment opens that object's
@@ -122,8 +126,10 @@ struct RootView: View {
                 if environment["AP_OPEN_FIELD_OF_VIEW"] != nil { tonightPath.append(.fieldOfView(objectId: id)) }
                 if environment["AP_OPEN_JUPITER"] != nil { tonightPath.append(.jupiter(openedAtMillis: now)) }
             }
-            if environment["AP_OPEN_SETTINGS"] != nil, tonightPath.isEmpty { tonightPath.append(.settings) }
-            if environment["AP_OPEN_ALIGNMENT"] != nil { selected = .alignment }
+            if environment["AP_OPEN_TOOLS"] != nil { selected = .tools }
+            if environment["AP_OPEN_SITES"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.sites) }
+            if environment["AP_OPEN_EQUIPMENT"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.equipment) }
+            if environment["AP_OPEN_ALIGNMENT"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.polarAlignment) }
             if environment["AP_OPEN_MY_LIST"] != nil { selected = .myList }
             if environment["AP_OPEN_PHOTOMETRY"] != nil { selected = .photometry }
             // `AP_OPEN_CAMPAIGN=926` opens the campaign list, then that campaign; `0` the list alone.
@@ -144,7 +150,7 @@ struct RootView: View {
         case .tonight: $tonightPath
         case .myList: $myListPath
         case .photometry: $photometryPath
-        case .alignment: $alignmentPath
+        case .tools: $toolsPath
         }
     }
 
@@ -161,8 +167,14 @@ struct RootView: View {
             )
         case let .fieldOfView(objectId):
             FieldOfViewView(objectId: objectId)
-        case .settings:
-            SettingsView()
+        case .polarAlignment:
+            PolarAlignmentView(openSites: { path.wrappedValue.append(.sites) })
+        case .sites:
+            SitesView()
+        case .equipment:
+            EquipmentView()
+        case .credits:
+            CreditsView()
         case let .jupiter(openedAtMillis):
             JupiterView(openedAtMillis: openedAtMillis)
         case .campaigns:

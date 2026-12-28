@@ -1,124 +1,82 @@
-package com.jeffrwatts.astroplanner.android.settings
+package com.jeffrwatts.astroplanner.android.tools
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Surface
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
-import kotlin.math.roundToInt
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jeffrwatts.astroplanner.android.BuildConfig
 import com.jeffrwatts.astroplanner.android.R
-import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.astro.FieldOfView
-import com.jeffrwatts.astroplanner.astro.GeoLocation
-import com.jeffrwatts.astroplanner.core.format.formatCoordinates
-import com.jeffrwatts.astroplanner.core.format.formatDistance
 import com.jeffrwatts.astroplanner.core.format.formatFactor
 import com.jeffrwatts.astroplanner.core.format.formatFieldSize
 import com.jeffrwatts.astroplanner.core.format.formatPixelScale
-import com.jeffrwatts.astroplanner.core.format.versionLabel
 import com.jeffrwatts.astroplanner.equipment.model.CatalogCamera
 import com.jeffrwatts.astroplanner.equipment.model.CatalogEntry
 import com.jeffrwatts.astroplanner.equipment.model.CatalogSmartTelescope
 import com.jeffrwatts.astroplanner.equipment.model.CatalogTelescope
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentKind
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
-import com.jeffrwatts.astroplanner.settings.EquipmentForm
-import com.jeffrwatts.astroplanner.settings.EquipmentFormError
-import com.jeffrwatts.astroplanner.settings.EquipmentPicker
-import com.jeffrwatts.astroplanner.settings.EquipmentSuggestions
-import com.jeffrwatts.astroplanner.settings.LocationStatus
-import com.jeffrwatts.astroplanner.settings.SettingsUiState
-import com.jeffrwatts.astroplanner.settings.SettingsViewModel
-import com.jeffrwatts.astroplanner.site.model.ActiveSite
-import com.jeffrwatts.astroplanner.site.model.LocationFix
-import com.jeffrwatts.astroplanner.site.model.ObservingSite
+import com.jeffrwatts.astroplanner.tools.EquipmentForm
+import com.jeffrwatts.astroplanner.tools.EquipmentFormError
+import com.jeffrwatts.astroplanner.tools.EquipmentPicker
+import com.jeffrwatts.astroplanner.tools.EquipmentSuggestions
+import com.jeffrwatts.astroplanner.tools.EquipmentUiState
+import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
 import org.koin.androidx.compose.koinViewModel
-import kotlin.time.Clock
-import kotlin.time.Instant
 
-/** Connects the screen to its ViewModel and to Android's location permission prompt. */
+/** Connects the screen to its ViewModel. */
 @Composable
-fun SettingsRoute(onBack: () -> Unit, onAddSite: () -> Unit, viewModel: SettingsViewModel = koinViewModel()) {
+fun EquipmentRoute(onBack: () -> Unit, viewModel: EquipmentViewModel = koinViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Android shows Precise and Approximate choices; either one lets the app read a position.
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants.values.any { it }) viewModel.refreshLocation() else viewModel.locationPermissionDenied()
-    }
-    SettingsScreen(
+    EquipmentScreen(
         uiState = uiState,
-        appVersion = versionLabel(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-        actions = SettingsActions(
+        actions = EquipmentActions(
             onBack = onBack,
-            onSelectDeviceLocation = viewModel::selectDeviceLocation,
-            onSelectSite = viewModel::selectSite,
-            onDeleteSite = viewModel::deleteSite,
-            onRefreshLocation = viewModel::refreshLocation,
-            onRequestPermission = {
-                permissionLauncher.launch(
-                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                )
-            },
-            onAddSite = onAddSite,
             onSelectSetup = viewModel::selectSetup,
             onDeleteSetup = viewModel::deleteSetup,
             onOpenEquipmentForm = viewModel::openEquipmentForm,
@@ -131,20 +89,13 @@ fun SettingsRoute(onBack: () -> Unit, onAddSite: () -> Unit, viewModel: Settings
             onDismissEquipmentPicker = viewModel::dismissEquipmentPicker,
             onSuggestEquipment = viewModel::suggestEquipment,
             onDismissEquipmentSuggestions = viewModel::dismissEquipmentSuggestions,
-            onChangeMinimumAltitude = viewModel::changeMinimumAltitude,
         ),
     )
 }
 
 /** The events the screen sends up, grouped so the screen's signature stays readable. */
-data class SettingsActions(
+data class EquipmentActions(
     val onBack: () -> Unit = {},
-    val onSelectDeviceLocation: () -> Unit = {},
-    val onSelectSite: (Long) -> Unit = {},
-    val onDeleteSite: (Long) -> Unit = {},
-    val onRefreshLocation: () -> Unit = {},
-    val onRequestPermission: () -> Unit = {},
-    val onAddSite: () -> Unit = {},
     val onSelectSetup: (Long) -> Unit = {},
     val onDeleteSetup: (Long) -> Unit = {},
     val onOpenEquipmentForm: () -> Unit = {},
@@ -157,20 +108,18 @@ data class SettingsActions(
     val onDismissEquipmentPicker: () -> Unit = {},
     val onSuggestEquipment: (EquipmentKind, String) -> Unit = { _, _ -> },
     val onDismissEquipmentSuggestions: () -> Unit = {},
-    val onChangeMinimumAltitude: (deltaDegrees: Double) -> Unit = {},
 )
 
+/** The equipment setups, one of them selected, and the form to add one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersion: String = "") {
-    // Which site's delete confirmation is open. Short-lived UI-element state, so it stays here.
-    var confirmDelete by remember { mutableStateOf<ObservingSite?>(null) }
+fun EquipmentScreen(uiState: EquipmentUiState, actions: EquipmentActions) {
     var confirmDeleteSetup by remember { mutableStateOf<EquipmentSetup?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+                title = { Text(stringResource(R.string.equipment_title)) },
                 navigationIcon = {
                     IconButton(onClick = actions.onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -181,40 +130,9 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
             item {
-                SectionHeader(R.string.settings_site_header, R.string.settings_site_hint)
-            }
-            item {
-                val active = uiState.activeSite
-                DeviceLocationRow(
-                    selected = active is ActiveSite.DeviceLocation,
-                    lastFix = uiState.lastDeviceFix,
-                    status = uiState.locationStatus,
-                    actions = actions,
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            items(uiState.savedSites, key = { it.id }) { site ->
-                SavedSiteRow(
-                    site = site,
-                    selected = (uiState.activeSite as? ActiveSite.Saved)?.site?.id == site.id,
-                    onSelect = { actions.onSelectSite(site.id) },
-                    onDelete = { confirmDelete = site },
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            item {
-                OutlinedButton(
-                    onClick = actions.onAddSite,
-                    modifier = Modifier.padding(16.dp).heightIn(min = 56.dp),
-                ) {
-                    Text(stringResource(R.string.site_add), style = MaterialTheme.typography.titleMedium)
-                }
-                HorizontalDivider()
-            }
-            item {
                 SectionHeader(R.string.settings_equipment_header, R.string.settings_equipment_hint)
             }
-            items(uiState.equipmentSetups, key = { "setup-${it.id}" }) { setup ->
+            items(uiState.setups, key = { "setup-${it.id}" }) { setup ->
                 SiteRow(
                     selected = setup.id == uiState.activeSetupId,
                     onSelect = { actions.onSelectSetup(setup.id) },
@@ -236,48 +154,11 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
                     Text(stringResource(R.string.equipment_add), style = MaterialTheme.typography.titleMedium)
                 }
             }
-            item {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SectionHeader(R.string.settings_observing_header, R.string.settings_minimum_altitude_hint)
-                MinimumAltitudeStepper(uiState.minimumAltitudeDegrees, actions.onChangeMinimumAltitude)
-            }
-            item {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    stringResource(R.string.settings_about_header),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                )
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Text(appVersion, style = MaterialTheme.typography.titleMedium)
-                }
-                Text(
-                    stringResource(R.string.settings_sky_images),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                )
-                Text(
-                    stringResource(R.string.settings_place_data_credit),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-                )
-                Text(
-                    stringResource(R.string.settings_sky_images_credit),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                )
-            }
         }
     }
 
-    uiState.equipmentForm?.let { EquipmentFormDialog(it, uiState.equipmentSuggestions, actions) }
-    uiState.equipmentPicker?.let { EquipmentPickerDialog(it, actions) }
+    uiState.form?.let { EquipmentFormDialog(it, uiState.suggestions, actions) }
+    uiState.picker?.let { EquipmentPickerDialog(it, actions) }
     confirmDeleteSetup?.let { setup ->
         AlertDialog(
             onDismissRequest = { confirmDeleteSetup = null },
@@ -292,147 +173,6 @@ fun SettingsScreen(uiState: SettingsUiState, actions: SettingsActions, appVersio
             },
         )
     }
-
-    confirmDelete?.let { site ->
-        AlertDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = { Text(stringResource(R.string.site_delete_title, site.name)) },
-            confirmButton = {
-                TextButton(onClick = { actions.onDeleteSite(site.id); confirmDelete = null }) {
-                    Text(stringResource(R.string.site_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
-    }
-}
-
-@Composable
-private fun DeviceLocationRow(selected: Boolean, lastFix: LocationFix?, status: LocationStatus, actions: SettingsActions) {
-    SiteRow(
-        selected = selected,
-        onSelect = actions.onSelectDeviceLocation,
-        title = stringResource(R.string.site_current_location),
-        detail = lastFix?.let { fixDetail(it) } ?: stringResource(R.string.location_none),
-    ) {
-        if (!selected) return@SiteRow
-        when (status) {
-            LocationStatus.Locating -> {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-                StatusText(stringResource(R.string.location_locating))
-            }
-            LocationStatus.PermissionNeeded -> {
-                StatusText(stringResource(R.string.location_permission_needed))
-                StatusText(stringResource(R.string.location_permission_hint))
-                Button(onClick = actions.onRequestPermission, modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) {
-                    Text(stringResource(R.string.location_allow))
-                }
-            }
-            LocationStatus.Unavailable, is LocationStatus.TooImprecise, LocationStatus.Idle -> {
-                if (status == LocationStatus.Unavailable) StatusText(stringResource(R.string.location_unavailable))
-                if (status is LocationStatus.TooImprecise) {
-                    StatusText(stringResource(R.string.location_too_imprecise, formatDistance(status.accuracyMeters)))
-                }
-                OutlinedButton(onClick = actions.onRefreshLocation, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.location_refresh))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SavedSiteRow(site: ObservingSite, selected: Boolean, onSelect: () -> Unit, onDelete: () -> Unit) {
-    SiteRow(
-        selected = selected,
-        onSelect = onSelect,
-        title = site.name,
-        detail = "${formatCoordinates(site.location)} · ${site.timeZoneId}",
-        trailing = {
-            TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.site_delete)) }
-        },
-    )
-}
-
-/** A selectable row: radio button, title, detail line, optional extra content below. */
-@Composable
-private fun SiteRow(
-    selected: Boolean,
-    onSelect: () -> Unit,
-    title: String,
-    detail: String,
-    trailing: @Composable () -> Unit = {},
-    below: @Composable () -> Unit = {},
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(end = 12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            trailing()
-        }
-        Column(Modifier.padding(start = 48.dp)) { below() }
-    }
-}
-
-/** − 30° +, in 5° steps: large targets rather than a fine slider. */
-@Composable
-private fun MinimumAltitudeStepper(degrees: Double, onChange: (Double) -> Unit) {
-    val range = ObservingPreferencesRepository.MINIMUM_ALTITUDE_RANGE
-    val lower = stringResource(R.string.settings_minimum_altitude_lower)
-    val raise = stringResource(R.string.settings_minimum_altitude_raise)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.settings_minimum_altitude), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        OutlinedButton(
-            onClick = { onChange(-MINIMUM_ALTITUDE_STEP) },
-            enabled = degrees > range.start,
-            modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = lower },
-        ) {
-            Text("−", style = MaterialTheme.typography.titleLarge)
-        }
-        Text(
-            stringResource(R.string.settings_minimum_altitude_value, degrees.roundToInt()),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        OutlinedButton(
-            onClick = { onChange(MINIMUM_ALTITUDE_STEP) },
-            enabled = degrees < range.endInclusive,
-            modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = raise },
-        ) {
-            Text("+", style = MaterialTheme.typography.titleLarge)
-        }
-    }
-}
-
-private const val MINIMUM_ALTITUDE_STEP = 5.0
-
-@Composable
-private fun SectionHeader(title: Int, hint: Int) {
-    Text(
-        stringResource(title),
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-    )
-    Text(
-        stringResource(hint),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
 }
 
 /** "Celestron C8 · 0.63× · ZWO ASI 294MC Pro"; the reducer only when there is one. */
@@ -450,7 +190,7 @@ private fun fieldText(fov: FieldOfView): String =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EquipmentFormDialog(state: EquipmentForm, suggestions: EquipmentSuggestions?, actions: SettingsActions) {
+private fun EquipmentFormDialog(state: EquipmentForm, suggestions: EquipmentSuggestions?, actions: EquipmentActions) {
     // The text lives here so typing never waits on the ViewModel's state flow (characters typed
     // quickly were lost); each change is still sent up for the preview and error handling. A pick
     // from the equipment list (fillCount) replaces it.
@@ -553,7 +293,7 @@ private fun AutocompleteField(
     label: Int,
     kind: EquipmentKind,
     suggestions: EquipmentSuggestions?,
-    actions: SettingsActions,
+    actions: EquipmentActions,
     onValueChange: (String) -> Unit,
 ) {
     val matches = suggestions?.takeIf { it.kind == kind }?.results.orEmpty()
@@ -600,7 +340,7 @@ private fun AutocompleteField(
 /** The equipment list over the form: a search field and every match, tap one to fill the form. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EquipmentPickerDialog(state: EquipmentPicker, actions: SettingsActions) {
+private fun EquipmentPickerDialog(state: EquipmentPicker, actions: EquipmentActions) {
     var query by remember { mutableStateOf(state.query) }
     Dialog(onDismissRequest = actions.onDismissEquipmentPicker, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
@@ -699,11 +439,6 @@ private fun equipmentErrorText(error: EquipmentFormError): String = stringResour
 )
 
 @Composable
-private fun StatusText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
-}
-
-@Composable
 private fun FormField(
     value: String,
     label: Int,
@@ -720,45 +455,4 @@ private fun FormField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth(),
     )
-}
-
-/** "47.6100°, -122.3300° · ±30 m · 5 min ago" */
-@Composable
-private fun fixDetail(fix: LocationFix): String = listOfNotNull(
-    formatCoordinates(fix.location),
-    fix.accuracyMeters?.let { stringResource(R.string.location_accuracy, formatDistance(it)) },
-    ageText(fix.recordedAt),
-).joinToString(" · ")
-
-
-@Composable
-private fun ageText(recordedAt: Instant, now: Instant = Clock.System.now()): String {
-    val minutes = (now - recordedAt).inWholeMinutes
-    return when {
-        minutes < 1 -> stringResource(R.string.age_just_now)
-        minutes < 60 -> stringResource(R.string.age_minutes, minutes.toInt())
-        minutes < 48 * 60 -> stringResource(R.string.age_hours, (minutes / 60).toInt())
-        else -> stringResource(R.string.age_days, (minutes / (24 * 60)).toInt())
-    }
-}
-
-private val previewFix = LocationFix(GeoLocation(47.61, -122.33), "America/Los_Angeles", Clock.System.now(), 30.0)
-
-@Preview
-@Composable
-private fun SettingsScreenPreview() {
-    AstroPlannerTheme {
-        SettingsScreen(
-            uiState = SettingsUiState(
-                activeSite = ActiveSite.DeviceLocation(previewFix),
-                lastDeviceFix = previewFix,
-                savedSites = listOf(
-                    ObservingSite(1, "Mauna Kea Visitor Center", GeoLocation(19.761, -155.4558, 2804.0), "Pacific/Honolulu"),
-                ),
-                locationStatus = LocationStatus.Idle,
-            ),
-            actions = SettingsActions(),
-            appVersion = "2.0.0 (143)",
-        )
-    }
 }

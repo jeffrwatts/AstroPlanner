@@ -65,7 +65,8 @@ import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.mylist.MyListViewModel
 import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
-import com.jeffrwatts.astroplanner.settings.SettingsViewModel
+import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
+import com.jeffrwatts.astroplanner.tools.SitesViewModel
 import com.jeffrwatts.astroplanner.skytonight.ComputeSkyTonightUseCase
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
 import com.jeffrwatts.astroplanner.site.data.DefaultSiteRepository
@@ -163,7 +164,8 @@ internal val skyTonightModule = module {
 
 internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
-    viewModel { SettingsViewModel(sites = get(), equipment = get(), preferences = get(), catalog = get()) }
+    viewModel { SitesViewModel(sites = get(), preferences = get()) }
+    viewModel { EquipmentViewModel(equipment = get(), catalog = get()) }
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { PhotometryViewModel(photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }

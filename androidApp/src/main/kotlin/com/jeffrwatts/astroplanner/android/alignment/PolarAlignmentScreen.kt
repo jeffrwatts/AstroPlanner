@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,7 +78,8 @@ import kotlin.math.tan
 
 @Composable
 fun PolarAlignmentRoute(
-    onOpenSettings: () -> Unit,
+    onBack: () -> Unit,
+    onOpenSites: () -> Unit,
     viewModel: PolarAlignmentViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -104,7 +105,8 @@ fun PolarAlignmentRoute(
             onSelectTab = viewModel::selectTab,
             onFlipHorizontal = viewModel::flipHorizontal,
             onFlipVertical = viewModel::flipVertical,
-            onOpenSettings = onOpenSettings,
+            onBack = onBack,
+            onOpenSites = onOpenSites,
         ),
     )
 }
@@ -113,7 +115,8 @@ class PolarAlignmentActions(
     val onSelectTab: (AlignmentTab) -> Unit = {},
     val onFlipHorizontal: () -> Unit = {},
     val onFlipVertical: () -> Unit = {},
-    val onOpenSettings: () -> Unit = {},
+    val onBack: () -> Unit = {},
+    val onOpenSites: () -> Unit = {},
 )
 
 /** Alignment takes minutes with hands on the mount; the screen should not time out. */
@@ -141,9 +144,9 @@ fun PolarAlignmentScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.align_title)) },
-                actions = {
-                    IconButton(onClick = actions.onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                navigationIcon = {
+                    IconButton(onClick = actions.onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
             )
@@ -170,7 +173,7 @@ private fun PointTab(uiState: PolarAlignmentUiState, cameraGranted: Boolean, act
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Guidance(uiState, actions.onOpenSettings)
+        Guidance(uiState, actions.onOpenSites)
         Readouts(uiState)
         if (!cameraGranted) {
             Text(stringResource(R.string.align_camera_off), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -320,12 +323,12 @@ private fun DrawScope.drawMarker(
 }
 
 @Composable
-private fun Guidance(uiState: PolarAlignmentUiState, onOpenSettings: () -> Unit) {
+private fun Guidance(uiState: PolarAlignmentUiState, onOpenSites: () -> Unit) {
     when {
         uiState.sensorUnavailable -> Text(stringResource(R.string.align_no_sensor), style = MaterialTheme.typography.titleLarge)
         uiState.needsLocation -> Column {
             Text(stringResource(R.string.align_needs_location), style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.sky_open_settings)) }
+            TextButton(onClick = onOpenSites) { Text(stringResource(R.string.sky_open_sites)) }
         }
         uiState.onTarget -> Text(
             stringResource(R.string.align_on_target),

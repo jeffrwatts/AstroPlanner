@@ -1,4 +1,4 @@
-package com.jeffrwatts.astroplanner.settings
+package com.jeffrwatts.astroplanner.tools
 
 import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.astro.GeoLocation
@@ -33,14 +33,10 @@ import kotlin.test.assertNull
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SettingsViewModelTest {
+class EquipmentViewModelTest {
 
-    private val repository = FakeSiteRepository()
     private val equipment = FakeEquipmentRepository()
-    private val preferences = FakeObservingPreferencesRepository()
     private val catalog = FakeEquipmentCatalogRepository()
-    private val maunaKea = NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")
-    private val seattleFix = LocationFix(GeoLocation(47.61, -122.33, 50.0), "America/Los_Angeles", Instant.parse("2026-12-18T20:00:00Z"), 30.0)
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -48,65 +44,8 @@ class SettingsViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.newViewModel() = SettingsViewModel(repository, equipment, preferences, catalog, deviceTimeZoneId = { "America/Los_Angeles" }).also { vm ->
+    private fun TestScope.newViewModel() = EquipmentViewModel(equipment, catalog).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-    }
-
-    @Test
-    fun opensWithFreshPositionWhenDeviceLocationIsActive() = runTest {
-        repository.refreshResult = LocationRefreshResult.Updated(seattleFix)
-
-        val vm = newViewModel()
-
-        assertEquals(1, repository.refreshCount)
-        assertEquals(LocationStatus.Idle, vm.uiState.value.locationStatus)
-        assertEquals(ActiveSite.DeviceLocation(seattleFix), vm.uiState.value.activeSite)
-    }
-
-    @Test
-    fun doesNotLocateWhenSavedSiteIsActive() = runTest {
-        repository.selectSavedSite(repository.addSite(maunaKea))
-
-        newViewModel()
-
-        assertEquals(0, repository.refreshCount)
-    }
-
-    @Test
-    fun deniedPermissionAsksForIt() = runTest {
-        repository.refreshResult = LocationRefreshResult.PermissionDenied
-
-        val vm = newViewModel()
-
-        assertEquals(LocationStatus.PermissionNeeded, vm.uiState.value.locationStatus)
-    }
-
-    @Test
-    fun showsLocatingUntilTheFixArrives() = runTest {
-        val pending = CompletableDeferred<LocationRefreshResult>()
-        repository.pendingRefresh = pending
-        val vm = newViewModel()
-
-        assertEquals(LocationStatus.Locating, vm.uiState.value.locationStatus)
-        vm.refreshLocation()
-        assertEquals(1, repository.refreshCount, "a second request is not started while one runs")
-
-        pending.complete(LocationRefreshResult.IgnoredImprecise(50_000.0, seattleFix))
-        assertEquals(LocationStatus.TooImprecise(50_000.0), vm.uiState.value.locationStatus)
-    }
-
-    @Test
-    fun selectingSavedSiteAndBack() = runTest {
-        val vm = newViewModel()
-        val id = repository.addSite(maunaKea)
-
-        vm.selectSite(id)
-        assertEquals("Mauna Kea", assertIs<ActiveSite.Saved>(vm.uiState.value.activeSite).site.name)
-
-        repository.refreshResult = LocationRefreshResult.Unavailable
-        vm.selectDeviceLocation()
-        assertIs<ActiveSite.DeviceLocation>(vm.uiState.value.activeSite)
-        assertEquals(LocationStatus.Unavailable, vm.uiState.value.locationStatus)
     }
 
     @Test
@@ -115,7 +54,7 @@ class SettingsViewModelTest {
         val redCat = equipment.addSetup(NewEquipmentSetup("RedCat 61", "RedCat 61", 300.0, 1.0, "ASI 2600MC Duo", 3.76, 6248, 4176))
         val vm = newViewModel()
 
-        assertEquals(listOf("C8", "RedCat 61"), vm.uiState.value.equipmentSetups.map { it.name })
+        assertEquals(listOf("C8", "RedCat 61"), vm.uiState.value.setups.map { it.name })
         assertEquals(c8, vm.uiState.value.activeSetupId)
 
         vm.selectSetup(redCat)
@@ -132,17 +71,17 @@ class SettingsViewModelTest {
         val form = EquipmentForm(name = "C8 bare", focalLength = "2032", pixelSize = "4.63", widthPixels = "4144", heightPixels = "")
         vm.updateEquipmentForm(form)
 
-        assertNull(vm.uiState.value.equipmentForm?.fieldOfView, "no field until every number is valid")
+        assertNull(vm.uiState.value.form?.fieldOfView, "no field until every number is valid")
         vm.saveEquipmentForm()
-        assertEquals(EquipmentFormError.RESOLUTION_INVALID, vm.uiState.value.equipmentForm?.error)
+        assertEquals(EquipmentFormError.RESOLUTION_INVALID, vm.uiState.value.form?.error)
 
         vm.updateEquipmentForm(form.copy(heightPixels = "2822"))
-        assertNull(vm.uiState.value.equipmentForm?.error, "editing clears the error")
-        assertEquals(0.541, assertNotNull(vm.uiState.value.equipmentForm?.fieldOfView).widthDegrees, 0.001)
+        assertNull(vm.uiState.value.form?.error, "editing clears the error")
+        assertEquals(0.541, assertNotNull(vm.uiState.value.form?.fieldOfView).widthDegrees, 0.001)
 
         vm.updateEquipmentForm(form.copy(heightPixels = "2822", reducerFactor = "0"))
         vm.saveEquipmentForm()
-        assertEquals(EquipmentFormError.REDUCER_INVALID, vm.uiState.value.equipmentForm?.error)
+        assertEquals(EquipmentFormError.REDUCER_INVALID, vm.uiState.value.form?.error)
     }
 
     @Test
@@ -156,23 +95,11 @@ class SettingsViewModelTest {
 
         vm.saveEquipmentForm()
 
-        assertNull(vm.uiState.value.equipmentForm)
-        val saved = vm.uiState.value.equipmentSetups.last()
+        assertNull(vm.uiState.value.form)
+        val saved = vm.uiState.value.setups.last()
         assertEquals("Dwarf 3", saved.name)
         assertEquals(1.0, saved.reducerFactor)
         assertEquals(saved.id, vm.uiState.value.activeSetupId)
-    }
-
-    @Test
-    fun minimumAltitudeStepsWithinItsRange() = runTest {
-        val vm = newViewModel()
-        assertEquals(30.0, vm.uiState.value.minimumAltitudeDegrees)
-
-        vm.changeMinimumAltitude(5.0)
-        assertEquals(35.0, vm.uiState.value.minimumAltitudeDegrees)
-
-        repeat(20) { vm.changeMinimumAltitude(-5.0) }
-        assertEquals(0.0, vm.uiState.value.minimumAltitudeDegrees)
     }
 
     @Test
@@ -181,15 +108,15 @@ class SettingsViewModelTest {
         vm.openEquipmentForm()
 
         vm.openEquipmentPicker(EquipmentKind.TELESCOPE)
-        assertEquals(3, vm.uiState.value.equipmentPicker?.results?.size)
+        assertEquals(3, vm.uiState.value.picker?.results?.size)
         assertEquals(1, catalog.refreshCount)
 
         vm.updateEquipmentPickerQuery("nexstar")
-        assertEquals(listOf(C8), vm.uiState.value.equipmentPicker?.results)
+        assertEquals(listOf(C8), vm.uiState.value.picker?.results)
 
         vm.dismissEquipmentPicker()
-        assertNull(vm.uiState.value.equipmentPicker)
-        assertNotNull(vm.uiState.value.equipmentForm)
+        assertNull(vm.uiState.value.picker)
+        assertNotNull(vm.uiState.value.form)
     }
 
     @Test
@@ -202,8 +129,8 @@ class SettingsViewModelTest {
         vm.openEquipmentPicker(EquipmentKind.CAMERA)
         vm.chooseEquipment(ASI2600MC)
 
-        val form = assertNotNull(vm.uiState.value.equipmentForm)
-        assertNull(vm.uiState.value.equipmentPicker)
+        val form = assertNotNull(vm.uiState.value.form)
+        assertNull(vm.uiState.value.picker)
         assertEquals("Celestron C8", form.telescope)
         assertEquals("2032", form.focalLength)
         assertEquals("ZWO ASI2600MC", form.camera)
@@ -219,12 +146,12 @@ class SettingsViewModelTest {
     fun aSmartTelescopeFillsEverything() = runTest {
         val vm = newViewModel()
         vm.openEquipmentForm()
-        vm.updateEquipmentForm(vm.uiState.value.equipmentForm!!.copy(reducerFactor = "0.63"))
+        vm.updateEquipmentForm(vm.uiState.value.form!!.copy(reducerFactor = "0.63"))
 
         vm.openEquipmentPicker(EquipmentKind.TELESCOPE)
         vm.chooseEquipment(SEESTAR_S50)
 
-        val form = assertNotNull(vm.uiState.value.equipmentForm)
+        val form = assertNotNull(vm.uiState.value.form)
         assertEquals("ZWO Seestar S50", form.name)
         assertEquals("ZWO Seestar S50", form.telescope)
         assertEquals("250", form.focalLength)
@@ -237,12 +164,12 @@ class SettingsViewModelTest {
     fun aNameTheUserTypedIsKept() = runTest {
         val vm = newViewModel()
         vm.openEquipmentForm()
-        vm.updateEquipmentForm(vm.uiState.value.equipmentForm!!.copy(name = "Backyard C8"))
+        vm.updateEquipmentForm(vm.uiState.value.form!!.copy(name = "Backyard C8"))
 
         vm.openEquipmentPicker(EquipmentKind.TELESCOPE)
         vm.chooseEquipment(C8)
 
-        assertEquals("Backyard C8", vm.uiState.value.equipmentForm?.name)
+        assertEquals("Backyard C8", vm.uiState.value.form?.name)
     }
 
     @Test
@@ -253,7 +180,7 @@ class SettingsViewModelTest {
 
         vm.dismissEquipmentForm()
 
-        assertNull(vm.uiState.value.equipmentPicker)
+        assertNull(vm.uiState.value.picker)
     }
 
     @Test
@@ -263,16 +190,16 @@ class SettingsViewModelTest {
         assertEquals(1, catalog.refreshCount)
 
         vm.suggestEquipment(EquipmentKind.TELESCOPE, "c")
-        assertNull(vm.uiState.value.equipmentSuggestions)
+        assertNull(vm.uiState.value.suggestions)
 
         vm.suggestEquipment(EquipmentKind.TELESCOPE, "nexstar 8")
-        assertEquals(EquipmentSuggestions(EquipmentKind.TELESCOPE, listOf(C8)), vm.uiState.value.equipmentSuggestions)
+        assertEquals(EquipmentSuggestions(EquipmentKind.TELESCOPE, listOf(C8)), vm.uiState.value.suggestions)
 
         vm.suggestEquipment(EquipmentKind.CAMERA, "my own camera")
-        assertEquals(EquipmentSuggestions(EquipmentKind.CAMERA, emptyList()), vm.uiState.value.equipmentSuggestions)
+        assertEquals(EquipmentSuggestions(EquipmentKind.CAMERA, emptyList()), vm.uiState.value.suggestions)
 
         vm.dismissEquipmentSuggestions()
-        assertNull(vm.uiState.value.equipmentSuggestions)
+        assertNull(vm.uiState.value.suggestions)
     }
 
     @Test
@@ -283,7 +210,7 @@ class SettingsViewModelTest {
 
         vm.chooseEquipment(ASI2600MC)
 
-        assertNull(vm.uiState.value.equipmentSuggestions)
-        assertEquals("3.76", vm.uiState.value.equipmentForm?.pixelSize)
+        assertNull(vm.uiState.value.suggestions)
+        assertEquals("3.76", vm.uiState.value.form?.pixelSize)
     }
 }

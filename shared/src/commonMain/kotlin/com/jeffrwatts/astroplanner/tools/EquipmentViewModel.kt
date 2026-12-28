@@ -1,10 +1,9 @@
-package com.jeffrwatts.astroplanner.settings
+package com.jeffrwatts.astroplanner.tools
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.astro.FieldOfView
 import com.jeffrwatts.astroplanner.astro.FieldOfViewMath
-import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.Optics
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentCatalogRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
@@ -13,55 +12,26 @@ import com.jeffrwatts.astroplanner.equipment.model.CatalogEntry
 import com.jeffrwatts.astroplanner.equipment.model.CatalogSmartTelescope
 import com.jeffrwatts.astroplanner.equipment.model.CatalogTelescope
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentKind
-import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
-import com.jeffrwatts.astroplanner.site.data.SiteRepository
-import com.jeffrwatts.astroplanner.site.model.ActiveSite
-import com.jeffrwatts.astroplanner.site.model.LocationFix
-import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
-import com.jeffrwatts.astroplanner.site.model.NewSite
-import com.jeffrwatts.astroplanner.site.model.ObservingSite
-import com.jeffrwatts.astroplanner.site.model.isValidTimeZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 
-/** Everything the Settings screen renders. */
-data class SettingsUiState(
-    /** Null until the database has answered for the first time. */
-    val activeSite: ActiveSite? = null,
-    val savedSites: List<ObservingSite> = emptyList(),
-    /** The last device fix, shown even while a saved site is selected. */
-    val lastDeviceFix: LocationFix? = null,
-    val locationStatus: LocationStatus = LocationStatus.Idle,
-    val equipmentSetups: List<EquipmentSetup> = emptyList(),
+/** Everything the Equipment screen renders. */
+data class EquipmentUiState(
+    val setups: List<EquipmentSetup> = emptyList(),
     /** The setup framing uses: the selected one, else the first. */
     val activeSetupId: Long? = null,
     /** The add-equipment form while it is open, or null. */
-    val equipmentForm: EquipmentForm? = null,
+    val form: EquipmentForm? = null,
     /** The equipment list, open over the form while the user picks a telescope or camera, or null. */
-    val equipmentPicker: EquipmentPicker? = null,
-    val equipmentSuggestions: EquipmentSuggestions? = null,
-    /** Altitude below which the user does not image; marked on the full-screen night chart. */
-    val minimumAltitudeDegrees: Double = ObservingPreferencesRepository.DEFAULT_MINIMUM_ALTITUDE,
+    val picker: EquipmentPicker? = null,
+    val suggestions: EquipmentSuggestions? = null,
 )
-
-/** The latest attempt to read the device position. */
-sealed interface LocationStatus {
-    data object Idle : LocationStatus
-    /** A request is running; a satellite fix can take up to a minute and a half. */
-    data object Locating : LocationStatus
-    /** The UI should offer to ask for the location permission. */
-    data object PermissionNeeded : LocationStatus
-    data object Unavailable : LocationStatus
-    data class TooImprecise(val accuracyMeters: Double) : LocationStatus
-}
 
 /**
  * The add-equipment form. Fields are the text as typed; [error] is the first problem found on
@@ -121,21 +91,12 @@ private const val MAX_SUGGESTION_COUNT = 6
 private fun String.positiveDouble(): Double? = trim().toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
 private fun String.positiveInt(): Int? = trim().toIntOrNull()?.takeIf { it > 0 }
 
-/**
- * State holder for the Settings screen: the active site, saved sites and the add-site form, and
- * the equipment setups with their add form.
- * The permission prompt itself is the platform UI's job; this ViewModel reports when it is
- * needed ([LocationStatus.PermissionNeeded]) and is told to try again when it is granted.
- */
-class SettingsViewModel(
-    private val sites: SiteRepository,
+/** State holder for the Equipment screen: the saved setups, the active one, and the add form with its equipment list. */
+class EquipmentViewModel(
     private val equipment: EquipmentRepository,
-    private val preferences: ObservingPreferencesRepository,
     private val catalog: EquipmentCatalogRepository,
-    private val deviceTimeZoneId: () -> String = { TimeZone.currentSystemDefault().id },
 ) : ViewModel() {
 
-    private val locationStatus = MutableStateFlow<LocationStatus>(LocationStatus.Idle)
     private val equipmentForm = MutableStateFlow<EquipmentForm?>(null)
     private val pickerRequest = MutableStateFlow<EquipmentPicker?>(null)
     private val suggestionRequest = MutableStateFlow<Pair<EquipmentKind, String>?>(null)
@@ -150,75 +111,14 @@ class SettingsViewModel(
         picker to suggestions
     }
 
-    private val equipmentFormState = combine(equipmentForm, lists) { form, (picker, suggestions) -> Triple(form, picker, suggestions) }
-
-    private val siteState = combine(
-        sites.observeActiveSite(),
-        sites.observeSavedSites(),
-        sites.observeLastDeviceFix(),
-        locationStatus,
-    ) { active, saved, fix, status ->
-        SettingsUiState(active, saved, fix, status)
-    }
-
-    val uiState: StateFlow<SettingsUiState> = combine(
-        siteState,
+    val uiState: StateFlow<EquipmentUiState> = combine(
         equipment.observeSetups(),
         equipment.observeActiveSetup(),
-        equipmentFormState,
-        preferences.observeMinimumAltitude(),
-    ) { state, setups, active, (form, picker, suggestions), minimumAltitude ->
-        state.copy(
-            equipmentSetups = setups,
-            activeSetupId = active?.id,
-            equipmentForm = form,
-            equipmentPicker = picker,
-            equipmentSuggestions = suggestions,
-            minimumAltitudeDegrees = minimumAltitude,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
-
-    init {
-        // A fresh position when the screen opens, if the device location is in use.
-        viewModelScope.launch {
-            if (sites.observeActiveSite().first() is ActiveSite.DeviceLocation) refreshLocation()
-        }
-    }
-
-    fun selectDeviceLocation() {
-        viewModelScope.launch {
-            sites.selectDeviceLocation()
-            refreshLocation()
-        }
-    }
-
-    fun selectSite(siteId: Long) {
-        locationStatus.value = LocationStatus.Idle
-        viewModelScope.launch { sites.selectSavedSite(siteId) }
-    }
-
-    fun deleteSite(siteId: Long) {
-        viewModelScope.launch { sites.deleteSite(siteId) }
-    }
-
-    /** Asks for a fresh device position. Also called by the UI once the permission is granted. */
-    fun refreshLocation() {
-        if (locationStatus.value == LocationStatus.Locating) return
-        locationStatus.value = LocationStatus.Locating
-        viewModelScope.launch {
-            locationStatus.value = when (val result = sites.refreshDeviceLocation()) {
-                is LocationRefreshResult.Updated -> LocationStatus.Idle
-                is LocationRefreshResult.IgnoredImprecise -> LocationStatus.TooImprecise(result.accuracyMeters)
-                LocationRefreshResult.PermissionDenied -> LocationStatus.PermissionNeeded
-                LocationRefreshResult.Unavailable -> LocationStatus.Unavailable
-            }
-        }
-    }
-
-    /** The user declined the permission prompt. */
-    fun locationPermissionDenied() {
-        locationStatus.value = LocationStatus.PermissionNeeded
-    }
+        equipmentForm,
+        lists,
+    ) { setups, active, form, (picker, suggestions) ->
+        EquipmentUiState(setups, active?.id, form, picker, suggestions)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EquipmentUiState())
 
     fun selectSetup(setupId: Long) {
         viewModelScope.launch { equipment.selectSetup(setupId) }
@@ -344,11 +244,6 @@ class SettingsViewModel(
             // A setup just entered is the one about to be used.
             equipment.selectSetup(id)
         }
-    }
-
-    /** One step of the minimum-altitude stepper: [deltaDegrees] up or down, within the allowed range. */
-    fun changeMinimumAltitude(deltaDegrees: Double) {
-        viewModelScope.launch { preferences.setMinimumAltitude(uiState.value.minimumAltitudeDegrees + deltaDegrees) }
     }
 }
 
