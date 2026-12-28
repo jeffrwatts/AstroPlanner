@@ -12,7 +12,6 @@ import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import com.jeffrwatts.astroplanner.plans.data.FakeObjectPlanRepository
 import com.jeffrwatts.astroplanner.astro.GeoLocation
-import com.jeffrwatts.astroplanner.hidden.data.FakeHiddenObjectRepository
 import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
@@ -156,7 +155,7 @@ class MyListViewModelTest {
         plans.bookmark("m3")
         val vm = newViewModel()
         val tonight = SkyTonightViewModel(
-            catalog, images, FakePhotometryRepository(), sites, FakeHiddenObjectRepository(), planning, ComputeSkyTonightUseCase(),
+            catalog, images, FakePhotometryRepository(), sites, planning, ComputeSkyTonightUseCase(),
             clock = clock, ticks = ticks, computeDispatcher = UnconfinedTestDispatcher(testScheduler),
         ).also { t -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { t.uiState.collect {} } }
 

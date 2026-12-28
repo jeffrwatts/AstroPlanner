@@ -26,8 +26,6 @@ import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectDao
 import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentDao
-import com.jeffrwatts.astroplanner.hidden.data.local.HiddenObjectDao
-import com.jeffrwatts.astroplanner.hidden.data.local.HiddenObjectEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSettingsEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSetupEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.insertPresetEquipment
@@ -82,18 +80,20 @@ internal const val DATABASE_NAME = "astroplanner.db"
  * 17. AAVSO campaigns, their targets and the campaign stars outside the index, and the
  *     `photometry_entries` view the Photometry tab reads (ADR 0038; new tables and a view; automatic
  *     migration). Empty until the campaigns file is downloaded.
+ * 18. Hidden objects removed: bookmarking on My list does that job ([Migration17To18] drops the
+ *     table; objects hidden before show again).
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
-        RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class, ObjectPlanEntity::class,
+        RedSpotEntity::class, CustomObjectEntity::class, ObjectPlanEntity::class,
         PhotometryIndexEntity::class, PhotometryIndexInfoEntity::class, AddedTargetEntity::class,
         TargetDetailsEntity::class, ComparisonStarEntity::class,
         CampaignEntity::class, CampaignTargetEntity::class, CampaignStarEntity::class, CampaignsInfoEntity::class,
     ],
     views = [PhotometryEntryView::class],
-    version = 17,
+    version = 18,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -110,6 +110,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16, spec = Migration15To16::class),
         AutoMigration(from = 16, to = 17),
+        AutoMigration(from = 17, to = 18, spec = Migration17To18::class),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -121,7 +122,6 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun observingPreferencesDao(): ObservingPreferencesDao
     abstract fun redSpotDao(): RedSpotDao
     abstract fun customObjectDao(): CustomObjectDao
-    abstract fun hiddenObjectDao(): HiddenObjectDao
     abstract fun objectPlanDao(): ObjectPlanDao
     abstract fun photometryDao(): PhotometryDao
     abstract fun campaignDao(): CampaignDao
@@ -143,6 +143,10 @@ internal class Migration3To4 : AutoMigrationSpec {
  */
 @DeleteTable(tableName = "my_list_items")
 internal class Migration15To16 : AutoMigrationSpec
+
+/** Hidden objects are removed (ADR 0027, superseded): bookmarking on My list does that job. */
+@DeleteTable(tableName = "hidden_objects")
+internal class Migration17To18 : AutoMigrationSpec
 
 /** Inserts the preloaded sites and preset equipment when the database file is first created. */
 internal object PreloadDefaults : RoomDatabase.Callback() {

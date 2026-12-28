@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 /**
@@ -120,7 +121,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun version8To9KeepsSavedObjectsAndAddsAnEmptyHiddenTable() = runTest {
+    fun version8To9KeepsPreferences() = runTest {
         createDatabaseAtVersion(8) { db ->
             db.execSQL("INSERT INTO observing_preferences (id, minimumAltitudeDegrees) VALUES (0, 25.0)")
         }
@@ -129,11 +130,10 @@ class DatabaseMigrationTest {
         database = migrated
 
         assertEquals(25.0, migrated.observingPreferencesDao().observe().first()?.minimumAltitudeDegrees)
-        assertEquals(emptyList(), migrated.hiddenObjectDao().observeAll().first())
     }
 
     @Test
-    fun version9To10KeepsHiddenObjectsAndAddsAnEmptyMyList() = runTest {
+    fun version9To10AddsAnEmptyMyList() = runTest {
         createDatabaseAtVersion(9) { db ->
             db.execSQL("INSERT INTO hidden_objects (objectId, hiddenAtEpochMillis) VALUES ('m40', 1)")
         }
@@ -141,7 +141,6 @@ class DatabaseMigrationTest {
         val migrated = open()
         database = migrated
 
-        assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
         assertEquals(emptyList(), migrated.objectPlanDao().observeAll().first(), "My list's table is replaced by object plans at 16")
     }
 
@@ -154,7 +153,6 @@ class DatabaseMigrationTest {
         val migrated = open()
         database = migrated
 
-        assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
         assertEquals(emptyList(), migrated.photometryDao().observeAddedIds().first())
         assertEquals(emptyList(), migrated.photometryDao().observeComparisonStars("sa98").first())
     }
@@ -252,7 +250,6 @@ class DatabaseMigrationTest {
         database = migrated
 
         assertEquals(emptyList(), migrated.objectPlanDao().observeAll().first(), "old items are dropped, not carried over")
-        assertEquals(listOf("m40"), migrated.hiddenObjectDao().observeAll().first().map { it.objectId })
         migrated.objectPlanDao().setBookmark("m51", 2)
         assertEquals(listOf("m51"), migrated.objectPlanDao().observeAll().first().map { it.objectId })
     }
@@ -276,6 +273,28 @@ class DatabaseMigrationTest {
         assertNull(migrated.campaignDao().info())
     }
 
+    @Test
+    fun version17To18DropsHiddenObjectsAndKeepsBookmarks() = runTest {
+        createDatabaseAtVersion(17) { db ->
+            db.execSQL("INSERT INTO hidden_objects (objectId, hiddenAtEpochMillis) VALUES ('m40', 1)")
+            db.execSQL("INSERT INTO object_plans (objectId, bookmarkedAtEpochMillis) VALUES ('m51', 2)")
+        }
+
+        val migrated = open()
+        database = migrated
+
+        assertEquals(listOf("m51"), migrated.objectPlanDao().observeAll().first().map { it.objectId })
+        assertFalse("hidden_objects" in tableNames(), "the table is dropped")
+    }
+
+    /** The tables in the database file, read straight from SQLite. */
+    private fun tableNames(): Set<String> =
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'", null).use { c ->
+                buildSet { while (c.moveToNext()) add(c.getString(0)) }
+            }
+        }
+
     private fun open(): AstroPlannerDatabase =
         Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).addMigrations(MIGRATION_13_14).build()
 
@@ -293,6 +312,11 @@ class DatabaseMigrationTest {
                 entity.jsonObject["indices"]?.jsonArray?.forEach { index ->
                     it.execSQL(index.jsonObject.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table))
                 }
+            }
+            // Views too (from version 17), as Room created them; an upgrade drops and recreates them.
+            schema["views"]?.jsonArray?.forEach { view ->
+                val name = view.jsonObject.getValue("viewName").jsonPrimitive.content
+                it.execSQL(view.jsonObject.getValue("createSql").jsonPrimitive.content.replace("\${VIEW_NAME}", name))
             }
             for (query in schema.getValue("setupQueries").jsonArray) it.execSQL(query.jsonPrimitive.content)
             it.version = version

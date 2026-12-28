@@ -1,7 +1,13 @@
 # 0029. My list: saved objects and framings
 
 - **Status:** Accepted
-- **Date:** 2026-12-24 (amended 2026-12-25: one entry per object; amended 2026-12-27: object plans; note 2026-12-28: group targets)
+- **Date:** 2026-12-24 (amended 2026-12-25: one entry per object; amended 2026-12-27: object plans; notes 2026-12-28: group targets, hiding removed)
+
+## Note 2026-12-28: hiding removed
+
+Hiding (ADR 0027) is removed; bookmarking is how the user marks what they want. The rules below
+that join the two (saving unhides; Hide on a saved object becomes Remove from list) no longer
+apply, and user data no longer includes hidden objects.
 
 ## Note 2026-12-28: a few group targets are catalog objects
 

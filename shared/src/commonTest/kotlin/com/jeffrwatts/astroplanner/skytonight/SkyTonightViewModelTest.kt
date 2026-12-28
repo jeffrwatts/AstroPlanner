@@ -11,7 +11,6 @@ import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
-import com.jeffrwatts.astroplanner.hidden.data.FakeHiddenObjectRepository
 import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +52,6 @@ class SkyTonightViewModelTest {
     private val orion = DeepSkyObject("m42", "Orion Nebula", 5.5881, -5.3911, ObjectType.NEBULA, "Emission Nebula", "Orion", "Ori")
     private val farSouth = DeepSkyObject("south", "Far south", 6.0, -80.0, ObjectType.OTHER, "", null)
 
-    private val hidden = FakeHiddenObjectRepository()
     private val planning = InMemoryPlanningTimeRepository()
 
     @BeforeTest
@@ -69,7 +67,6 @@ class SkyTonightViewModelTest {
         images = images,
         photometry = photometry,
         sites = sites,
-        hidden = hidden,
         planning = planning,
         computeSkyTonight = ComputeSkyTonightUseCase(),
         clock = clock,
@@ -121,34 +118,6 @@ class SkyTonightViewModelTest {
 
         vm.setSearchQuery(" ")
         assertFalse(vm.uiState.value.objects!!.any { it.id == "south" })
-    }
-
-    @Test
-    fun hiddenObjectsLeaveTheListAndUnhidingBringsThemBack() = runTest {
-        selectMaunaKea()
-        catalog.objects.value = listOf(orion, farSouth)
-        val vm = newViewModel()
-
-        vm.hide("m42")
-        assertFalse(vm.uiState.value.objects!!.any { it.id == "m42" })
-        assertEquals(setOf("m42"), vm.uiState.value.hiddenIds)
-
-        vm.unhide("m42")
-        assertTrue(vm.uiState.value.objects!!.any { it.id == "m42" })
-        assertEquals(emptySet(), vm.uiState.value.hiddenIds)
-    }
-
-    @Test
-    fun searchStillFindsHiddenObjects() = runTest {
-        selectMaunaKea()
-        catalog.objects.value = listOf(orion, farSouth)
-        val vm = newViewModel()
-
-        vm.hide("m42")
-        vm.setSearchQuery("orion")
-
-        assertEquals(listOf("m42"), vm.uiState.value.objects!!.map { it.id })
-        assertTrue("m42" in vm.uiState.value.hiddenIds, "marked, so the row can offer Unhide")
     }
 
     @Test

@@ -36,20 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import kotlinx.coroutines.launch
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.key
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,7 +61,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -141,8 +127,6 @@ fun SkyTonightRoute(
             onShowTonight = viewModel::showTonight,
             onSelectNight = viewModel::selectNight,
             onReturnToNow = viewModel::returnToNow,
-            onHide = viewModel::hide,
-            onUnhide = viewModel::unhide,
         ),
     )
 }
@@ -161,9 +145,6 @@ data class SkyTonightActions(
     val onShowTonight: () -> Unit = {},
     val onSelectNight: (LocalDate) -> Unit = {},
     val onReturnToNow: () -> Unit = {},
-    /** Hides an object from the list (ADR 0027); [onUnhide] undoes it. */
-    val onHide: (objectId: String) -> Unit = {},
-    val onUnhide: (objectId: String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -176,23 +157,6 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     var pickingDate by remember { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
-    val scope = rememberCoroutineScope()
-    val resources = LocalResources.current
-    val undoLabel = stringResource(R.string.action_undo)
-    // Hides at once and offers Undo: a swipe is easy to make by accident while scrolling.
-    val hideObject: (SkyObject) -> Unit = { item ->
-        actions.onHide(item.id)
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val result = snackbarHostState.showSnackbar(
-                resources.getString(R.string.sky_hidden, item.name),
-                actionLabel = undoLabel,
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) actions.onUnhide(item.id)
-        }
-    }
-
     val errorText = uiState.refreshError?.let { refreshErrorText(it) }
     if (errorText != null && hasCatalog) {
         LaunchedEffect(uiState.refreshError) {
@@ -254,19 +218,13 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                             // No item keys: the order changes with the time, and the list should stay at
                             // the same position (the top, usually) rather than follow an object down.
                             items(objects) { item ->
-                                // Keyed so swipe and menu state stay with the object, not the position.
-                                key(item.id) {
-                                    HideableObjectRow(
-                                        item = item,
-                                        hidden = item.id in uiState.hiddenIds,
-                                        zone = zone,
-                                        thumbnailUrl = uiState.thumbnails[item.id],
-                                        moonPhase = uiState.sky?.moon?.phase,
-                                        onClick = { actions.onOpenObject(item.id) },
-                                        onHide = { hideObject(item) },
-                                        onUnhide = { actions.onUnhide(item.id) },
-                                    )
-                                }
+                                ObjectRow(
+                                    item = item,
+                                    zone = zone,
+                                    thumbnailUrl = uiState.thumbnails[item.id],
+                                    moonPhase = uiState.sky?.moon?.phase,
+                                    onClick = { actions.onOpenObject(item.id) },
+                                )
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                             if (objects.isEmpty()) {
@@ -331,8 +289,6 @@ private fun ObjectRow(
     thumbnailUrl: String?,
     moonPhase: MoonPhase?,
     onClick: () -> Unit,
-    hidden: Boolean = false,
-    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     // At large font settings the Alt/Az column would squeeze the name into a narrow strip,
@@ -341,7 +297,7 @@ private fun ObjectRow(
     val rowModifier = modifier
         .fillMaxWidth()
         .background(MaterialTheme.colorScheme.background)
-        .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.sky_row_options))
+        .clickable(onClick = onClick)
         .heightIn(min = 64.dp)
         .padding(horizontal = 16.dp, vertical = 8.dp)
     val thumbnail = @Composable { ObjectThumbnail(item, thumbnailUrl, moonPhase, Modifier.size(56.dp)) }
@@ -350,7 +306,7 @@ private fun ObjectRow(
             thumbnail()
             Spacer(Modifier.width(12.dp))
             Column {
-            ObjectText(item, zone, hidden)
+            ObjectText(item, zone)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AltitudeText(item.position)
                 Text("  ·  ", style = MaterialTheme.typography.bodyMedium)
@@ -362,7 +318,7 @@ private fun ObjectRow(
         Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
             thumbnail()
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) { ObjectText(item, zone, hidden) }
+            Column(Modifier.weight(1f)) { ObjectText(item, zone) }
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
                 AltitudeText(item.position)
                 AzimuthText(item.position)
@@ -371,76 +327,9 @@ private fun ObjectRow(
     }
 }
 
-/**
- * A row that can be hidden: swiped right to left, or from the menu a long press opens, which
- * also offers Unhide for a hidden object found by search. Screen readers get the same as an
- * action on the row.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Name, catalog id or kind, and transit time. */
 @Composable
-private fun HideableObjectRow(
-    item: SkyObject,
-    hidden: Boolean,
-    zone: ZoneId,
-    thumbnailUrl: String?,
-    moonPhase: MoonPhase?,
-    onClick: () -> Unit,
-    onHide: () -> Unit,
-    onUnhide: () -> Unit,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    val swipe = rememberSwipeToDismissBoxState()
-    val scope = rememberCoroutineScope()
-    val hideLabel = stringResource(R.string.sky_hide)
-    val unhideLabel = stringResource(R.string.sky_unhide)
-    Box {
-        SwipeToDismissBox(
-            state = swipe,
-            enableDismissFromStartToEnd = false,
-            enableDismissFromEndToStart = !hidden,
-            // The row springs back: in the list it disappears anyway, and in search it stays, marked hidden.
-            onDismiss = {
-                onHide()
-                scope.launch { swipe.reset() }
-            },
-            backgroundContent = {
-                Box(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 24.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Text(hideLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                }
-            },
-        ) {
-            ObjectRow(
-                item, zone, thumbnailUrl, moonPhase, onClick,
-                hidden = hidden,
-                onLongClick = { menuOpen = true },
-                modifier = Modifier.semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(if (hidden) unhideLabel else hideLabel) { if (hidden) onUnhide() else onHide(); true },
-                    )
-                },
-            )
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(if (hidden) unhideLabel else hideLabel, style = MaterialTheme.typography.bodyLarge) },
-                onClick = {
-                    menuOpen = false
-                    if (hidden) onUnhide() else onHide()
-                },
-            )
-        }
-    }
-}
-
-/** Name, catalog id or kind, and transit time; "Hidden" first for a hidden object found by search. */
-@Composable
-private fun ObjectText(item: SkyObject, zone: ZoneId, hidden: Boolean = false) {
-    if (hidden) {
-        Text(stringResource(R.string.sky_hidden_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-    }
+private fun ObjectText(item: SkyObject, zone: ZoneId) {
     Text(item.name, style = MaterialTheme.typography.titleMedium)
     val description = when (item.kind) {
         SkyObjectKind.DEEP_SKY -> item.description

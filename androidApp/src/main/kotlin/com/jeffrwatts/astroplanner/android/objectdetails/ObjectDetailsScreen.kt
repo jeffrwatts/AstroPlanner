@@ -140,8 +140,6 @@ fun ObjectDetailsRoute(
         onOpenJupiter = { onOpenJupiter(time) },
         onOpenCampaign = onOpenCampaign,
         onRemove = viewModel::remove,
-        onHide = viewModel::hide,
-        onUnhide = viewModel::unhide,
         onSave = viewModel::saveToMyList,
         onRemoveFromList = viewModel::removeFromMyList,
         onUndoRemoveFromList = viewModel::undoRemoveFromMyList,
@@ -161,8 +159,6 @@ fun ObjectDetailsScreen(
     onOpenJupiter: () -> Unit = {},
     onOpenCampaign: (campaignId: Int) -> Unit = {},
     onRemove: () -> Unit = {},
-    onHide: () -> Unit = {},
-    onUnhide: () -> Unit = {},
     onSave: () -> Unit = {},
     onRemoveFromList: () -> Unit = {},
     onUndoRemoveFromList: () -> Unit = {},
@@ -209,7 +205,7 @@ fun ObjectDetailsScreen(
                                 contentDescription = stringResource(if (uiState.isOnMyList) R.string.details_remove_from_list else R.string.details_save),
                             )
                         }
-                        if (uiState.hasMoreActions) MoreMenu(uiState, onHide, onUnhide, onRemoveFromList, onDelete = { confirmingRemove = true })
+                        if (uiState.hasMoreActions) MoreMenu(uiState, onRemoveFromList, onDelete = { confirmingRemove = true })
                     }
                 },
             )
@@ -297,15 +293,12 @@ private class DetailsTools(
 )
 
 /**
- * The less used actions, kept out of the way: hiding from Tonight (or showing again), or for a
- * saved object, which isn't hidden since saving says it is wanted, removing it from My list; and
- * deleting an object added by lookup, which asks first. Hiding and removing are reversible.
+ * The less used actions, kept out of the way: removing a saved object from My list, which Undo
+ * reverses, and deleting an object added by lookup, which asks first.
  */
 @Composable
 private fun MoreMenu(
     uiState: ObjectDetailsUiState,
-    onHide: () -> Unit,
-    onUnhide: () -> Unit,
     onRemoveFromList: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -315,17 +308,10 @@ private fun MoreMenu(
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.details_more))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val toggle = when {
-                uiState.isOnMyList -> R.string.details_remove_from_list to onRemoveFromList
-                uiState.isHidden -> R.string.details_unhide to onUnhide
-                uiState.canHide -> R.string.details_hide to onHide
-                else -> null
-            }
-            if (toggle != null) {
-                val (label, action) = toggle
+            if (uiState.isOnMyList) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
-                    onClick = { open = false; action() },
+                    text = { Text(stringResource(R.string.details_remove_from_list), style = MaterialTheme.typography.bodyLarge) },
+                    onClick = { open = false; onRemoveFromList() },
                 )
             }
             if (uiState.isCustom) {
@@ -374,9 +360,6 @@ private fun SetupChooser(uiState: ObjectDetailsUiState, onChoose: (Long?) -> Uni
 @Composable
 private fun Header(uiState: ObjectDetailsUiState, tools: DetailsTools, padding: PaddingValues) {
     Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (uiState.isHidden) {
-            Text(stringResource(R.string.details_hidden_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        }
         val choosesSetup = uiState.kind == SkyObjectKind.DEEP_SKY && uiState.equipmentSetups.isNotEmpty()
         if (uiState.isOnMyList || choosesSetup) {
             // The setup moves under the label when large text leaves no room beside it.

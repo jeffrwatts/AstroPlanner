@@ -50,18 +50,13 @@ struct ObjectDetailsView: View {
                     }
                     .accessibilityLabel(state.isOnMyList ? "Remove from My list" : "Save to My list")
                 }
-                // The less used actions, kept out of the way. A saved object isn't hidden, since
-                // saving says it is wanted: it offers Remove from My list instead. Hiding and
-                // removing are reversible; deleting an object added by lookup asks first.
+                // The less used actions, kept out of the way: Remove from My list, which Undo
+                // reverses, and deleting an object added by lookup, which asks first.
                 if state.hasMoreActions {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             if state.isOnMyList {
                                 Button { viewModel.removeFromMyList() } label: { Label("Remove from My list", systemImage: "bookmark.slash") }
-                            } else if state.isHidden {
-                                Button { viewModel.unhide() } label: { Label("Show in Tonight", systemImage: "eye") }
-                            } else if state.canHide {
-                                Button { viewModel.hide() } label: { Label("Hide from Tonight", systemImage: "eye.slash") }
                             }
                             if state.isCustom {
                                 Button(role: .destructive) { confirmingRemove = true } label: { Label("Delete object", systemImage: "trash") }
@@ -228,9 +223,6 @@ private struct Header: View {
                         SetupChooser(state: state, onChoose: onChooseSetup)
                     }
                 }
-            }
-            if state.isHidden {
-                Text("Hidden from Tonight").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
             }
             if state.isCustom {
                 Text("My object").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
