@@ -1,7 +1,21 @@
 # 0027. Hiding objects instead of a target list
 
-- **Status:** Proposed
+- **Status:** Superseded (2026-12-28)
 - **Date:** 2026-12-24
+
+## Superseded 2026-12-28
+
+Hiding is removed. Once My list became its own tab with a one-tap bookmark (ADR 0029), the two
+answered the same question, what the user wants to see: Tonight is everything up, My list is what
+the user picked. Using the app showed hiding was rarely needed, and it cost a second state to
+explain, a swipe on every Tonight row, menu items, a search marker, and a Settings list still to
+build (#104).
+
+- **Removed:** swipe-to-hide and its Undo on Tonight, Hide and Unhide on the details screen, the
+  search marker, `HiddenObjectRepository` and the `hidden_objects` table.
+- **Migration:** version 18 drops the table (`Migration17To18`), so objects hidden before show
+  again.
+- The text below is the record of the decision at the time.
 
 ## Context
 

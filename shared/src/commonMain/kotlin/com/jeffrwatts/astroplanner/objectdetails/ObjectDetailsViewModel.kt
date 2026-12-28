@@ -20,7 +20,6 @@ import com.jeffrwatts.astroplanner.astro.EquatorialPosition
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
-import com.jeffrwatts.astroplanner.hidden.data.HiddenObjectRepository
 import com.jeffrwatts.astroplanner.plans.data.ObjectPlan
 import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
@@ -88,11 +87,7 @@ data class ObjectDetailsUiState(
     val notFound: Boolean = false,
     /** The object is Jupiter, which has a moons and Red Spot planner. */
     val isJupiter: Boolean = false,
-    /** The object can be hidden from Tonight: not a photometry target, which Tonight never lists. */
-    val canHide: Boolean = true,
-    /** The user hid it from their lists (ADR 0027); the screen offers Unhide. */
-    val isHidden: Boolean = false,
-    /** The object is bookmarked on My list (ADR 0029). The screen offers Remove from list instead of Hide. */
+    /** The object is bookmarked on My list (ADR 0029). */
     val isOnMyList: Boolean = false,
     /** The object was just taken off My list; the screen offers Undo, then calls `removalShown`. */
     val removedFromMyList: Boolean = false,
@@ -133,8 +128,8 @@ data class ObjectDetailsUiState(
      */
     val canSaveToMyList: Boolean get() = !isPhotometryTarget || isInPhotometry || isOnMyList
 
-    /** The More menu has something to offer; an unsaved photometry target has nothing to hide or delete. */
-    val hasMoreActions: Boolean get() = isOnMyList || isHidden || canHide || isCustom
+    /** The More menu has something to offer: Remove from list, or Delete for a saved lookup. */
+    val hasMoreActions: Boolean get() = isOnMyList || isCustom
 }
 
 /** A campaign that asks for the object: AAVSO's number and the campaign's title. */
@@ -157,7 +152,6 @@ class ObjectDetailsViewModel(
     images: ObjectImageRepository,
     sites: SiteRepository,
     preferences: ObservingPreferencesRepository,
-    private val hidden: HiddenObjectRepository,
     private val plans: ObjectPlanRepository,
     equipment: EquipmentRepository,
     private val computeObjectNight: ComputeObjectNightUseCase,
@@ -178,9 +172,9 @@ class ObjectDetailsViewModel(
         all.filter { it.id in ids }.map { CampaignLink(it.id, it.title) }
     }
 
-    /** The user's choices about this object: hidden, its plan, and the setups to pick from. */
-    private val curation = combine(hidden.observeHiddenIds(), plans.observePlans(), equipment.observeSetups()) { hiddenIds, plans, setups ->
-        Curation(objectId in hiddenIds, plans.firstOrNull { it.objectId == objectId }, setups)
+    /** The user's choices about this object: its plan, and the setups to pick from. */
+    private val curation = combine(plans.observePlans(), equipment.observeSetups()) { plans, setups ->
+        Curation(plans.firstOrNull { it.objectId == objectId }, setups)
     }
 
     /** When the object was bookmarked, kept after [removeFromMyList] for Undo until the screen has shown it. */
@@ -226,7 +220,6 @@ class ObjectDetailsViewModel(
                 else -> SkyObjectKind.PLANET
             },
             deepSkyType = dso?.type,
-            canHide = dso?.type?.isPhotometry != true,
             catalogId = dso?.id,
             isCustom = dso?.isCustom == true,
             designation = dso?.let { it.designation ?: it.designations.firstOrNull() ?: it.id },
@@ -249,7 +242,6 @@ class ObjectDetailsViewModel(
             night = night,
             needsLocation = location == null,
             isJupiter = body?.first == SolarSystemBody.JUPITER,
-            isHidden = curation.isHidden,
             isOnMyList = curation.plan?.isBookmarked == true,
             equipmentSetupId = curation.plan?.equipmentSetupId,
             equipmentSetups = curation.setups.map { SetupOption(it.id, it.name) },
@@ -289,7 +281,6 @@ class ObjectDetailsViewModel(
         if (!uiState.value.isCustom) return
         viewModelScope.launch {
             deepSkyObjects.removeCustomObject(objectId)
-            hidden.unhide(objectId)
             plans.forget(objectId)
             removed.value = true
         }
@@ -328,24 +319,11 @@ class ObjectDetailsViewModel(
             .collectLatest { waiting -> if (waiting) retryWithBackoff { photometryRepository.fetchPending(setOf(objectId)) } }
     }
 
-    /**
-     * Hides the object from the user's lists (ADR 0027); it stays open here. A saved object is
-     * not hidden: it is taken off My list first ([removeFromMyList]).
-     */
-    fun hide() {
-        viewModelScope.launch {
-            if (plan()?.isBookmarked != true) hidden.hide(objectId)
-        }
-    }
-
-    /** Bookmarks the object on My list, and unhides it: bookmarking says the user wants it. */
+    /** Bookmarks the object on My list. */
     fun saveToMyList() {
         val state = uiState.value
         if (state.notFound || state.kind == null || state.isOnMyList) return
-        viewModelScope.launch {
-            hidden.unhide(objectId)
-            plans.bookmark(objectId)
-        }
+        viewModelScope.launch { plans.bookmark(objectId) }
     }
 
     /** Takes the object off My list; its setup and framing stay. [undoRemoveFromMyList] puts it back. */
@@ -374,11 +352,7 @@ class ObjectDetailsViewModel(
 
     private suspend fun plan(): ObjectPlan? = plans.observePlans().first().firstOrNull { it.objectId == objectId }
 
-    fun unhide() {
-        viewModelScope.launch { hidden.unhide(objectId) }
-    }
-
-    private class Curation(val isHidden: Boolean, val plan: ObjectPlan?, val setups: List<EquipmentSetup>)
+    private class Curation(val plan: ObjectPlan?, val setups: List<EquipmentSetup>)
 
     private fun constellationLabel(name: String?, abbreviation: String?): String? {
         name ?: return null

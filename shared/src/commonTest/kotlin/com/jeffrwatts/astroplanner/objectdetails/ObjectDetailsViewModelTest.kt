@@ -22,7 +22,6 @@ import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
-import com.jeffrwatts.astroplanner.hidden.data.FakeHiddenObjectRepository
 import com.jeffrwatts.astroplanner.plans.data.FakeObjectPlanRepository
 import com.jeffrwatts.astroplanner.plans.data.SavedFraming
 import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
@@ -76,7 +75,6 @@ class ObjectDetailsViewModelTest {
         objects.value = objects.value.filterNot { it.id == objectId }
     }
     }
-    private val hidden = FakeHiddenObjectRepository()
     private val plans = FakeObjectPlanRepository()
     private val equipment = FakeEquipmentRepository()
     private val at = Instant.parse("2025-01-02T08:00:00Z")
@@ -91,7 +89,7 @@ class ObjectDetailsViewModelTest {
     private val campaigns = FakeCampaignRepository()
 
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, hidden, plans, equipment, ComputeObjectNightUseCase(), photometry, campaigns, UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, plans, equipment, ComputeObjectNightUseCase(), photometry, campaigns, UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
@@ -99,25 +97,12 @@ class ObjectDetailsViewModelTest {
         sites.selectSavedSite(sites.addSite(NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")))
 
     @Test
-    fun bookmarkingUnhidesTheObject() = runTest {
-        hidden.hide("m42")
+    fun aBookmarkedObjectCanBeRemovedFromTheList() = runTest {
         val vm = newViewModel("m42")
-
         vm.saveToMyList()
-
-        val state = vm.uiState.value
-        assertTrue(state.isOnMyList)
-        assertFalse(state.isHidden)
+        assertTrue(vm.uiState.value.isOnMyList)
         assertTrue(plans.plans.value.getValue("m42").isBookmarked)
-    }
-
-    @Test
-    fun aBookmarkedObjectIsNotHiddenButCanBeRemovedFromTheList() = runTest {
-        val vm = newViewModel("m42")
-        vm.saveToMyList()
-
-        vm.hide()
-        assertFalse(vm.uiState.value.isHidden)
+        assertTrue(vm.uiState.value.hasMoreActions)
 
         vm.removeFromMyList()
         assertFalse(vm.uiState.value.isOnMyList)
@@ -170,28 +155,8 @@ class ObjectDetailsViewModelTest {
     }
 
     @Test
-    fun hidingAndUnhidingShowsOnTheScreen() = runTest {
-        val vm = newViewModel("m42")
-        assertFalse(vm.uiState.value.isHidden)
-
-        vm.hide()
-        assertTrue(vm.uiState.value.isHidden)
-        assertEquals(setOf("m42"), hidden.observeHiddenIds().first())
-
-        vm.unhide()
-        assertFalse(vm.uiState.value.isHidden)
-    }
-
-    @Test
-    fun aPhotometryTargetCannotBeHiddenFromTonight() = runTest {
-        photometry.targets.value = listOf(
-            PhotometryTarget("sa98", "SA 98", PhotometryKind.STANDARD_FIELD, 6.8666667, -0.33, 30, chartId = "X43505SJE"),
-        )
-
-        val target = newViewModel("sa98").uiState.value
-        assertEquals(ObjectType.STANDARD_FIELD, target.deepSkyType)
-        assertFalse(target.canHide)
-        assertTrue(newViewModel("m42").uiState.value.canHide)
+    fun anUnsavedCatalogObjectHasNoMoreMenu() = runTest {
+        assertFalse(newViewModel("m42").uiState.value.hasMoreActions)
     }
 
     @Test

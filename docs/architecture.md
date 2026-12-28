@@ -55,10 +55,10 @@ previewed and tested with any state.
 
 | Screen (`:androidApp`) | ViewModel (`:shared`) | Reads from | What the screen shows |
 |---|---|---|---|
-| Tonight | `SkyTonightViewModel` | DeepSkyObject, ObjectImage, Photometry, Site, HiddenObject and PlanningTime repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers; date steps, Tonight/Live chip, the Moon, the dusk-to-dawn slider; swipe to hide (ADR 0027); pull to refresh |
+| Tonight | `SkyTonightViewModel` | DeepSkyObject, ObjectImage, Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers; date steps, Tonight/Live chip, the Moon, the dusk-to-dawn slider; pull to refresh |
 | My list | `MyListViewModel` | ObjectPlan, ObjectImage, Equipment, Site and PlanningTime repositories; `ObserveObjectsUseCase`, `ComputeSkyTonightUseCase` | The bookmarked objects with their pictures and setups, where they are at the time shown, the same header as Tonight; swipe to remove with Undo (ADR 0029) |
 | Photometry | `PhotometryViewModel` | Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | The variable stars and standard fields the user added, where they are at the time shown; a search of the index to add stars; the standard-fields browser; stars still being prepared (ADR 0031, 0032, 0033) |
-| Object Details | `ObjectDetailsViewModel` | DeepSkyObject, ObjectImage, Site, ObservingPreferences, HiddenObject, ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`, `ComputeObjectNightUseCase` | Photo (or a survey picture, or a drawn picture by type), coordinates, the night, the Moon, the transit, the altitude chart, bookmark and setup; a photometry target's predicted events, chart and comparison stars (ADR 0031); `FullscreenChart` in landscape marks the meridian and minimum-altitude crossings |
+| Object Details | `ObjectDetailsViewModel` | DeepSkyObject, ObjectImage, Site, ObservingPreferences, ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`, `ComputeObjectNightUseCase` | Photo (or a survey picture, or a drawn picture by type), coordinates, the night, the Moon, the transit, the altitude chart, bookmark and setup; a photometry target's predicted events, chart and comparison stars (ADR 0031); `FullscreenChart` in landscape marks the meridian and minimum-altitude crossings |
 | Field of View | `FieldOfViewViewModel` | ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`; `SkyImageSource` | A survey image under the object's setup's camera frame, with pan, pinch, twist and contrast, comparison-star labels for photometry targets, and Save and Reset for the object's framing (ADR 0018, ADR 0029) |
 | Jupiter | `JupiterViewModel` | Site, ObservingPreferences and RedSpot repositories; `ComputeJupiterNightUseCase` | Jupiter drawn north up, east left, with moons, shadows and the Red Spot at the time shown; dusk-to-dawn slider; the night's events, tap to jump to one (ADR 0022) |
 | Polar Alignment | `PolarAlignmentViewModel` | Site and Pointing repositories | Point north: camera preview, pole and Polaris markers, turn/raise guidance. Polaris clock: Polaris's position on a 12-hour dial (ADR 0019) |
@@ -103,7 +103,7 @@ platforms.
 
 Koin builds the graph from modules in `:shared/di` (ADR 0007): one module per kind of data
 (`deepSkyModule`, `lookupModule`, `imageModule`, `jupiterModule`, `siteModule`, `equipmentModule`,
-`preferencesModule`, `hiddenModule`, `plansModule`, `photometryModule`, `alignmentModule`,
+`preferencesModule`, `plansModule`, `photometryModule`, `alignmentModule`,
 `skyImageModule`), `coreModule` for the HTTP client and the database, `skyTonightModule` for the
 night use cases, and `viewModelModule`. `platformModule` is the only per-OS module: the HTTP
 engine, the App Check token source, the database builder, and the location, orientation and
@@ -172,7 +172,6 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 | `PlaceLookupRepository` | none (asks each time) | `AndroidGeocoderDataSource` / `AppleGeocoderDataSource` (platform geocoders); `OpenMeteoPointDetailsNetworkDataSource` → Open-Meteo | Places by name for the add-site search, and the name, elevation and time zone of a map point. Nothing stored; a failed lookup leaves the field for the user to type (ADR 0035) |
 | `EquipmentRepository` | `equipment_setups` and `equipment_settings` tables | none | Preset setups inserted on install; the active setup is the selected one, else the first (ADR 0017) |
 | `ObjectPlanRepository` | `object_plans` table | none | Per object, independently: a bookmark (My list), an equipment setup and a saved framing (centre and camera angle); a row goes when all three are empty (ADR 0029) |
-| `HiddenObjectRepository` | `hidden_objects` table | none | Objects the user hid from Tonight (ADR 0027) |
 | `EquipmentCatalogRepository` | memory, starting from the bundled list | `KtorEquipmentListNetworkDataSource` → `equipment/v1/equipment.json` in the bucket | The telescopes, cameras and smart telescopes the setup picker offers; fetched once per launch when the picker opens, a newer release replacing the bundled copy (ADR 0034) |
 | `ObservingPreferencesRepository` | `observing_preferences` table | none | The minimum imaging altitude, 30° until changed, kept within 0–80° |
 | `PointingRepository` | none (a live stream) | `AndroidDeviceOrientationDataSource`, `AndroidMagneticDeclinationDataSource` | Rotation matrix → camera direction → smoothing → true azimuth via the site's magnetic declination (ADR 0019) |
@@ -198,12 +197,14 @@ observe the database, so the app works offline with whatever it last fetched.
 | 6 | The Great Red Spot's position: one row, absent until the first fetch (automatic migration) |
 | 7 | Objects the user looked up and saved (automatic migration) |
 | 8 | Catalog v2's designations, aliases, catalogs, size and image frame on deep-sky objects (automatic migration) |
-| 9 | Objects the user hid (automatic migration) |
+| 9 | Objects the user hid (automatic migration; dropped in 18) |
 | 10 | My list items with framings (automatic migration; replaced in 16) |
 | 11–13 | Photometry targets, the variable-star index and what the backend prepared (automatic migrations) |
 | 14 | Photometry read from the bucket: five tables replace seven (manual migration, ADR 0032) |
 | 15 | The lookup's image frame on saved objects (automatic migration) |
 | 16 | Object plans replace My list items; the old items are dropped (automatic migration, ADR 0029) |
+| 17 | AAVSO campaigns and the `photometry_entries` view (automatic migration, ADR 0038) |
+| 18 | Hidden objects removed: bookmarking does that job (automatic migration; ADR 0027 superseded) |
 
 Schemas are exported to `shared/schemas`, and `DatabaseMigrationTest` upgrades a database from each
 earlier version. Single-value settings use single-row tables (`id = 0`) rather than a second
