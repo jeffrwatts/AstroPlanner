@@ -45,7 +45,7 @@ class ChoosePhotosTest {
     fun urls() {
         val base = "https://res.cloudinary.com/jeffrwatts/image/upload"
         assertEquals("$base/w_1080,q_auto,f_jpg/dso/m42", photoUrl("dso/m42"))
-        assertEquals("$base/c_fill,ar_1:1,g_center/w_240,q_auto,f_jpg/dso/m42", thumbnailUrl(ChosenPhoto("dso/m42")))
+        assertEquals("$base/c_limit,w_1080/c_fill,ar_1:1,g_center/w_240,q_auto,f_jpg/dso/m42", thumbnailUrl(ChosenPhoto("dso/m42")))
         assertEquals(
             "$base/c_crop,g_xy_center,x_0.8,y_0.4,w_0.3,ar_1:1/w_240,q_auto,f_jpg/dso/ngc7000",
             thumbnailUrl(ChosenPhoto("dso/ngc7000", pelicanCrop)),

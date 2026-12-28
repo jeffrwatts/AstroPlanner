@@ -89,8 +89,13 @@ internal fun choosePhotos(images: List<NetworkImage>): Map<String, ChosenPhoto> 
 /** A 1080-pixel-wide JPEG; the host scales and compresses on request. */
 internal fun photoUrl(cloudinaryId: String) = "$IMAGE_BASE_URL/w_1080,q_auto,f_jpg/$cloudinaryId"
 
-/** A 240-pixel square: the crop if there is one (the host crops before resizing), else the centre. */
+/**
+ * A 240-pixel square: the crop if there is one (the host crops before resizing), else the centre.
+ * The centre square is taken from a copy first shrunk to 1080 pixels wide: the host refuses a
+ * request whose intermediate image is over 25 megapixels, which the full-size square of a large
+ * photo can be (Markarian's Chain, 6500 × 5500: a 30-megapixel square).
+ */
 internal fun thumbnailUrl(photo: ChosenPhoto): String {
-    val crop = photo.crop?.let { "c_crop,g_xy_center,x_${it.x},y_${it.y},w_${it.size},ar_1:1/" } ?: "c_fill,ar_1:1,g_center/"
+    val crop = photo.crop?.let { "c_crop,g_xy_center,x_${it.x},y_${it.y},w_${it.size},ar_1:1/" } ?: "c_limit,w_1080/c_fill,ar_1:1,g_center/"
     return "$IMAGE_BASE_URL/${crop}w_240,q_auto,f_jpg/${photo.cloudinaryId}"
 }
