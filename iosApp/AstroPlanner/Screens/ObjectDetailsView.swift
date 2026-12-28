@@ -188,9 +188,10 @@ private struct DetailsPicture: View {
                 if surveyLoaded, let height = state.heroHeightDegrees?.doubleValue, !state.heroMarkers.isEmpty {
                     // The picture fits 16:9 in the box, north up and east left, `height` degrees tall.
                     StarMarkers(markers: state.heroMarkers) { marker, size in
-                        let pointsPerDegree = min(size.height, size.width * 9 / 16) / height
-                        return CGPoint(x: size.width / 2 - marker.offset.eastDegrees * pointsPerDegree,
-                                       y: size.height / 2 - marker.offset.northDegrees * pointsPerDegree)
+                        let width = Double(size.width), boxHeight = Double(size.height)
+                        let pointsPerDegree = min(boxHeight, width * 9 / 16) / height
+                        return CGPoint(x: width / 2 - marker.offset.eastDegrees * pointsPerDegree,
+                                       y: boxHeight / 2 - marker.offset.northDegrees * pointsPerDegree)
                     }
                 }
                 if surveyLoaded {

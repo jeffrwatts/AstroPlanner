@@ -51,8 +51,9 @@ data goes with it, so the `adb` route is the one to use on a device you also use
 ### Nightly
 
 The **Device tests** workflow (`.github/workflows/device-tests.yml`, ADR 0037) runs them every night,
-and from the Actions tab (Run workflow), on an emulator on a GitHub-hosted Ubuntu runner: API 34,
-Pixel 6 profile, animations off. When a test fails, the HTML report (`androidTests/connected`) is
+and from the Actions tab (Run workflow), on two emulators on GitHub-hosted Ubuntu runners: Android 14
+(API 34) on a Pixel 6, and the oldest supported Android, 8 (API 26), on a small Pixel 4a. Animations
+are off. When a test fails, the HTML report (`androidTests/connected`) is
 kept as a run artifact for 14 days.
 
 ## UI tests (iOS)
@@ -73,8 +74,11 @@ Debug builds only: `prepareForUITests()` in `AstroPlannerApp.swift` is compiled 
 
 ### Nightly
 
-The **Device tests** workflow's iOS job runs them on the newest iPhone simulator of a
-GitHub-hosted macOS runner, alongside the Android run. Hosted runners are free for a public
+The **Device tests** workflow runs them on two simulators on GitHub-hosted macOS runners,
+alongside the Android run: the newest iPhone the runner offers, and iOS 18 on a small iPhone SE.
+The second is built with the macOS 15 image's newest Xcode, which is older than `macos-latest`'s and
+so also catches Swift that only a newer compiler accepts. macOS images carry no iOS 17 runtime,
+the app's minimum. Hosted runners are free for a public
 repository and need no signing. When a test fails, the result bundle (`.xcresult`, with each
 test's log and screenshots) is kept as a run artifact for 14 days; open it in Xcode.
 

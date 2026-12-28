@@ -17,9 +17,20 @@ permissions:
 
 jobs:
   android:
-    name: Android on an emulator
+    name: Android ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # A current phone, and the oldest Android the app supports (minSdk 26) on a small screen.
+          - name: 14, Pixel 6
+            api-level: 34
+            profile: pixel_6
+          - name: 8, Pixel 4a
+            api-level: 26
+            profile: pixel_4a
     steps:
       - uses: actions/checkout@v7
 
@@ -43,10 +54,10 @@ jobs:
       - name: Run the device tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 34
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.profile }}
           disable-animations: true
           script: ./gradlew :androidApp:connectedDebugAndroidTest
 
@@ -55,15 +66,29 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: android-device-tests
+          name: android-device-tests-api${{ matrix.api-level }}
           path: androidApp/build/reports/androidTests/connected/
           retention-days: 14
 
   ios:
-    name: iOS on a simulator
+    name: iOS ${{ matrix.name }}
     # Simulator builds need no signing.
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The newest iPhone simulator the runner image offers.
+          - name: newest iPhone
+            runner: macos-latest
+          # An older iOS on a small screen. macOS images carry no iOS 17 runtime (the app's
+          # minimum), so iOS 18 is the oldest available; the macOS 15 image has it and an iPhone SE,
+          # built with that image's newest Xcode rather than its default 16.x.
+          - name: 18, iPhone SE
+            runner: macos-15
+            xcode: /Applications/Xcode_26.3.app
+            destination: platform=iOS Simulator,name=iPhone SE (3rd generation),OS=18.6
     steps:
       - uses: actions/checkout@v7
 
@@ -81,8 +106,13 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
+      - name: Choose Xcode
+        if: matrix.xcode
+        run: sudo xcode-select -s "${{ matrix.xcode }}" && xcodebuild -version
+
       # The newest iPhone simulator the runner's Xcode offers; the names change with each Xcode.
       - name: Choose a simulator
+        if: ${{ !matrix.destination }}
         id: simulator
         run: |
           set -euo pipefail
@@ -98,7 +128,7 @@ jobs:
           ')
           test -n "$udid"
           xcrun simctl list devices | grep "$udid"
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "destination=id=$udid" >> "$GITHUB_OUTPUT"
 
       - name: Run the UI tests
         run: >
@@ -106,7 +136,7 @@ jobs:
           -project iosApp/AstroPlanner.xcodeproj
           -scheme AstroPlanner
           -configuration Debug
-          -destination "id=${{ steps.simulator.outputs.udid }}"
+          -destination "${{ matrix.destination || steps.simulator.outputs.destination }}"
           -resultBundlePath "$RUNNER_TEMP/ui-tests.xcresult"
           CODE_SIGNING_ALLOWED=NO
 
@@ -115,6 +145,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: ios-ui-tests
+          name: ios-ui-tests-${{ matrix.runner }}
           path: ${{ runner.temp }}/ui-tests.xcresult
           retention-days: 14
