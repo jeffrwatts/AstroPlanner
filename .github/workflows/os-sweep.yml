@@ -17,22 +17,22 @@ permissions:
 
 jobs:
   android:
-    name: Android API ${{ matrix.api-level }}
+    name: Android API ${{ matrix.name || matrix.api-level }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         # minSdk 26 (Android 8) to targetSdk 37.
-        api-level: [26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]
+        api-level: [26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, "37.0"]
         include:
           # Google publishes no Google APIs x86_64 image for API 27; the plain one has no Play services,
           # which these journeys don't need.
           - api-level: 27
             target: default
-          # The newest platform is still in the preview channel.
-          - api-level: 37
-            channel: canary
+          # From API 37 the SDK names platforms with a minor version.
+          - api-level: "37.0"
+            name: "37"
     steps:
       - uses: actions/checkout@v7
 
@@ -55,7 +55,6 @@ jobs:
         with:
           api-level: ${{ matrix.api-level }}
           target: ${{ matrix.target || 'google_apis' }}
-          channel: ${{ matrix.channel || 'stable' }}
           arch: x86_64
           profile: pixel_6
           disable-animations: true
@@ -114,7 +113,12 @@ jobs:
         id: download
         run: |
           set -euo pipefail
-          xcodebuild -downloadPlatform iOS -buildVersion "${{ matrix.download }}"
+          # Apple's download fails now and then ("Unable to connect to simulator"); try three times.
+          for attempt in 1 2 3; do
+            xcodebuild -downloadPlatform iOS -buildVersion "${{ matrix.download }}" && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 30
+          done
           runtime=$(xcrun simctl list runtimes --json | python3 -c 'import json,sys; v=sys.argv[1]; print(next(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["version"].startswith(v)))' "${{ matrix.download }}")
           udid=$(xcrun simctl create "iPhone 15 (UI tests)" "com.apple.CoreSimulator.SimDeviceType.iPhone-15" "$runtime")
           xcrun simctl list devices | grep "$udid"
