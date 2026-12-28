@@ -2,7 +2,6 @@ package com.jeffrwatts.astroplanner.photometry
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jeffrwatts.astroplanner.astro.Constellations
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyPosition
@@ -51,7 +50,7 @@ import kotlin.time.Instant
 data class PhotometryRow(
     val id: String,
     val name: String,
-    /** "δ Scuti variable · Monoceros (Mon)", "Landolt standard field · Orion (Ori)". */
+    /** The target's type: "δ Scuti variable", "Landolt standard field". */
     val description: String,
     /** Which drawn picture the row shows: survey thumbnails of star fields are nearly black at row size. */
     val kind: PhotometryKind,
@@ -227,11 +226,10 @@ class PhotometryViewModel(
 
     internal companion object {
         fun rowOf(target: PhotometryTarget, location: GeoLocation?, at: Instant): PhotometryRow {
-            val constellation = Constellations.at(target.rightAscensionHours, target.declinationDegrees)
             val row = PhotometryRow(
                 id = target.id,
                 name = target.name,
-                description = "${target.typeLabel} · ${constellation.name} (${constellation.abbreviation})",
+                description = target.typeLabel,
                 kind = target.kind,
             )
             location ?: return row

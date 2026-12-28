@@ -186,7 +186,7 @@ internal val viewModelModule = module {
         JupiterViewModel(time, sites = get(), redSpot = get(), preferences = get(), computeNight = get())
     }
     viewModel { (objectId: String, time: Instant) ->
-        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), hidden = get(), plans = get(), equipment = get(), computeObjectNight = get(), photometry = get())
+        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), hidden = get(), plans = get(), equipment = get(), computeObjectNight = get(), photometry = get(), campaigns = get())
     }
     // Created per visit: the screen passes what was typed in the Sky Tonight search.
     viewModel { (query: String) -> AddObjectViewModel(query, lookup = get(), deepSkyObjects = get()) }

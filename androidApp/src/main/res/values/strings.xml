@@ -131,6 +131,8 @@
     <string name="details_pending_tomorrow">Too many new stars were asked for today. This one will be prepared tomorrow.</string>
     <string name="details_no_comparisons">AAVSO has no comparison stars for this star yet.</string>
     <string name="details_aavso_chart">AAVSO chart</string>
+    <string name="details_campaign">AAVSO campaign</string>
+    <string name="details_campaigns">AAVSO campaigns</string>
     <string name="details_comparison_stars">Comparison stars</string>
     <string name="details_standard_stars">Standard stars</string>
     <string name="details_star_count">%1$d · %2$s</string>
@@ -301,7 +303,6 @@
     <string name="my_list_never_rises">Doesn\'t rise</string>
     <string name="my_list_removed">%1$s removed from My list</string>
     <string name="my_list_remove">Remove</string>
-    <string name="my_list_framing">Framing</string>
     <string name="details_save">Save to My list</string>
     <string name="fov_save">Save</string>
     <string name="fov_saved">Framing saved</string>

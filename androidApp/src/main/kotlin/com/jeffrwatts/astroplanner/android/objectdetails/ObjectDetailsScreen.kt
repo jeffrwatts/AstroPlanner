@@ -121,6 +121,7 @@ fun ObjectDetailsRoute(
     onBack: () -> Unit,
     onOpenFieldOfView: () -> Unit,
     onOpenJupiter: (time: Instant) -> Unit,
+    onOpenCampaign: (campaignId: Int) -> Unit,
     viewModel: ObjectDetailsViewModel = koinViewModel { parametersOf(objectId, time) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -137,6 +138,7 @@ fun ObjectDetailsRoute(
     ObjectDetailsScreen(
         uiState, onBack, onOpenFieldOfView,
         onOpenJupiter = { onOpenJupiter(time) },
+        onOpenCampaign = onOpenCampaign,
         onRemove = viewModel::remove,
         onHide = viewModel::hide,
         onUnhide = viewModel::unhide,
@@ -157,6 +159,7 @@ fun ObjectDetailsScreen(
     onBack: () -> Unit,
     onOpenFieldOfView: () -> Unit = {},
     onOpenJupiter: () -> Unit = {},
+    onOpenCampaign: (campaignId: Int) -> Unit = {},
     onRemove: () -> Unit = {},
     onHide: () -> Unit = {},
     onUnhide: () -> Unit = {},
@@ -225,7 +228,7 @@ fun ObjectDetailsScreen(
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                         Header(uiState, tools, DetailsPadding)
-                        About(uiState, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                        About(uiState, onOpenCampaign, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     }
                     VerticalDivider()
                     // The night scrolls on its own, so a short landscape screen can't squeeze the chart flat.
@@ -247,7 +250,7 @@ fun ObjectDetailsScreen(
                         if (uiState.night != null) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                         Night(uiState, zone, onExpandChart, PaddingValues(horizontal = 16.dp))
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                        About(uiState, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                        About(uiState, onOpenCampaign, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     }
                 }
             }
@@ -439,9 +442,9 @@ private fun ToolRow(uiState: ObjectDetailsUiState, tools: DetailsTools) {
     }
 }
 
-/** The rest of what is known about the object: its other names, size and position. */
+/** The rest of what is known about the object: its other names, size, campaigns and position. */
 @Composable
-private fun About(uiState: ObjectDetailsUiState, padding: PaddingValues) {
+private fun About(uiState: ObjectDetailsUiState, onOpenCampaign: (campaignId: Int) -> Unit, padding: PaddingValues) {
     Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.details_about), style = MaterialTheme.typography.titleMedium)
         if (uiState.otherNames.isNotEmpty()) {
@@ -473,6 +476,20 @@ private fun About(uiState: ObjectDetailsUiState, padding: PaddingValues) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+        if (uiState.campaigns.isNotEmpty()) {
+            Column {
+                Text(
+                    stringResource(if (uiState.campaigns.size == 1) R.string.details_campaign else R.string.details_campaigns),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                uiState.campaigns.forEach { campaign ->
+                    TextButton(onClick = { onOpenCampaign(campaign.id) }, contentPadding = PaddingValues(vertical = 4.dp)) {
+                        Text(campaign.title, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
             }
         }
         uiState.coordinates?.let { c ->

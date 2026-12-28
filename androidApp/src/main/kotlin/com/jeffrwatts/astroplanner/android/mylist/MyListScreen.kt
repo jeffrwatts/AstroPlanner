@@ -220,10 +220,9 @@ private fun RemovableRow(row: MyListRow, zone: ZoneId?, onClick: () -> Unit, onR
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(row.name, style = MaterialTheme.typography.titleMedium)
-                listOfNotNull(row.description, if (row.isFraming) stringResource(R.string.my_list_framing) else null)
-                    .joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                row.description?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (row.transit != null && zone != null) {
                     Text(
                         stringResource(R.string.sky_transit, row.transit!!.at(zone).format(CLOCK)),
@@ -263,8 +262,8 @@ private fun MyListScreenPreview() {
         MyListScreen(
             MyListUiState(
                 rows = listOf(
-                    MyListRow("ngc5367", "NGC 5367", "Reflection Nebula", SkyObjectKind.DEEP_SKY, ObjectType.NEBULA, null, "Seestar", false),
-                    MyListRow("jupiter", "Jupiter", "Planet", SkyObjectKind.PLANET, null, null, null, false),
+                    MyListRow("ngc5367", "NGC 5367", "Reflection Nebula", SkyObjectKind.DEEP_SKY, ObjectType.NEBULA, null, "Seestar"),
+                    MyListRow("jupiter", "Jupiter", "Planet", SkyObjectKind.PLANET, null, null, null),
                 ),
             ),
             onOpenSettings = {},

@@ -231,6 +231,7 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
             onBack = back,
             onOpenFieldOfView = { stack.add(FieldOfViewKey(key.objectId)) },
             onOpenJupiter = { time -> stack.add(JupiterKey(time.toEpochMilliseconds())) },
+            onOpenCampaign = { stack.add(CampaignKey(it)) },
         )
     }
     entry<JupiterKey> { key ->

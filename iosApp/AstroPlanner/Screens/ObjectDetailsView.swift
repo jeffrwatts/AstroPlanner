@@ -123,7 +123,7 @@ struct ObjectDetailsView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             picture(state)
                             Header(state: state, open: open, onChooseSetup: { viewModel.setEquipment(setupId: $0) }, onPhotometry: setInPhotometry).padding(.horizontal, 16).padding(.vertical, 10)
-                            AboutSection(state: state).padding(.horizontal, 16).padding(.bottom, 16)
+                            AboutSection(state: state, open: open).padding(.horizontal, 16).padding(.bottom, 16)
                         }
                     }
                     .frame(width: size.width / 2)
@@ -145,7 +145,7 @@ struct ObjectDetailsView: View {
                         }
                         night(state, chartHeight: 280).padding(.horizontal, 16)
                         Divider().padding(.horizontal, 16).padding(.vertical, 8)
-                        AboutSection(state: state).padding(.horizontal, 16).padding(.bottom, 16)
+                        AboutSection(state: state, open: open).padding(.horizontal, 16).padding(.bottom, 16)
                     }
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
@@ -294,9 +294,10 @@ private struct SetupChooser: View {
     }
 }
 
-/// The rest of what is known about the object: its other names, size and position.
+/// The rest of what is known about the object: its other names, size, campaigns and position.
 private struct AboutSection: View {
     let state: ObjectDetailsUiState
+    let open: (Route) -> Void
 
     private func comparisonNote(_ p: PhotometryDetails) -> String? {
         switch p.pending {
@@ -330,6 +331,17 @@ private struct AboutSection: View {
                     Text(note)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                }
+            }
+            if !state.campaigns.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.campaigns.count == 1 ? "AAVSO campaign" : "AAVSO campaigns").font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(state.campaigns, id: \.id) { campaign in
+                        Button(campaign.title) { open(.campaign(campaignId: campaign.id)) }
+                            .font(.body)
+                            .multilineTextAlignment(.leading)
+                            .frame(minHeight: 44)
+                    }
                 }
             }
             if let c = state.coordinates {

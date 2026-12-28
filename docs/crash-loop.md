@@ -3,7 +3,12 @@
 How a crash in the field becomes a fix on testers' devices. The automated agent workflow will be
 documented here as it is built.
 
-## Stage 1 exercise: a deliberate, data-triggered crash
+## Stage 1 exercise: a deliberate, data-triggered crash (retired)
+
+> **Retired.** The loop was proven by a real field crash instead (#116, fixed by #117), so this
+> planted bug was never triggered. It has been removed: `IauConstellations.abbreviation` compares
+> names without diacritics and returns null for a name it doesn't know, and list rows no longer
+> show the constellation. The section is kept as the record of the plan.
 
 To prove the loop end to end, Stage 1 ships a **deliberate, realistic bug** and triggers it in
 the field.

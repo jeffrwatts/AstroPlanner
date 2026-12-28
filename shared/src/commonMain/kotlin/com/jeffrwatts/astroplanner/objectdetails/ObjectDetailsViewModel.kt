@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
+import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
 import com.jeffrwatts.astroplanner.fieldofview.FieldMarker
 import com.jeffrwatts.astroplanner.fieldofview.photometryMarkers
 import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
@@ -116,6 +117,8 @@ data class ObjectDetailsUiState(
      */
     val isPhotometryTarget: Boolean = false,
     val isInPhotometry: Boolean = false,
+    /** The AAVSO campaigns asking for this star (ADR 0038), newest first; each opens its campaign page. */
+    val campaigns: List<CampaignLink> = emptyList(),
 ) {
     /**
      * A survey picture that fails to load is tried again while the screen shows (ADR 0033): it may
@@ -133,6 +136,9 @@ data class ObjectDetailsUiState(
     /** The More menu has something to offer; an unsaved photometry target has nothing to hide or delete. */
     val hasMoreActions: Boolean get() = isOnMyList || isHidden || canHide || isCustom
 }
+
+/** A campaign that asks for the object: AAVSO's number and the campaign's title. */
+data class CampaignLink(val id: Int, val title: String)
 
 /** An equipment setup as a choice: its id and the name the user gave it. */
 data class SetupOption(val id: Long, val name: String)
@@ -156,8 +162,21 @@ class ObjectDetailsViewModel(
     equipment: EquipmentRepository,
     private val computeObjectNight: ComputeObjectNightUseCase,
     photometry: PhotometryRepository,
+    private val campaigns: CampaignRepository,
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+
+    init {
+        // The campaign list is otherwise read only when the Campaigns screen opens; a photometry
+        // target's details bring it up to date (at most every 12 hours) so its campaigns show here.
+        viewModelScope.launch { if (photometry.observeTarget(objectId).first() != null) campaigns.refresh() }
+    }
+
+    /** The campaigns asking for this object, newest first as the campaign list orders them. */
+    private val campaignLinks = combine(campaigns.observeCampaigns(), campaigns.observeCampaignsByTarget()) { all, byTarget ->
+        val ids = byTarget[objectId].orEmpty().toSet()
+        all.filter { it.id in ids }.map { CampaignLink(it.id, it.title) }
+    }
 
     /** The user's choices about this object: hidden, its plan, and the setups to pick from. */
     private val curation = combine(hidden.observeHiddenIds(), plans.observePlans(), equipment.observeSetups()) { hiddenIds, plans, setups ->
@@ -256,6 +275,7 @@ class ObjectDetailsViewModel(
             isInPhotometry = t.id in added,
         )
     }.flowOn(computeDispatcher)
+        .combine(campaignLinks) { state, links -> state.copy(campaigns = links) }
         .combine(removedBookmark) { state, removed -> state.copy(removedFromMyList = removed != null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())
 

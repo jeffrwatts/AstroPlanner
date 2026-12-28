@@ -3,7 +3,15 @@ package com.jeffrwatts.astroplanner.deepsky.model
 /** The official IAU three-letter abbreviation for each constellation name. */
 internal object IauConstellations {
 
-    fun abbreviation(name: String): String = abbreviations.getValue(name)
+    /**
+     * The abbreviation for [name], or null for a name not in the table. Feeds spell names their own
+     * way (astropy writes `Boötes`), so letters with diacritics are compared without them.
+     */
+    fun abbreviation(name: String): String? = abbreviations[name] ?: abbreviations[withoutDiacritics(name)]
+
+    private fun withoutDiacritics(name: String): String = name.map { DIACRITICS[it] ?: it }.joinToString("")
+
+    private val DIACRITICS = mapOf('ö' to 'o', 'ä' to 'a', 'ü' to 'u', 'é' to 'e', 'è' to 'e', 'ë' to 'e', 'ï' to 'i')
 
     /** The IAU name for an abbreviation ("Cam" → "Camelopardalis"); "Ser" gives "Serpens". */
     fun name(abbreviation: String): String = names.getValue(abbreviation)

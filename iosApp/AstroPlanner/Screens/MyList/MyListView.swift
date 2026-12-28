@@ -120,8 +120,7 @@ private struct MyListRowView: View {
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name).font(.headline)
-                let detail = [row.description_, row.isFraming ? "Framing" : nil].compactMap { $0 }.joined(separator: " · ")
-                if !detail.isEmpty {
+                if let detail = row.description_, !detail.isEmpty {
                     Text(detail).font(.subheadline).foregroundStyle(.secondary)
                 }
                 if let transit = row.transit, let zoneId {
