@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1540" viewBox="0 0 1600 1540">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#222" stroke-width="1.4"/></marker></defs>
+<rect width="1600" height="1540" fill="#ffffff"/>
+<text x="24" y="32" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" fill="#222">Adding a variable star no one has added before (MP UMa, vsx136545)</text>
+<text x="24" y="54" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#555">Solid arrows are calls and requests; dashed arrows are answers and Flow emissions. The app only ever reads the star from the bucket (ADR 0032, 0033).</text>
+<rect x="19" y="70" width="132" height="48" rx="6" fill="#fdf3e3" stroke="#222" stroke-width="1.4"/>
+<text x="85.0" y="98.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">User</text>
+<path d="M85,118 L85,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="159" y="70" width="132" height="48" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="225.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Screens +</text>
+<text x="225.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">ViewModels</text>
+<path d="M225,118 L225,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="319" y="70" width="132" height="48" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
+<text x="385.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Photometry</text>
+<text x="385.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">Repository</text>
+<path d="M385,118 L385,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="474" y="70" width="132" height="48" rx="6" fill="#eef3f8" stroke="#222" stroke-width="1.4"/>
+<text x="540.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Room</text>
+<text x="540.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">(AstroPlanner DB)</text>
+<path d="M540,118 L540,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="634" y="70" width="132" height="48" rx="6" fill="#eef3f8" stroke="#222" stroke-width="1.4"/>
+<text x="700.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Public bucket</text>
+<text x="700.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">photometry/v1</text>
+<path d="M700,118 L700,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="794" y="70" width="132" height="48" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="860.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Lookup service</text>
+<text x="860.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">Cloud Run</text>
+<path d="M860,118 L860,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="949" y="70" width="132" height="48" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="1015.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Cloud Tasks</text>
+<text x="1015.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">aavso-chart-requests</text>
+<path d="M1015,118 L1015,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="1104" y="70" width="132" height="48" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="1170.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Photometry</text>
+<text x="1170.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">worker</text>
+<path d="M1170,118 L1170,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="1254" y="70" width="132" height="48" rx="6" fill="#f4f4f4" stroke="#222" stroke-width="1.4"/>
+<text x="1320.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">AAVSO VSP</text>
+<text x="1320.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">chart API</text>
+<path d="M1320,118 L1320,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="1414" y="70" width="132" height="48" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
+<text x="1480.0" y="90.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#222">Pub/Sub +</text>
+<text x="1480.0" y="107.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#555">image worker</text>
+<path d="M1480,118 L1480,1500" fill="none" stroke="#999" stroke-width="1.1" stroke-dasharray="6 4"/>
+<rect x="20" y="132" width="1560" height="40" fill="#f4f4f4" stroke="none"/>
+<text x="28" y="148" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">1  Find it</text>
+<text x="28" y="166" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">The index is already in Room (downloaded weekly), so search works offline as the user types.</text>
+<path d="M85,202 L223,202" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="93" y="196" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">1. types "MP UMa"</text>
+<path d="M225,232 L383,232" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="233" y="226" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">2. search("MP UMa", VARIABLE)</text>
+<path d="M385,262 L538,262" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="393" y="256" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">3. searchKey LIKE '%mpuma%'</text>
+<path d="M540,292 L387,292" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="393" y="286" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">4. matching index rows</text>
+<path d="M385,322 L227,322" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="233" y="316" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">5. TargetMatch list</text>
+<path d="M85,352 L223,352" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="93" y="346" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">6. taps it: Object Details, not added yet</text>
+<rect x="20" y="374" width="1560" height="40" fill="#f4f4f4" stroke="none"/>
+<text x="28" y="390" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">2  Add it</text>
+<text x="28" y="408" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">The tab lists the star at once; its chart and comparison stars follow.</text>
+<path d="M85,444 L223,444" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="93" y="438" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">7. Add to Photometry</text>
+<path d="M225,474 L383,474" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="233" y="468" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">8. add("vsx136545")</text>
+<path d="M385,504 L538,504" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="393" y="498" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">9. INSERT added_targets</text>
+<path d="M540,534 L227,534" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="233" y="528" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">10. observeTargets() emits: the star is listed</text>
+<path d="M385,564 L698,564" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="393" y="558" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">11. GET stars/vsx136545.json</text>
+<path d="M700,594 L387,594" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="393" y="588" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">12. 404: no one has added it yet</text>
+<rect x="410" y="610" width="560" height="44" rx="6" fill="#fffbe6" stroke="#b59f3b" stroke-width="1.4"/>
+<text x="422" y="628.0999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">Already prepared for someone else? The GET answers 200: replaceDetails</text>
+<text x="422" y="644.9999999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">stores the chart and stars, and that is all. No backend call.</text>
+<path d="M385,678 L858,678" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="393" y="672" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">13. POST /v1/prepare/vsx136545  (App Check token, install id)</text>
+<path d="M860,702 L886,702 L886,716 L863,716" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="892" y="714" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">14. App Check · per-install and per-address limits · in the index · daily cap</text>
+<path d="M860,744 L1013,744" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="868" y="738" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">15. create task "vsx136545" (a repeat merges)</text>
+<path d="M860,774 L387,774" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="393" y="768" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">16. 202, no body</text>
+<path d="M385,804 L227,804" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="233" y="798" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">17. observePending(): PREPARING, "Being prepared"</text>
+<rect x="20" y="826" width="1560" height="40" fill="#f4f4f4" stroke="none"/>
+<text x="28" y="842" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">3  Prepared on the backend</text>
+<text x="28" y="860" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">Cloud Tasks paces AAVSO: one star at a time, at most one every 20 s; a failure is retried with backoff.</text>
+<path d="M1015,896 L1168,896" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1023" y="890" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">18. POST /tasks/prepare-star</text>
+<path d="M1170,926 L1318,926" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1178" y="920" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">19. chart: 3°, deep limit</text>
+<path d="M1320,956 L1172,956" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="1178" y="950" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">20. comparison stars, chart id</text>
+<path d="M1170,986 L702,986" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="708" y="980" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">21. write stars/vsx136545.json (generation match) + raw VSP answer</text>
+<path d="M1170,1016 L1478,1016" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1178" y="1010" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">22. image request, frame 30′</text>
+<path d="M1170,1046 L1017,1046" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="1023" y="1040" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">23. 200: task done</text>
+<path d="M1480,1070 L1454,1070 L1454,1084 L1477,1084" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1448" y="1082" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">24. hips2fits cut-outs</text>
+<path d="M1480,1112 L702,1112" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="708" y="1106" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">25. hero, thumbnail, 5° and 10° pictures</text>
+<rect x="20" y="1134" width="1560" height="40" fill="#f4f4f4" stroke="none"/>
+<text x="28" y="1150" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#222">4  The screen keeps checking while it shows</text>
+<text x="28" y="1168" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#555">retryWithBackoff: 5 s, 15 s, 30 s, then every minute. Nothing runs in the background; the tab and Object Details each retry while showing.</text>
+<path d="M225,1204 L383,1204" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="233" y="1198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">26. fetchPending({vsx136545})</text>
+<path d="M385,1234 L698,1234" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="393" y="1228" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">27. GET stars/vsx136545.json</text>
+<path d="M700,1264 L387,1264" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="393" y="1258" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">28. 404 until step 21: still PREPARING (TAKING_LONGER after 5 min)</text>
+<rect x="150" y="1184" width="640" height="104" rx="4" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="158" y="1198" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#555">loop</text>
+<path d="M385,1300 L698,1300" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="393" y="1294" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">29. GET stars/vsx136545.json</text>
+<path d="M700,1330 L387,1330" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="393" y="1324" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">30. 200: the star file</text>
+<path d="M385,1360 L538,1360" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="393" y="1354" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">31. replaceDetails: target_details + comparison_stars</text>
+<path d="M540,1390 L227,1390" fill="none" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="233" y="1384" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">32. Flows emit: chart id, comparison stars, tonight's maxima</text>
+<path d="M225,1420 L698,1420" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="233" y="1414" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">33. image loader retries the hero picture: 200</text>
+<rect x="150" y="1436" width="640" height="60" rx="6" fill="#eef7ee" stroke="#b59f3b" stroke-width="1.4"/>
+<text x="162" y="1453.6499999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">Object Details shows the predicted maxima and the chart's stars circled on</text>
+<text x="162" y="1470.55" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">the picture; Field of View labels them in the user's frame. A star added later</text>
+<text x="162" y="1487.4499999999998" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">by anyone else gets a 200 at step 11 and goes straight to step 31.</text>
+</svg>

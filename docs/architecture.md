@@ -16,6 +16,12 @@ and dependency injection between the UI layer and the layers it is built from.
 The diagram shows what exists today. [What the app does not have yet](#what-the-app-does-not-have-yet)
 lists the parts of a typical networked app that are deliberately absent.
 
+**Feature deep dives.** The overview shows every part of the app at one depth. A feature page
+follows one feature down through its tables, domain logic and backend, with a flow diagram:
+
+- [Photometry](features/photometry.md): the tab, Object Details and Field of View; the Room tables;
+  the backend that prepares a star; and adding a star, end to end.
+
 ## UI layer
 
 ### Navigator

@@ -28,3 +28,6 @@ sentry.properties
 # Local, uncommitted agent notes
 CLAUDE.local.md
 iosApp/Configuration/Local.xcconfig
+
+# Python bytecode from the diagram scripts
+__pycache__/
