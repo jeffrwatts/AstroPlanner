@@ -4,6 +4,9 @@ import com.jeffrwatts.astroplanner.photometry.model.BandMagnitude
 import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
 import com.jeffrwatts.astroplanner.fieldofview.FieldMarkerKind
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
+import com.jeffrwatts.astroplanner.campaigns.data.FakeCampaignRepository
+import com.jeffrwatts.astroplanner.campaigns.model.Campaign
+import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.astro.Ephemeris
 import com.jeffrwatts.astroplanner.photometry.model.EventKind
@@ -37,6 +40,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
+import kotlinx.datetime.LocalDate
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,9 +88,10 @@ class ObjectDetailsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private val photometry = FakePhotometryRepository()
+    private val campaigns = FakeCampaignRepository()
 
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, hidden, plans, equipment, ComputeObjectNightUseCase(), photometry, UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, hidden, plans, equipment, ComputeObjectNightUseCase(), photometry, campaigns, UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
@@ -229,6 +234,23 @@ class ObjectDetailsViewModelTest {
         assertEquals(listOf("105", "98", "MP UMa"), state.heroMarkers.map { it.label })
         assertEquals(FieldMarkerKind.TARGET, state.heroMarkers.last().kind)
         assertTrue(newViewModel("m42").uiState.value.heroMarkers.isEmpty())
+    }
+
+    @Test
+    fun aCampaignStarLinksToItsCampaigns() = runTest {
+        val mp = PhotometryTarget("mpuma", "MP UMa", PhotometryKind.VARIABLE, 11.3437978, 39.35017, 30, chartId = "X43505SJB")
+        photometry.targets.value = listOf(mp)
+        campaigns.campaigns.value = listOf(
+            Campaign(938, "Phase-step δ Scuti", "", LocalDate(2026, 7, 14), null, "Photometry", null, listOf(CampaignTarget("MP UMa", mp))),
+            Campaign(926, "Monitoring Cataclysmic Variables", "", LocalDate(2026, 5, 13), null, "Photometry", null, listOf(CampaignTarget("V380 Oph", null))),
+        )
+
+        val vm = newViewModel("mpuma")
+
+        assertEquals(listOf(CampaignLink(938, "Phase-step δ Scuti")), vm.uiState.value.campaigns)
+        assertEquals(1, campaigns.refreshes)
+        assertTrue(newViewModel("m42").uiState.value.campaigns.isEmpty())
+        assertEquals(1, campaigns.refreshes, "only a photometry target refreshes the campaigns")
     }
 
     @Test

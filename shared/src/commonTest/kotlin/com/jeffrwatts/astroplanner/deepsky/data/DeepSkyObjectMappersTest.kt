@@ -23,6 +23,16 @@ class DeepSkyObjectMappersTest {
     }
 
     @Test
+    fun namesWithDiacriticsMap() {
+        assertEquals("Boo", entity(constellation = "Boötes").toDomain().constellationAbbreviation)
+    }
+
+    @Test
+    fun anUnknownNameHasNoAbbreviationRatherThanFailing() {
+        assertNull(entity(constellation = "Argo Navis").toDomain().constellationAbbreviation)
+    }
+
+    @Test
     fun objectsSavedWithTheOldCamelopardalisSpellingStillMap() {
         assertEquals("Cam", entity(constellation = "Camelopardis").toDomain().constellationAbbreviation)
     }

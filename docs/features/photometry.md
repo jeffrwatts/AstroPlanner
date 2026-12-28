@@ -56,7 +56,7 @@ campaign stars the user added.
 On screen, **Campaigns** in the tab's top bar (and **AAVSO campaigns** on the empty tab) opens the
 list (`CampaignsViewModel`), newest first. A campaign's page (`CampaignViewModel`) shows its dates,
 abstract and forum link, and each target with where it is now; a matched target opens the usual
-details screen, which adds it. A name the backend couldn't match to a star is listed without a link. Details and stars do hang off
+details screen, which adds it. A name the backend couldn't match to a star is listed without a link. Going the other way, a star's details list the campaigns asking for it under About, each opening its campaign page; opening a photometry target's details refreshes the campaigns (at most every 12 hours) so the link shows without visiting the list first. Details and stars do hang off
 `added_targets` by foreign key, so removing a target removes everything fetched for it.
 
 **Arriving later (ADR 0033).** A star no one has added before has no file yet. The repository

@@ -113,7 +113,7 @@ class PhotometryViewModelTest {
         assertTrue(first.isUp)
         assertNull(first.rises)
         assertNotNull(first.transit)
-        assertEquals("δ Scuti variable · Monoceros (Mon)", first.description)
+        assertEquals("δ Scuti variable", first.description)
         assertEquals(PhotometryKind.VARIABLE, first.kind)
         assertEquals("mpuma", second.id)
         assertTrue(!second.isUp && second.rises != null)

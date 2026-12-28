@@ -59,8 +59,6 @@ data class MyListRow(
     val thumbnailUrl: String?,
     /** The chosen equipment setup's name, if any. */
     val setupName: String?,
-    /** The object has a saved framing. */
-    val isFraming: Boolean,
     /** Where it is at the time shown; null without a location or for an object no longer in the catalog. */
     val position: SkyPosition? = null,
     /** Its transit during the night shown. */
@@ -163,7 +161,6 @@ class MyListViewModel(
                     deepSkyType = dso?.type,
                     thumbnailUrl = thumbnails[item.objectId],
                     setupName = item.equipmentSetupId?.let(setupNames::get),
-                    isFraming = item.framing != null,
                     position = computed?.rows?.get(item.objectId)?.position,
                     transit = computed?.rows?.get(item.objectId)?.transit,
                     rises = computed?.rows?.get(item.objectId)?.rises,
