@@ -1,7 +1,15 @@
 # 0029. My list: saved objects and framings
 
 - **Status:** Accepted
-- **Date:** 2026-12-24 (amended 2026-12-25: one entry per object; amended 2026-12-27: object plans)
+- **Date:** 2026-12-24 (amended 2026-12-25: one entry per object; amended 2026-12-27: object plans; note 2026-12-28: group targets)
+
+## Note 2026-12-28: a few group targets are catalog objects
+
+Where this record says group shots are framings (the Leo Triplet, Markarian's Chain), four are now
+catalog objects of their own: the Ghosts of Cassiopeia, the Leo Triplet, Markarian's Chain and the
+Rho Ophiuchi Complex (backend ADR 0005, amended; `catalog/data/groups.csv`). They are bookmarked
+and framed like any other object. Every other group shot is still a framing saved on one of its
+members.
 
 ## Amendment 2026-12-27: object plans
 
