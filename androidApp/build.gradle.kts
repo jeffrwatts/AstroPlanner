@@ -38,7 +38,7 @@ android {
         // Ships on the existing Play listing of the previous implementation.
         applicationId = "com.islandskiesastro.astroplanner"
         minSdk = libs.versions.android.minSdk.get().toInt()
-        // Device tests (src/androidTest): journeys through the real app, on an emulator or Test Lab.
+        // Device tests (src/androidTest): journeys through the real app, on an emulator or phone.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // 1 marks a local build; CI uploads use 100 + the release run number (docs/release.md).

@@ -1,6 +1,6 @@
 # 0036. Device tests on Firebase Test Lab
 
-- **Status:** Proposed
+- **Status:** Superseded by [0037](0037-device-tests-on-github-hosted-runners.md)
 - **Date:** 2026-12-27
 
 ## Context
