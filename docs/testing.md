@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Unit tests | `shared/src/commonTest`, `androidApp/src/test`, `astro/src/commonTest` | `./gradlew check`, on every PR | ViewModels, repositories, mappers and the astronomy math, with fakes and in-memory databases |
 | Device tests (Android) | `androidApp/src/androidTest` | By hand on an emulator or phone; nightly on Firebase Test Lab | Journeys through the real app on a device, network included |
-| UI tests (iOS) | `iosApp/AstroPlannerUITests` | By hand on a simulator; Firebase Test Lab later (ADR 0036) | The same journeys, through the SwiftUI app |
+| UI tests (iOS) | `iosApp/AstroPlannerUITests` | By hand on a simulator; nightly on a GitHub-hosted simulator (ADR 0036) | The same journeys, through the SwiftUI app |
 
 ## Device tests (Android)
 
@@ -79,6 +79,16 @@ through a launch argument instead of a rule:
   site again and delete the test site.
 
 Debug builds only: `prepareForUITests()` in `AstroPlannerApp.swift` is compiled under `#if DEBUG`.
+
+### Nightly
+
+The **Device tests** workflow's iOS job runs them on the newest iPhone simulator of a
+GitHub-hosted macOS runner, alongside the Android run on Test Lab. Hosted runners are free for a
+public repository and need no signing. When a test fails, the result bundle (`.xcresult`, with each
+test's log and screenshots) is kept as a run artifact for 14 days; open it in Xcode.
+
+Firebase Test Lab shuts down on 30 September 2027 (ADR 0036, amendment); the plan is to move the
+Android run to an emulator on a hosted runner before then.
 
 ### Running them
 
