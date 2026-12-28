@@ -46,3 +46,4 @@ next free number, and link it from the PR that implements it.
 | [0035](0035-add-site-from-a-map.md) | Add a site from a map | Proposed |
 | [0036](0036-device-tests-on-firebase-test-lab.md) | Device tests on Firebase Test Lab | Superseded by 0037 |
 | [0037](0037-device-tests-on-github-hosted-runners.md) | Device tests on GitHub-hosted runners | Proposed |
+| [0038](0038-aavso-campaigns-in-the-photometry-tab.md) | AAVSO campaigns in the Photometry tab | Proposed |

@@ -5,6 +5,10 @@ import com.jeffrwatts.astroplanner.site.data.DefaultPlaceLookupRepository
 import com.jeffrwatts.astroplanner.site.data.PlaceLookupRepository
 import com.jeffrwatts.astroplanner.site.data.network.OpenMeteoPointDetailsNetworkDataSource
 import com.jeffrwatts.astroplanner.site.data.network.PointDetailsNetworkDataSource
+import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
+import com.jeffrwatts.astroplanner.campaigns.data.OfflineFirstCampaignRepository
+import com.jeffrwatts.astroplanner.campaigns.data.network.CampaignNetworkDataSource
+import com.jeffrwatts.astroplanner.campaigns.data.network.KtorCampaignNetworkDataSource
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.OfflineFirstPhotometryRepository
@@ -141,6 +145,9 @@ internal val photometryModule = module {
     single { get<AstroPlannerDatabase>().photometryDao() }
     single<PreparationNetworkDataSource> { KtorPreparationNetworkDataSource(client = get(), appCheck = get()) }
     single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get()) }
+    single<CampaignNetworkDataSource> { KtorCampaignNetworkDataSource(client = get()) }
+    single { get<AstroPlannerDatabase>().campaignDao() }
+    single<CampaignRepository> { OfflineFirstCampaignRepository(network = get(), dao = get()) }
     factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }
 }
 

@@ -44,7 +44,14 @@ bucket (blue) and what only the user creates (amber):
 | `comparison_stars` | The chart's stars, brightest first, with their bands as published | Replaced with the details; deleted with them |
 
 `added_targets` is joined to the index by `targetId` without a foreign key, on purpose: replacing
-the index must never take the user's choices with it. Details and stars do hang off
+the index must never take the user's choices with it.
+
+**Campaigns (ADR 0038).** `CampaignDao` caches AAVSO's current photometry campaigns from
+`photometry/v1/campaigns.json`: `campaigns`, `campaign_targets` and `campaigns_info`, replaced whole
+every 12 hours. Campaign stars that aren't in the index go in `campaign_stars`, without an
+ephemeris. The tab's queries read the `photometry_entries` view (the index plus those stars), so a
+campaign star is searched, added and opened like any other. Replacing the campaigns keeps the
+campaign stars the user added. Details and stars do hang off
 `added_targets` by foreign key, so removing a target removes everything fetched for it.
 
 **Arriving later (ADR 0033).** A star no one has added before has no file yet. The repository

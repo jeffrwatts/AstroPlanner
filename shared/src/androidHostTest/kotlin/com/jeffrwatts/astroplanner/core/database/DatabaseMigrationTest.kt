@@ -257,6 +257,25 @@ class DatabaseMigrationTest {
         assertEquals(listOf("m51"), migrated.objectPlanDao().observeAll().first().map { it.objectId })
     }
 
+    @Test
+    fun version16To17KeepsAddedTargetsAndAddsEmptyCampaigns() = runTest {
+        createDatabaseAtVersion(16) { db ->
+            db.execSQL(
+                """INSERT INTO photometry_index (targetId, kind, displayName, searchKey, raHours, decDegrees, frameArcmin, vsxOid,
+                   variableType, magnitudeBright, magnitudeFaint, magnitudeBand, periodDays, periodUncertaintyDays, epochHjd, epochKind)
+                   VALUES ('vsx136545', 'variable', 'MP UMa', 'mpuma', 11.34, 39.35, 30, 136545, 'HADS', 11.74, 11.85, 'V', 0.0712805, 5e-8, 2456824.769, 'max')""",
+            )
+            db.execSQL("INSERT INTO added_targets (targetId, addedAtEpochMillis) VALUES ('vsx136545', 1)")
+        }
+
+        val migrated = open()
+        database = migrated
+
+        assertEquals(listOf("MP UMa"), migrated.photometryDao().observeAdded().first().map { it.entry.displayName }, "read through photometry_entries")
+        assertEquals(emptyList(), migrated.campaignDao().observeCampaigns().first())
+        assertNull(migrated.campaignDao().info())
+    }
+
     private fun open(): AstroPlannerDatabase =
         Room.databaseBuilder<AstroPlannerDatabase>(context, file.absolutePath).addMigrations(MIGRATION_13_14).build()
 

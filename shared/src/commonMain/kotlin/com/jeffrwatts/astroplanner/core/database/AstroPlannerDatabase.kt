@@ -1,6 +1,12 @@
 package com.jeffrwatts.astroplanner.core.database
 
+import com.jeffrwatts.astroplanner.campaigns.data.local.CampaignDao
+import com.jeffrwatts.astroplanner.campaigns.data.local.CampaignEntity
+import com.jeffrwatts.astroplanner.campaigns.data.local.CampaignStarEntity
+import com.jeffrwatts.astroplanner.campaigns.data.local.CampaignTargetEntity
+import com.jeffrwatts.astroplanner.campaigns.data.local.CampaignsInfoEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.AddedTargetEntity
+import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryEntryView
 import com.jeffrwatts.astroplanner.photometry.data.local.ComparisonStarEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryIndexEntity
@@ -73,6 +79,9 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *     saved before it.
  * 16. Object plans replace My list items (ADR 0029, amended): one row per object with an optional
  *     bookmark, setup and framing ([Migration15To16]; the old items are dropped).
+ * 17. AAVSO campaigns, their targets and the campaign stars outside the index, and the
+ *     `photometry_entries` view the Photometry tab reads (ADR 0038; new tables and a view; automatic
+ *     migration). Empty until the campaigns file is downloaded.
  */
 @Database(
     entities = [
@@ -81,8 +90,10 @@ internal const val DATABASE_NAME = "astroplanner.db"
         RedSpotEntity::class, CustomObjectEntity::class, HiddenObjectEntity::class, ObjectPlanEntity::class,
         PhotometryIndexEntity::class, PhotometryIndexInfoEntity::class, AddedTargetEntity::class,
         TargetDetailsEntity::class, ComparisonStarEntity::class,
+        CampaignEntity::class, CampaignTargetEntity::class, CampaignStarEntity::class, CampaignsInfoEntity::class,
     ],
-    version = 16,
+    views = [PhotometryEntryView::class],
+    version = 17,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
         AutoMigration(from = 2, to = 3),
@@ -98,6 +109,7 @@ internal const val DATABASE_NAME = "astroplanner.db"
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16, spec = Migration15To16::class),
+        AutoMigration(from = 16, to = 17),
     ],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
@@ -112,6 +124,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun hiddenObjectDao(): HiddenObjectDao
     abstract fun objectPlanDao(): ObjectPlanDao
     abstract fun photometryDao(): PhotometryDao
+    abstract fun campaignDao(): CampaignDao
 }
 
 /** Upgrades from version 1 get the preloaded sites that a new install gets in [PreloadDefaults]. */
