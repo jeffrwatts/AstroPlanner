@@ -63,8 +63,9 @@ class AppJourneysTest {
 
     @Test
     fun addSiteOpensTheMapAndCancels() {
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Settings"), TIMEOUT)
-        compose.onAllNodes(hasContentDescription("Settings")).onFirst().performClick()
+        compose.onNode(hasText("Tools") and hasClickAction()).performClick()
+        compose.onNode(hasText("Sites") and hasClickAction()).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Add site"), TIMEOUT)
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add site"))
         compose.onNode(hasText("Add site") and hasClickAction()).performClick()
         compose.waitUntilAtLeastOneExists(hasText("Search for a place"), TIMEOUT)

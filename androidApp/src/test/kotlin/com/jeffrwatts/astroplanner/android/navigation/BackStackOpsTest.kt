@@ -17,7 +17,7 @@ class BackStackOpsTest {
 
     @Test
     fun doubleBackFromOneScreenStopsAtRoot() {
-        val stack = mutableListOf<NavKey>(SkyTonightKey, SettingsKey)
+        val stack = mutableListOf<NavKey>(SkyTonightKey, SitesKey)
         assertTrue(stack.popOrKeepRoot())
         assertFalse(stack.popOrKeepRoot())
         assertEquals(listOf<NavKey>(SkyTonightKey), stack)
@@ -25,7 +25,7 @@ class BackStackOpsTest {
 
     @Test
     fun popToRootLeavesOnlyTheRoot() {
-        val stack = mutableListOf<NavKey>(SkyTonightKey, SettingsKey, JupiterKey(1L))
+        val stack = mutableListOf<NavKey>(SkyTonightKey, SitesKey, JupiterKey(1L))
         stack.popToRoot()
         assertEquals(listOf<NavKey>(SkyTonightKey), stack)
     }

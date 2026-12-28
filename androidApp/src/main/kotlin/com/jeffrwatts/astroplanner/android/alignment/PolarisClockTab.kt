@@ -56,7 +56,7 @@ fun PolarisClockTab(uiState: PolarAlignmentUiState, actions: PolarAlignmentActio
         when {
             uiState.needsLocation -> {
                 Text(stringResource(R.string.align_needs_location), style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = actions.onOpenSettings) { Text(stringResource(R.string.sky_open_settings)) }
+                TextButton(onClick = actions.onOpenSites) { Text(stringResource(R.string.sky_open_sites)) }
             }
             uiState.isSouthern || clock == null || position == null ->
                 Text(stringResource(R.string.clock_southern), style = MaterialTheme.typography.titleLarge)

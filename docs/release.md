@@ -33,7 +33,7 @@ The same push is archived, signed and uploaded to **TestFlight** by
 
 ## Versions
 
-Every build has two numbers. Settings → About shows both, for example **Version 2.0.0 (143)**.
+Every build has two numbers. Tools › About shows both, for example **Version 2.0.0 (143)**.
 
 | | Example | Who sets it | When it changes |
 |---|---|---|---|

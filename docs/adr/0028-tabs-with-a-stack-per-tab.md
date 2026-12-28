@@ -1,7 +1,25 @@
 # 0028. Tabs, each with its own back stack
 
 - **Status:** Proposed
-- **Date:** 2026-12-24
+- **Date:** 2026-12-24 (amended 2026-12-28: Tools tab, no Settings)
+
+## Amendment 2026-12-28: a Tools tab, and no Settings
+
+The fourth tab is now **Tools**, as foreseen below. Its first screen is a grid: Polar alignment as a
+large first tile, then Sites and Equipment side by side, then About (Credits, Version). Each tile
+pushes its screen on the Tools stack.
+
+- **Settings is gone.** Its sections became the Sites screen (device location, saved sites, the
+  minimum altitude) and the Equipment screen, each with its own shared ViewModel
+  (`SitesViewModel`, `EquipmentViewModel`) in place of `SettingsViewModel`. No top bar has a gear.
+- **The site is switched from Tonight.** Tonight's title is the site name as a button; it opens a
+  bottom sheet with the device location and the saved sites, the one in use checked, and an "Add or
+  edit sites" link that pushes Sites on Tonight's stack. `SkyTonightViewModel` exposes the saved
+  sites and the selection for it.
+- **Sites still opens on other tabs' stacks** when a screen there needs a position (Tonight's
+  message without one, Polar alignment's), as Settings did.
+
+The rules about Settings below are kept as the record of the earlier choice.
 
 ## Context
 

@@ -31,13 +31,17 @@ import androidx.navigation3.ui.NavDisplay
 import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.addobject.AddObjectRoute
 import com.jeffrwatts.astroplanner.android.addsite.AddSiteRoute
-import com.jeffrwatts.astroplanner.android.alignment.CompassIcon
 import com.jeffrwatts.astroplanner.android.alignment.PolarAlignmentRoute
 import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
 import com.jeffrwatts.astroplanner.android.jupiter.JupiterRoute
 import com.jeffrwatts.astroplanner.android.mylist.MyListRoute
 import com.jeffrwatts.astroplanner.android.objectdetails.ObjectDetailsRoute
-import com.jeffrwatts.astroplanner.android.settings.SettingsRoute
+import com.jeffrwatts.astroplanner.android.tools.CreditsScreen
+import com.jeffrwatts.astroplanner.android.tools.EquipmentRoute
+import com.jeffrwatts.astroplanner.android.tools.SitesRoute
+import com.jeffrwatts.astroplanner.android.tools.ToolsActions
+import com.jeffrwatts.astroplanner.android.tools.ToolsIcon
+import com.jeffrwatts.astroplanner.android.tools.ToolsRoute
 import com.jeffrwatts.astroplanner.android.skytonight.SkyTonightRoute
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -62,8 +66,21 @@ data object CampaignsKey : NavKey
 @Serializable
 data class CampaignKey(val campaignId: Int) : NavKey
 
+/** Polar alignment, sites, equipment and About, as tiles and rows. */
 @Serializable
-data object SettingsKey : NavKey
+data object ToolsKey : NavKey
+
+/** The device location and saved sites, and the minimum altitude. */
+@Serializable
+data object SitesKey : NavKey
+
+/** The equipment setups. */
+@Serializable
+data object EquipmentKey : NavKey
+
+/** Where the app's data and pictures come from. */
+@Serializable
+data object CreditsKey : NavKey
 
 /** Add an observing site by moving a map under a pin (ADR 0035). */
 @Serializable
@@ -90,14 +107,14 @@ data class FieldOfViewKey(val objectId: String) : NavKey
 data class JupiterKey(val timeEpochMillis: Long) : NavKey
 
 /**
- * The tabs, in bar order. Each has its own back stack, starting at [root]. Settings is not a tab:
- * each tab's top bar opens it on that tab's stack.
+ * The tabs, in bar order. Each has its own back stack, starting at [root]. Sites also opens on
+ * another tab's stack when a screen there needs a position (Tonight's site sheet, for one).
  */
 enum class TopLevel(val root: NavKey, @StringRes val label: Int) {
     TONIGHT(SkyTonightKey, R.string.tab_tonight),
     MY_LIST(MyListKey, R.string.tab_my_list),
     PHOTOMETRY(PhotometryKey, R.string.tab_photometry),
-    ALIGNMENT(PolarAlignmentKey, R.string.tab_alignment),
+    TOOLS(ToolsKey, R.string.tab_tools),
 }
 
 /**
@@ -119,7 +136,7 @@ fun AstroPlannerNavigation() {
     val stacks: Map<TopLevel, NavBackStack<NavKey>> = mapOf(
         TopLevel.TONIGHT to rememberNavBackStack(SkyTonightKey),
         TopLevel.MY_LIST to rememberNavBackStack(MyListKey),
-        TopLevel.ALIGNMENT to rememberNavBackStack(PolarAlignmentKey),
+        TopLevel.TOOLS to rememberNavBackStack(ToolsKey),
         TopLevel.PHOTOMETRY to rememberNavBackStack(PhotometryKey),
     )
     // State saved while a stack was empty must not reach NavDisplay: reseed it with its root.
@@ -170,29 +187,27 @@ private val TopLevel.icon: ImageVector
         TopLevel.TONIGHT -> NightIcon
         TopLevel.MY_LIST -> Icons.AutoMirrored.Filled.List
         TopLevel.PHOTOMETRY -> LightCurveIcon
-        TopLevel.ALIGNMENT -> CompassIcon
+        TopLevel.TOOLS -> ToolsIcon
     }
 
 /** Every screen, as it opens on [stack]: the tab it was reached from. */
 private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
-    val openSettings: () -> Unit = { stack.add(SettingsKey) }
+    val openSites: () -> Unit = { stack.add(SitesKey) }
     val back: () -> Unit = { stack.popOrKeepRoot() }
     entry<SkyTonightKey> {
         SkyTonightRoute(
-            onOpenSettings = openSettings,
+            onOpenSites = openSites,
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
             onLookUpOnline = { query, time -> stack.add(AddObjectKey(query, time.toEpochMilliseconds())) },
         )
     }
     entry<MyListKey> {
         MyListRoute(
-            onOpenSettings = openSettings,
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
         )
     }
     entry<PhotometryKey> {
         PhotometryRoute(
-            onOpenSettings = openSettings,
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
             onOpenCampaigns = { stack.add(CampaignsKey) },
         )
@@ -211,7 +226,7 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         AddSiteRoute(onBack = back)
     }
     entry<PolarAlignmentKey> {
-        PolarAlignmentRoute(onOpenSettings = openSettings)
+        PolarAlignmentRoute(onBack = back, onOpenSites = openSites)
     }
     entry<AddObjectKey> { key ->
         AddObjectRoute(
@@ -240,7 +255,23 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
     entry<FieldOfViewKey> { key ->
         FieldOfViewRoute(objectId = key.objectId, onBack = back)
     }
-    entry<SettingsKey> {
-        SettingsRoute(onBack = back, onAddSite = { stack.add(AddSiteKey) })
+    entry<ToolsKey> {
+        ToolsRoute(
+            ToolsActions(
+                onOpenAlignment = { stack.add(PolarAlignmentKey) },
+                onOpenSites = openSites,
+                onOpenEquipment = { stack.add(EquipmentKey) },
+                onOpenCredits = { stack.add(CreditsKey) },
+            ),
+        )
+    }
+    entry<SitesKey> {
+        SitesRoute(onBack = back, onAddSite = { stack.add(AddSiteKey) })
+    }
+    entry<EquipmentKey> {
+        EquipmentRoute(onBack = back)
+    }
+    entry<CreditsKey> {
+        CreditsScreen(onBack = back)
     }
 }

@@ -54,7 +54,7 @@ region(20, 42, CLIENT_RIGHT - 20, 1658, "", solid=True, rx=20)
 
 # UI layer
 region(40, 58, CLIENT_RIGHT - 60, 372, "UI layer  (Compose and SwiftUI screens; shared ViewModels in :shared)")
-box(60, 96, 1190, 44, ["Navigator: tabs Tonight · My list · Photometry · Alignment, each with its own back stack of saved keys (Navigation 3 / NavigationStack)"], fill="#ececec", size=13)
+box(60, 96, 1190, 44, ["Navigator: tabs Tonight · My list · Photometry · Tools, each with its own back stack of saved keys (Navigation 3 / NavigationStack)"], fill="#ececec", size=13)
 screens = [
     ("Tonight", "SkyTonight"),
     ("My list", "MyList"),
@@ -65,7 +65,8 @@ screens = [
     ("Jupiter", "Jupiter"),
     ("Add Object", "AddObject"),
     ("Add Site", "AddSite"),
-    ("Settings", "Settings"),
+    ("Sites", "Sites"),
+    ("Equipment", "Equipment"),
 ]
 for i, (screen, vm) in enumerate(screens):
     x = 60 + i * 101

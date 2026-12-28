@@ -4,7 +4,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
-import com.jeffrwatts.astroplanner.settings.SettingsViewModel
+import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
+import com.jeffrwatts.astroplanner.tools.SitesViewModel
 import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
@@ -72,7 +73,8 @@ class KoinGraphTest : KoinTest {
         }
 
         assertNotNull(get<SiteRepository>())
-        assertNotNull(get<SettingsViewModel>())
+        assertNotNull(get<SitesViewModel>())
+        assertNotNull(get<EquipmentViewModel>())
     }
 
     @Test

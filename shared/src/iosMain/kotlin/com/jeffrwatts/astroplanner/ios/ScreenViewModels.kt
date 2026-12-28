@@ -16,7 +16,8 @@ import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
 import com.jeffrwatts.astroplanner.mylist.MyListViewModel
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
-import com.jeffrwatts.astroplanner.settings.SettingsViewModel
+import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
+import com.jeffrwatts.astroplanner.tools.SitesViewModel
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -42,7 +43,8 @@ class ScreenViewModels : KoinComponent {
 
     fun skyTonight(): SkyTonightViewModel = provide { get() }
 
-    fun settings(): SettingsViewModel = provide { get() }
+    fun sites(): SitesViewModel = provide { get() }
+    fun equipment(): EquipmentViewModel = provide { get() }
 
     fun addSite(): AddSiteViewModel = provide { get() }
 

@@ -27,7 +27,7 @@ follows one feature down through its tables, domain logic and backend, with a fl
 ### Navigator
 
 `AstroPlannerNavigation` (Navigation 3, ADR 0014) owns four tabs, Tonight, My list, Photometry
-and Alignment, each with its own back stack: a list of `@Serializable` keys saved across process
+and Tools, each with its own back stack: a list of `@Serializable` keys saved across process
 death. Tapping the selected tab again pops its stack to the first screen.
 
 | Key | Screen |
@@ -35,15 +35,18 @@ death. Tapping the selected tab again pops its stack to the first screen.
 | `SkyTonightKey` | Tonight tab: the catalog's objects up tonight |
 | `MyListKey` | My list tab: the bookmarked objects (ADR 0029) |
 | `PhotometryKey` | Photometry tab: variable stars and standard fields the user added (ADR 0032) |
-| `PolarAlignmentKey` | Alignment tab: rough polar alignment and the Polaris clock |
+| `ToolsKey` | Tools tab: tiles for polar alignment, sites and equipment, and About (ADR 0028, amended) |
+| `PolarAlignmentKey` | Rough polar alignment and the Polaris clock (from Tools) |
 | `ObjectDetailsKey(objectId, timeEpochMillis)` | Details of one object, for the time the list showed |
 | `FieldOfViewKey(objectId)` | Camera framing over a survey image |
 | `JupiterKey(timeEpochMillis)` | Jupiter's moons, shadows and Red Spot through a night (from Jupiter's details screen) |
 | `AddObjectKey(query, timeEpochMillis)` | Looking up a name outside the catalog and saving it (ADR 0024) |
-| `SettingsKey` | Sites, equipment and observing preferences |
+| `SitesKey` | The device location, saved sites and the minimum altitude (from Tools, or from a screen that needs a position) |
+| `EquipmentKey` | Equipment setups (from Tools) |
+| `CreditsKey` | Data and picture credits (from Tools) |
 
 Each entry gets its own `ViewModelStore`, so a screen's ViewModel is cleared when the screen is
-popped. Screens receive navigation as callbacks (`onOpenObject`, `onOpenSettings`, `onBack`) and
+popped. Screens receive navigation as callbacks (`onOpenObject`, `onOpenSites`, `onBack`) and
 never see the back stack. There are no deep links yet.
 
 ### Screens and state holders
@@ -55,7 +58,7 @@ previewed and tested with any state.
 
 | Screen (`:androidApp`) | ViewModel (`:shared`) | Reads from | What the screen shows |
 |---|---|---|---|
-| Tonight | `SkyTonightViewModel` | DeepSkyObject, ObjectImage, Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers; date steps, Tonight/Live chip, the Moon, the dusk-to-dawn slider; pull to refresh |
+| Tonight | `SkyTonightViewModel` | DeepSkyObject, ObjectImage, Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers; date steps, Tonight/Live chip, the Moon, the dusk-to-dawn slider; pull to refresh; the site name opens a sheet to switch sites |
 | My list | `MyListViewModel` | ObjectPlan, ObjectImage, Equipment, Site and PlanningTime repositories; `ObserveObjectsUseCase`, `ComputeSkyTonightUseCase` | The bookmarked objects with their pictures and setups, where they are at the time shown, the same header as Tonight; swipe to remove with Undo (ADR 0029) |
 | Photometry | `PhotometryViewModel` | Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | The variable stars and standard fields the user added, where they are at the time shown; a search of the index to add stars; the standard-fields browser; stars still being prepared (ADR 0031, 0032, 0033) |
 | Object Details | `ObjectDetailsViewModel` | DeepSkyObject, ObjectImage, Site, ObservingPreferences, ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`, `ComputeObjectNightUseCase` | Photo (or a survey picture, or a drawn picture by type), coordinates, the night, the Moon, the transit, the altitude chart, bookmark and setup; a photometry target's predicted events, chart and comparison stars (ADR 0031); `FullscreenChart` in landscape marks the meridian and minimum-altitude crossings |
@@ -64,7 +67,9 @@ previewed and tested with any state.
 | Polar Alignment | `PolarAlignmentViewModel` | Site and Pointing repositories | Point north: camera preview, pole and Polaris markers, turn/raise guidance. Polaris clock: Polaris's position on a 12-hour dial (ADR 0019) |
 | Add Object | `AddObjectViewModel` | ObjectLookup and DeepSkyObject repositories | A lookup by name outside the catalog, run on a button, never per keystroke; Save adds the object to the catalog's saved objects (ADR 0024) |
 | Add Site | `AddSiteViewModel` | Site and PlaceLookup repositories | A map with a fixed centre pin (Google Maps / MapKit): search by place, the pin's coordinates, name, elevation and time zone filled in and editable, saved sites shown as markers, Save (ADR 0035) |
-| Settings | `SettingsViewModel` | Site, Equipment, EquipmentCatalog and ObservingPreferences repositories | Sites (Add site opens the Add Site screen), equipment setups with their field of view and the equipment picker (ADR 0034), the minimum-altitude stepper |
+| Tools | none (no state) | | Tiles for Polar alignment, Sites and Equipment; Credits and the version |
+| Sites | `SitesViewModel` | Site and ObservingPreferences repositories | The device location with its permission and fix, the saved sites (Add site opens the Add Site screen), the minimum-altitude stepper |
+| Equipment | `EquipmentViewModel` | Equipment and EquipmentCatalog repositories | Equipment setups with their field of view, and the add form with the equipment picker (ADR 0034) |
 
 ViewModels combine their repositories' flows (and a clock, where time moves) with `combine`, run
 heavy calculation on a background dispatcher (`flowOn`), and expose the result with
@@ -258,7 +263,7 @@ asks for a fresh fix. Offline, the cached catalog stays on screen with a refresh
 **Opening an object.** The Navigator pushes `ObjectDetailsKey(id, time)`. A new
 `ObjectDetailsViewModel` combines the object, its photo URL, the active site and the minimum
 altitude, and runs `ComputeObjectNightUseCase` off the main thread. Changing the minimum altitude
-in Settings writes one row; an open details screen recomputes because it observes that row.
+in Tools › Sites writes one row; an open details screen recomputes because it observes that row.
 
 **Polar alignment.** `PointingRepository` registers the rotation vector sensor only while the
 point tab collects its flow, smooths the readings, and corrects magnetic azimuth by the site's

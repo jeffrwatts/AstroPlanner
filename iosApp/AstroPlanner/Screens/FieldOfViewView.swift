@@ -268,7 +268,7 @@ private struct Controls: View {
             }
             Text("Contrast").font(.subheadline.weight(.semibold))
             Slider(value: Binding(get: { Double(state.contrast) }, set: { viewModel.setContrast(contrast: Float($0)) }), in: 0...1)
-            Text("Digitized Sky Survey image (STScI), CC BY-NC-SA 4.0. Full credits in Settings.")
+            Text("Digitized Sky Survey image (STScI), CC BY-NC-SA 4.0. Full credits in Tools › Credits.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .font(.body)

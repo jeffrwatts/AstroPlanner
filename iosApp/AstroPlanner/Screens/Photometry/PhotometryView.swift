@@ -7,7 +7,6 @@ import SwiftUI
 /// same shared ViewModel.
 struct PhotometryView: View {
     let open: (Route) -> Void
-    let openSettings: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var scope = ScreenScope()
@@ -61,10 +60,6 @@ struct PhotometryView: View {
                     Image(systemName: searchOpen ? "xmark" : "magnifyingglass")
                 }
                 .accessibilityLabel(searchOpen ? "Close search" : "Find a variable star")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: openSettings) { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
             }
         }
         .task {

@@ -6,7 +6,7 @@ import UIKit
 /// the mount's axis at the celestial pole, over the camera picture; Polaris clock shows where
 /// Polaris sits around the pole for a polar scope. Matches Android over the shared ViewModel.
 struct PolarAlignmentView: View {
-    let openSettings: () -> Void
+    let openSites: () -> Void
 
     @State private var scope = ScreenScope()
     @State private var state: PolarAlignmentUiState?
@@ -24,20 +24,14 @@ struct PolarAlignmentView: View {
             .padding(.vertical, 8)
             if let state {
                 switch state.tab {
-                case .point: PointTab(state: state, cameraGranted: cameraGranted, openSettings: openSettings)
-                case .polarisClock: PolarisClockTab(state: state, viewModel: viewModel, openSettings: openSettings)
+                case .point: PointTab(state: state, cameraGranted: cameraGranted, openSites: openSites)
+                case .polarisClock: PolarisClockTab(state: state, viewModel: viewModel, openSites: openSites)
                 }
             }
             Spacer(minLength: 0)
         }
         .navigationTitle("Polar alignment")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: openSettings) { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
-            }
-        }
         .sensoryFeedback(.success, trigger: state?.onTarget == true) { _, onTarget in onTarget }
         // Alignment takes minutes with hands on the mount; the screen should not lock.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
@@ -66,7 +60,7 @@ private let poorHeadingDegrees = 10.0
 private struct PointTab: View {
     let state: PolarAlignmentUiState
     let cameraGranted: Bool
-    let openSettings: () -> Void
+    let openSites: () -> Void
 
     var body: some View {
         ScrollView {
@@ -74,7 +68,7 @@ private struct PointTab: View {
                 Viewfinder(state: state, showCamera: cameraGranted)
                     .aspectRatio(1, contentMode: .fit)
                 VStack(alignment: .leading, spacing: 6) {
-                    Guidance(state: state, openSettings: openSettings)
+                    Guidance(state: state, openSites: openSites)
                     Readouts(state: state)
                     Group {
                         if !cameraGranted { Text("The camera is off (no permission); the guide still works.") }
@@ -206,13 +200,13 @@ private func drawMarker(_ context: GraphicsContext, _ size: CGSize, _ here: Shar
 
 private struct Guidance: View {
     let state: PolarAlignmentUiState
-    let openSettings: () -> Void
+    let openSites: () -> Void
 
     var body: some View {
         if state.sensorUnavailable {
             Text("This phone has no orientation sensor.").font(.title3)
         } else if state.needsLocation {
-            NeedsLocation(openSettings: openSettings)
+            NeedsLocation(openSites: openSites)
         } else if state.onTarget {
             Text("On the pole ✓").font(.title.bold()).foregroundStyle(onTargetGreen)
         } else if let c = state.correction {
@@ -228,12 +222,12 @@ private struct Guidance: View {
 }
 
 private struct NeedsLocation: View {
-    let openSettings: () -> Void
+    let openSites: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Choose a site or use the device location to find the pole.").font(.title3)
-            Button("Open settings", action: openSettings).buttonStyle(.bordered)
+            Button("Open Sites", action: openSites).buttonStyle(.bordered)
         }
     }
 }
@@ -271,13 +265,13 @@ private struct Readouts: View {
 private struct PolarisClockTab: View {
     let state: PolarAlignmentUiState
     let viewModel: PolarAlignmentViewModel
-    let openSettings: () -> Void
+    let openSites: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 if state.needsLocation {
-                    NeedsLocation(openSettings: openSettings)
+                    NeedsLocation(openSites: openSites)
                 } else if state.isSouthern || state.clock == nil || state.polarisPosition == nil {
                     Text("Polaris is not visible from the southern hemisphere.").font(.title3)
                 } else if let clock = state.clock, let position = state.polarisPosition {

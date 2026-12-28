@@ -36,7 +36,7 @@ next free number, and link it from the PR that implements it.
 | [0025](0025-app-check-for-backend-calls.md) | App Check tokens on calls to AstroPlanner's backend | Proposed |
 | [0026](0026-offline-images.md) | Offline images in app storage | Proposed |
 | [0027](0027-hiding-objects.md) | Hiding objects instead of a target list | Superseded (removed 2026-12-28) |
-| [0028](0028-tabs-with-a-stack-per-tab.md) | Tabs, each with its own back stack | Proposed |
+| [0028](0028-tabs-with-a-stack-per-tab.md) | Tabs, each with its own back stack (amended: Tools tab, no Settings) | Proposed |
 | [0029](0029-my-list.md) | My list: saved objects and framings (amended: object plans) | Accepted |
 | [0030](0030-testflight-release.md) | Release pipeline to TestFlight | Proposed |
 | [0031](0031-photometry-targets.md) | Photometry targets in the app | Proposed |

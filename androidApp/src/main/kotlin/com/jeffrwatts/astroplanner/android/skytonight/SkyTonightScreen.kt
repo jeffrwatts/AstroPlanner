@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
@@ -54,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -107,7 +105,7 @@ import kotlin.time.Instant
 /** Connects the screen to its ViewModel. Everything below this is stateless and previewable. */
 @Composable
 fun SkyTonightRoute(
-    onOpenSettings: () -> Unit,
+    onOpenSites: () -> Unit,
     onOpenObject: (objectId: String, time: Instant) -> Unit,
     onLookUpOnline: (query: String, time: Instant) -> Unit,
     viewModel: SkyTonightViewModel = koinViewModel(),
@@ -116,7 +114,9 @@ fun SkyTonightRoute(
     SkyTonightScreen(
         uiState = uiState,
         actions = SkyTonightActions(
-            onOpenSettings = onOpenSettings,
+            onOpenSites = onOpenSites,
+            onSelectSite = viewModel::selectSite,
+            onSelectDeviceLocation = viewModel::selectDeviceLocation,
             onOpenObject = { id -> uiState.time?.let { onOpenObject(id, it) } },
             onLookUpOnline = { query -> uiState.time?.let { onLookUpOnline(query, it) } },
             onRefresh = viewModel::refresh,
@@ -133,7 +133,10 @@ fun SkyTonightRoute(
 
 /** The events the screen sends up. */
 data class SkyTonightActions(
-    val onOpenSettings: () -> Unit = {},
+    /** Opens Tools › Sites, to add, edit or allow the device location. */
+    val onOpenSites: () -> Unit = {},
+    val onSelectSite: (siteId: Long) -> Unit = {},
+    val onSelectDeviceLocation: () -> Unit = {},
     val onOpenObject: (objectId: String) -> Unit = {},
     /** Opens Add Object with the search text, for objects that aren't in the catalog. */
     val onLookUpOnline: (query: String) -> Unit = {},
@@ -155,6 +158,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     val hasCatalog = !uiState.sky?.objects.isNullOrEmpty()
     // Short-lived UI-element state: open panels and dialogs. Saved across rotation.
     var pickingDate by remember { mutableStateOf(false) }
+    var choosingSite by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
     val errorText = uiState.refreshError?.let { refreshErrorText(it) }
@@ -169,11 +173,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        uiState.siteName ?: stringResource(R.string.sky_current_location),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    SiteButton(uiState.siteName ?: stringResource(R.string.sky_current_location)) { choosingSite = true }
                 },
                 actions = {
                     IconButton(onClick = {
@@ -185,9 +185,6 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                             contentDescription = stringResource(if (searchOpen) R.string.sky_search_close else R.string.sky_search),
                         )
                     }
-                    IconButton(onClick = actions.onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                    }
                 },
             )
         },
@@ -195,7 +192,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             when {
-                uiState.needsLocation -> Message(stringResource(R.string.sky_needs_location), stringResource(R.string.sky_open_settings), actions.onOpenSettings)
+                uiState.needsLocation -> Message(stringResource(R.string.sky_needs_location), stringResource(R.string.sky_open_sites), actions.onOpenSites)
                 objects == null || zone == null -> CenteredProgress()
                 else -> {
                     // Fixed above the list: only the list scrolls.
@@ -255,6 +252,15 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
         }
     }
 
+    if (choosingSite) {
+        SiteSheet(
+            uiState = uiState,
+            onDismiss = { choosingSite = false },
+            onSelectSite = { choosingSite = false; actions.onSelectSite(it) },
+            onSelectDeviceLocation = { choosingSite = false; actions.onSelectDeviceLocation() },
+            onOpenSites = { choosingSite = false; actions.onOpenSites() },
+        )
+    }
     if (pickingDate && zone != null && uiState.time != null) {
         NightDatePicker(
             initial = uiState.eveningDate(zone.toKotlinTimeZone()).toJavaLocalDate(),

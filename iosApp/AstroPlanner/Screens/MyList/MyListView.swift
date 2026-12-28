@@ -6,7 +6,6 @@ import SwiftUI
 /// the same shared ViewModel.
 struct MyListView: View {
     let open: (Route) -> Void
-    let openSettings: () -> Void
 
     @State private var scope = ScreenScope()
     @State private var state: MyListUiState?
@@ -54,12 +53,6 @@ struct MyListView: View {
         .animation(.default, value: state?.removedName)
         .navigationTitle("My list")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: openSettings) { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
-            }
-        }
         .task {
             for await uiState in viewModel.uiState {
                 state = uiState
