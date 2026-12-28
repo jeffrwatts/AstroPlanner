@@ -110,18 +110,21 @@ internal data class IndexEntryWithDetails(
 
 @Dao
 internal interface PhotometryDao {
-    /** The added targets that are in the index, in the order added, with their details when fetched. */
+    /**
+     * The added targets that are in the index or a campaign (`photometry_entries`), in the order added,
+     * with their details when fetched.
+     */
     @Query(
         """SELECT i.*, d.chartId, d.auid, d.fetchedAt FROM added_targets a
-           JOIN photometry_index i ON i.targetId = a.targetId
+           JOIN photometry_entries i ON i.targetId = a.targetId
            LEFT JOIN target_details d ON d.targetId = a.targetId
            ORDER BY a.addedAtEpochMillis""",
     )
     fun observeAdded(): Flow<List<IndexEntryWithDetails>>
 
-    /** One index entry, added or not, with its details when fetched. */
+    /** One entry of the index or a campaign, added or not, with its details when fetched. */
     @Query(
-        """SELECT i.*, d.chartId, d.auid, d.fetchedAt FROM photometry_index i
+        """SELECT i.*, d.chartId, d.auid, d.fetchedAt FROM photometry_entries i
            LEFT JOIN target_details d ON d.targetId = i.targetId
            WHERE i.targetId = :targetId""",
     )
@@ -134,11 +137,11 @@ internal interface PhotometryDao {
     fun observeAddedIds(): Flow<List<String>>
 
     /**
-     * Entries whose [PhotometryIndexEntity.searchKey] contains [key], of [kind] when given: those
+     * Entries of the index or a campaign whose [PhotometryIndexEntity.searchKey] contains [key], of [kind] when given: those
      * starting with it first, then shorter names, so "mpuma" puts MP UMa above longer matches.
      */
     @Query(
-        """SELECT * FROM photometry_index WHERE searchKey LIKE '%' || :key || '%' AND (:kind IS NULL OR kind = :kind)
+        """SELECT * FROM photometry_entries WHERE searchKey LIKE '%' || :key || '%' AND (:kind IS NULL OR kind = :kind)
            ORDER BY CASE WHEN searchKey LIKE :key || '%' THEN 0 ELSE 1 END, length(searchKey), searchKey
            LIMIT :limit""",
     )
@@ -148,7 +151,7 @@ internal interface PhotometryDao {
     suspend fun entriesOfKind(kind: String): List<PhotometryIndexEntity>
 
     /** Added targets and the day their file was fetched; null for one never fetched. */
-    @Query("SELECT a.targetId AS targetId, i.kind AS kind, d.fetchedAt AS fetchedAt FROM added_targets a JOIN photometry_index i ON i.targetId = a.targetId LEFT JOIN target_details d ON d.targetId = a.targetId")
+    @Query("SELECT a.targetId AS targetId, i.kind AS kind, d.fetchedAt AS fetchedAt FROM added_targets a JOIN photometry_entries i ON i.targetId = a.targetId LEFT JOIN target_details d ON d.targetId = a.targetId")
     suspend fun addedFetchDates(): List<AddedFetchDate>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
