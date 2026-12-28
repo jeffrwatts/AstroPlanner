@@ -1,0 +1,66 @@
+name: Device tests
+
+# The device tests (docs/testing.md) on Firebase Test Lab: nightly, and by hand from the Actions
+# tab. Not on pull requests: each device in a run counts against Test Lab's daily quota.
+on:
+  schedule:
+    - cron: "0 12 * * *" # 02:00 in Hawaii, 12:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: device-tests
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # Keyless sign-in to the dedicated test project (ops/setup-test-lab.sh); no key is stored.
+  id-token: write
+
+env:
+  # One virtual device and one physical phone: two test runs a day of the free quota. List the
+  # current choices with `gcloud firebase test android models list`.
+  VIRTUAL_DEVICE: model=MediumPhone.arm,version=34,locale=en,orientation=portrait
+  PHYSICAL_DEVICE: model=oriole,version=33,locale=en,orientation=portrait
+
+jobs:
+  android:
+    name: Android on Firebase Test Lab
+    # The identity provider accepts tokens from main only; other refs would fail to sign in.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the app and its device tests
+        run: ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest
+
+      # Third-party actions pinned to a commit SHA (ADR 0003).
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.TEST_LAB_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.TEST_LAB_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # Fails the job when a test fails on any device; one retry marks a test that passes on the
+      # second attempt as flaky rather than failed.
+      - name: Run on Test Lab
+        run: >
+          gcloud firebase test android run
+          --project "${{ vars.TEST_LAB_PROJECT }}"
+          --type instrumentation
+          --app androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          --test androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
+          --device "$VIRTUAL_DEVICE"
+          --device "$PHYSICAL_DEVICE"
+          --timeout 15m
+          --num-flaky-test-attempts 1
+          --results-history-name AstroPlanner

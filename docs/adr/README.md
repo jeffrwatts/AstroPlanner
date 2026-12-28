@@ -44,3 +44,4 @@ next free number, and link it from the PR that implements it.
 | [0033](0033-data-that-arrives-later.md) | Data that arrives later | Proposed |
 | [0034](0034-equipment-picker.md) | Equipment picker from a bundled, published list | Proposed |
 | [0035](0035-add-site-from-a-map.md) | Add a site from a map | Proposed |
+| [0036](0036-device-tests-on-firebase-test-lab.md) | Device tests on Firebase Test Lab | Proposed |
