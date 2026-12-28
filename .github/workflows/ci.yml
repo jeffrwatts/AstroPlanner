@@ -88,11 +88,12 @@ jobs:
       - name: Shared tests on the iOS simulator
         run: ./gradlew :astro:iosSimulatorArm64Test :shared:iosSimulatorArm64Test
 
-      # The SwiftUI app, including its "Compile Kotlin Framework" step. Unsigned: simulator
-      # builds need no Apple account.
-      - name: Build the iOS app
+      # The SwiftUI app, including its "Compile Kotlin Framework" step, and its UI tests
+      # (build-for-testing compiles them without running them). Unsigned: simulator builds need
+      # no Apple account.
+      - name: Build the iOS app and its UI tests
         run: >
-          xcodebuild build
+          xcodebuild build-for-testing
           -project iosApp/AstroPlanner.xcodeproj
           -scheme AstroPlanner
           -configuration Debug
