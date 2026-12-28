@@ -1,0 +1,48 @@
+# Testing
+
+| Layer | Where | Runs | What it covers |
+|---|---|---|---|
+| Unit tests | `shared/src/commonTest`, `androidApp/src/test`, `astro/src/commonTest` | `./gradlew check`, on every PR | ViewModels, repositories, mappers and the astronomy math, with fakes and in-memory databases |
+| Device tests | `androidApp/src/androidTest` | By hand on an emulator or phone; Firebase Test Lab next | Journeys through the real app on a device, network included |
+
+## Device tests
+
+`AppJourneysTest` drives the debug app with Compose UI tests, as a user would:
+
+- **Tonight** shows the night at a chosen site.
+- **Search** on Tonight opens an object's details.
+- **The Photometry search** finds a variable star in the downloaded index.
+- **Add site** opens the map and cancels.
+
+The tests are end to end: the catalog and the photometry index come from the public bucket, as
+on a user's phone. None of them calls the lookup service, so they need no App Check token. A first
+launch downloads the catalog and the index, so the waits are generous.
+
+`TestSiteRule` adds and selects a fixed site (Mauna Kea) before each test, so results don't depend
+on the device's location or on the sites already saved. Afterwards it selects the site that was
+selected before and deletes its own, so a run leaves a developer's data as it found it.
+
+### Running them
+
+On a connected emulator or phone:
+
+```sh
+./gradlew :androidApp:installDebug :androidApp:installDebugAndroidTest
+adb shell am instrument -w com.islandskiesastro.astroplanner.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+One test: add `-e class com.jeffrwatts.astroplanner.android.journeys.AppJourneysTest#addSiteOpensTheMapAndCancels`.
+
+`./gradlew :androidApp:connectedDebugAndroidTest` also works and writes an HTML report under
+`androidApp/build/reports/`. It uninstalls the debug app when it finishes, though, and the app's
+data goes with it, so the `adb` route is the one to use on a device you also use by hand.
+
+### Writing one
+
+- Find elements by the text or content description a user sees (`hasText("Add site")`,
+  `hasContentDescription("Settings")`). That keeps each test honest about what is on screen.
+- Wait with `waitUntilAtLeastOneExists` for anything that depends on the network or a computation.
+  Never sleep.
+- Leave no trace: undo what a test adds, as `TestSiteRule` does.
+- Avoid flows that reach the lookup service (Add Object, adding a Photometry target). Those need
+  an App Check debug token, which the test setup doesn't have yet.

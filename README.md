@@ -34,6 +34,9 @@ iOS targets also requires macOS with Xcode.
 ./gradlew :androidApp:installDebug # on a connected device or emulator
 ```
 
+Device tests, which drive the real app on an emulator or phone, are described in
+[`docs/testing.md`](docs/testing.md).
+
 If the SDK is not found, set `ANDROID_HOME` or add `sdk.dir=/path/to/sdk` to `local.properties`
 (gitignored).
 
