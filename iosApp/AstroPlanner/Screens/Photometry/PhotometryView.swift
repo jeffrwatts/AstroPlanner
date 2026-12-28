@@ -46,6 +46,13 @@ struct PhotometryView: View {
         .navigationTitle("Photometry")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // AAVSO campaigns (ADR 0038).
+            if !searchOpen {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { open(.campaigns) } label: { Image(systemName: "megaphone") }
+                        .accessibilityLabel("AAVSO campaigns")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     if searchOpen { viewModel.search(text: "") }
@@ -103,7 +110,7 @@ struct PhotometryView: View {
         Group {
             if let rows = state?.rows {
                 if rows.isEmpty {
-                    // Nothing added yet: the two ways to start.
+                    // Nothing added yet: the ways to start.
                     VStack(spacing: 16) {
                         Text("Nothing here yet. Add variable stars to time, and standard fields if you calibrate.")
                             .font(.body)
@@ -119,6 +126,8 @@ struct PhotometryView: View {
                             searchOpen = true
                         }
                         .buttonStyle(.bordered)
+                        Button("AAVSO campaigns") { open(.campaigns) }
+                            .buttonStyle(.bordered)
                     }
                     .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

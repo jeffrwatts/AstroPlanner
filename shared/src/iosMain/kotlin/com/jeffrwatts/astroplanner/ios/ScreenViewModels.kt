@@ -1,6 +1,8 @@
 package com.jeffrwatts.astroplanner.ios
 
 import com.jeffrwatts.astroplanner.addsite.AddSiteViewModel
+import com.jeffrwatts.astroplanner.campaigns.CampaignViewModel
+import com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -49,6 +51,10 @@ class ScreenViewModels : KoinComponent {
     fun myList(): MyListViewModel = provide { get() }
 
     fun photometry(): PhotometryViewModel = provide { get() }
+
+    fun campaigns(): CampaignsViewModel = provide { get() }
+
+    fun campaign(campaignId: Int): CampaignViewModel = provide { get { parametersOf(campaignId) } }
 
     fun fieldOfView(objectId: String): FieldOfViewViewModel = provide { get { parametersOf(objectId) } }
 

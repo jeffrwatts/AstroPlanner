@@ -5,6 +5,8 @@ import com.jeffrwatts.astroplanner.site.data.DefaultPlaceLookupRepository
 import com.jeffrwatts.astroplanner.site.data.PlaceLookupRepository
 import com.jeffrwatts.astroplanner.site.data.network.OpenMeteoPointDetailsNetworkDataSource
 import com.jeffrwatts.astroplanner.site.data.network.PointDetailsNetworkDataSource
+import com.jeffrwatts.astroplanner.campaigns.CampaignViewModel
+import com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel
 import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.data.OfflineFirstCampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.data.network.CampaignNetworkDataSource
@@ -172,6 +174,8 @@ internal val viewModelModule = module {
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { PhotometryViewModel(photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { CampaignsViewModel(campaigns = get()) }
+    viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get()) }
     viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     // Created per object: the screen passes the object id.
     viewModel { (objectId: String) ->
