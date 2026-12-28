@@ -78,9 +78,18 @@ The **Device tests** workflow runs them on two simulators on GitHub-hosted macOS
 alongside the Android run: the newest iPhone the runner offers, and iOS 18 on a small iPhone SE.
 The second is built with the macOS 15 image's newest Xcode, which is older than `macos-latest`'s and
 so also catches Swift that only a newer compiler accepts. macOS images carry no iOS 17 runtime,
-the app's minimum. Hosted runners are free for a public
+the app's minimum; the OS sweep below downloads it. Hosted runners are free for a public
 repository and need no signing. When a test fails, the result bundle (`.xcresult`, with each
 test's log and screenshots) is kept as a run artifact for 14 days; open it in Xcode.
+
+### OS sweep, before a release
+
+The **OS sweep** workflow, started by hand from the Actions tab, runs the same journeys on every
+version the app supports that a hosted runner can start: Android API 26 to 37 (Android 8 to 17)
+on a Pixel 6 emulator, and iOS 17, 18 and 26. iOS 17 isn't on any runner image, so the job
+downloads the runtime, retrying a flaky download. About 15 jobs, so it isn't nightly: run it before
+a release, or after raising a dependency or the SDK level. Failure reports and result bundles are
+kept as artifacts, as for the nightly run.
 
 ### Running them
 
