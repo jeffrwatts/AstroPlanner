@@ -41,9 +41,16 @@ else
     --display-name="Device tests on Firebase Test Lab (GitHub Actions)" --quiet
   echo "Created $SA"
 fi
-gcloud projects add-iam-policy-binding "$PROJECT" \
-  --member="serviceAccount:$SA" --role=roles/editor --condition=None --quiet >/dev/null
-echo "Granted Editor on $PROJECT only"
+# A new service account takes a few seconds to be usable in IAM policies; retry until it is.
+for attempt in 1 2 3 4 5 6; do
+  if gcloud projects add-iam-policy-binding "$PROJECT" \
+       --member="serviceAccount:$SA" --role=roles/editor --condition=None --quiet >/dev/null 2>&1; then
+    echo "Granted Editor on $PROJECT only"
+    break
+  fi
+  [ "$attempt" = 6 ] && { echo "Could not grant Editor to $SA; run this script again in a minute." >&2; exit 1; }
+  sleep 10
+done
 
 if gcloud iam workload-identity-pools describe "$POOL" --location=global >/dev/null 2>&1; then
   echo "Workload identity pool $POOL exists"
