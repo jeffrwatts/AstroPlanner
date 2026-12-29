@@ -45,6 +45,7 @@ data class ToolsActions(
     val onOpenSites: () -> Unit = {},
     val onOpenEquipment: () -> Unit = {},
     val onOpenCredits: () -> Unit = {},
+    val onOpenBackup: () -> Unit = {},
 )
 
 @Composable
@@ -53,8 +54,8 @@ fun ToolsRoute(actions: ToolsActions) {
 }
 
 /**
- * The Tools tab: polar alignment as the large first tile, sites and equipment side by side, and
- * the About rows. Nothing here holds state, so it has no ViewModel.
+ * The Tools tab: polar alignment as the large first tile, sites and equipment side by side, then
+ * Your data (back up and restore) and the About rows. Nothing here holds state, so it has no ViewModel.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,25 +95,38 @@ fun ToolsScreen(actions: ToolsActions, appVersion: String) {
                 )
             }
             Text(
+                stringResource(R.string.tools_data_header),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            NavigationRow(stringResource(R.string.backup_title), actions.onOpenBackup)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(
                 stringResource(R.string.settings_about_header),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(top = 12.dp),
             )
-            Surface(
-                onClick = actions.onOpenCredits,
-                color = Color.Transparent,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.credits_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                }
-            }
+            NavigationRow(stringResource(R.string.credits_title), actions.onOpenCredits)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(appVersion, style = MaterialTheme.typography.titleMedium)
             }
+        }
+    }
+}
+
+/** A full-width row that opens a screen: its title and a chevron. */
+@Composable
+private fun NavigationRow(title: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
 }

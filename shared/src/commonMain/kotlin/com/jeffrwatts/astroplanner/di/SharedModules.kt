@@ -23,6 +23,9 @@ import com.jeffrwatts.astroplanner.photometry.data.network.PreparationNetworkDat
 import androidx.room.RoomDatabase
 import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
+import com.jeffrwatts.astroplanner.backup.BackupViewModel
+import com.jeffrwatts.astroplanner.backup.data.DefaultUserDataRepository
+import com.jeffrwatts.astroplanner.backup.data.UserDataRepository
 import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
 import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentCatalogRepository
@@ -137,6 +140,11 @@ internal val plansModule = module {
     single<ObjectPlanRepository> { DefaultObjectPlanRepository(get()) }
 }
 
+internal val backupModule = module {
+    single { get<AstroPlannerDatabase>().userDataDao() }
+    single<UserDataRepository> { DefaultUserDataRepository(dao = get()) }
+}
+
 internal val photometryModule = module {
     single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
@@ -167,6 +175,7 @@ internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { SitesViewModel(sites = get(), preferences = get()) }
     viewModel { SiteChoiceViewModel(sites = get()) }
+    viewModel { BackupViewModel(data = get()) }
     viewModel { EquipmentViewModel(equipment = get(), catalog = get()) }
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
@@ -191,6 +200,6 @@ internal val viewModelModule = module {
 
 /** Every module the app needs. Each platform starts Koin with these at launch. */
 fun sharedModules(): List<Module> = listOf(
-    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, plansModule, photometryModule, alignmentModule,
+    platformModule, coreModule, deepSkyModule, lookupModule, imageModule, jupiterModule, siteModule, equipmentModule, preferencesModule, plansModule, backupModule, photometryModule, alignmentModule,
     skyImageModule, skyTonightModule, viewModelModule,
 )

@@ -35,6 +35,7 @@ import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
 import com.jeffrwatts.astroplanner.android.jupiter.JupiterRoute
 import com.jeffrwatts.astroplanner.android.mylist.MyListRoute
 import com.jeffrwatts.astroplanner.android.objectdetails.ObjectDetailsRoute
+import com.jeffrwatts.astroplanner.android.tools.BackupRoute
 import com.jeffrwatts.astroplanner.android.tools.CreditsScreen
 import com.jeffrwatts.astroplanner.android.tools.EquipmentRoute
 import com.jeffrwatts.astroplanner.android.tools.SitesRoute
@@ -76,6 +77,10 @@ data object EquipmentKey : NavKey
 /** Where the app's data and pictures come from. */
 @Serializable
 data object CreditsKey : NavKey
+
+/** Back up and restore the user's data (#163). */
+@Serializable
+data object BackupKey : NavKey
 
 /** Add an observing site by moving a map under a pin (ADR 0035). */
 @Serializable
@@ -257,6 +262,7 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
                 onOpenSites = openSites,
                 onOpenEquipment = { stack.add(EquipmentKey) },
                 onOpenCredits = { stack.add(CreditsKey) },
+                onOpenBackup = { stack.add(BackupKey) },
             ),
         )
     }
@@ -268,5 +274,8 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
     }
     entry<CreditsKey> {
         CreditsScreen(onBack = back)
+    }
+    entry<BackupKey> {
+        BackupRoute(onBack = back)
     }
 }

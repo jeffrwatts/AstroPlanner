@@ -57,10 +57,11 @@ enum Route: Hashable {
     case objectDetails(objectId: String, openedAtMillis: Int64)
     /// `framingItemId`: a My list framing to restore, or 0 for a fresh look at the object.
     case fieldOfView(objectId: String)
-    /// Tools: polar alignment, sites, equipment and credits.
+    /// Tools: polar alignment, sites, equipment, back up and restore, and credits.
     case polarAlignment
     case sites
     case equipment
+    case backup
     case credits
     /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
     case addObject(query: String, openedAtMillis: Int64)
@@ -172,6 +173,8 @@ struct RootView: View {
             SitesView()
         case .equipment:
             EquipmentView()
+        case .backup:
+            BackupView()
         case .credits:
             CreditsView()
         case let .jupiter(openedAtMillis):
