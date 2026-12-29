@@ -39,7 +39,7 @@ class JupiterTest {
 
     @Test
     fun centralMeridianIsNearTheRedSpotWhenItIsNearTheMiddle() {
-        // The feed's starting values (91.0 on 2026-06-01, 1.75 per month) put the spot at about 102.8.
+        // The app's first Red Spot fit (91.0 on 2026-06-01, 1.75 per month) put the spot at about 102.8.
         val longitude = Jupiter.centralMeridianSystemII(redSpotNearMiddle)
         assertTrue(angleBetween(longitude, 102.8) < 10.0, "central meridian $longitude")
     }

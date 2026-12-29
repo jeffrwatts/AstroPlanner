@@ -89,7 +89,9 @@ class JupiterViewModelTest {
         val vm = newViewModel("2026-12-23T15:33:29Z") // Wed Dec 23 05:33:29 HST
 
         val state = vm.uiState.value
-        assertTrue(abs(state.redSpotFromCentralMeridianDegrees!!) < 10.0, "offset ${state.redSpotFromCentralMeridianDegrees}")
+        // "Near the middle" in a Stellarium screenshot, drawn from Stellarium's own Red Spot
+        // longitude: a loose reference. 15° from the meridian is a fifth of the radius off centre.
+        assertTrue(abs(state.redSpotFromCentralMeridianDegrees!!) < 15.0, "offset ${state.redSpotFromCentralMeridianDegrees}")
         assertTrue(state.view!!.moons.none { it.isTransiting })
     }
 

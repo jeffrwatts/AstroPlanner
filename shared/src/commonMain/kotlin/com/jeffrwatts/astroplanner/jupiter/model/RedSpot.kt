@@ -27,16 +27,20 @@ data class RedSpot(
         private const val DAYS_PER_MONTH = 365.25 / 12.0
 
         /**
-         * The fit the app uses, from Sky & Telescope's Great Red Spot transit model (JUPOS trend).
+         * The fit the app uses. Source, read 2026-12-28: ALPO-Japan's System III measurements
+         * (S. Mizumoto, September to December 2026) as fitted on X. Meex's prediction page
+         * (planetary-events.github.io, version of 2026-12-28): L3 = 83.8° on 2026-12-26, drifting
+         * 0.348°/day. Converted to System II with the BAA's L3 − L2 = −118° on 2025-12-10, changing
+         * by +8.0° per 30 days: L3 − L2 = −16.4°, so L2 = 100.2°, drifting 0.081°/day (2.5°/month).
          * Check it against JUPOS (jupos.org) or Sky & Telescope before each Jupiter season and
          * update all three values together; `.github/workflows/red-spot-check.yml` reads the epoch
          * below and opens an issue when it is more than six months old near an opposition.
          * See docs/astronomy.md, "The Great Red Spot".
          */
         val Current = RedSpot(
-            systemIILongitudeDegrees = 91.0,
-            epoch = LocalDate(2026, 6, 1),
-            driftDegreesPerMonth = 1.75,
+            systemIILongitudeDegrees = 100.2,
+            epoch = LocalDate(2026, 12, 26),
+            driftDegreesPerMonth = 2.5,
         )
     }
 }
