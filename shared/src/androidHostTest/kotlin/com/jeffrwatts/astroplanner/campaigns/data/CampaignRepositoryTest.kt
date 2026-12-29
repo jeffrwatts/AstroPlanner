@@ -95,7 +95,7 @@ class CampaignRepositoryTest {
         repository.refresh()
 
         assertEquals(listOf("vsx20866"), photometry.search("v380oph", null, 10).map { it.targetId })
-        photometry.insertAdded(AddedTargetEntity("vsx20866", 1))
+        photometry.insertAdded(AddedTargetEntity("vsx20866", 1, updatedAtEpochMillis = 1))
         assertEquals(listOf("V0380 Oph"), photometry.observeAdded().first().map { it.entry.displayName })
         assertEquals("variable", photometry.addedFetchDates().single().kind, "so it is fetched and prepared as a variable")
         assertEquals(1, photometry.search("mpuma", null, 10).size, "a star in the index and a campaign is listed once")
@@ -104,7 +104,7 @@ class CampaignRepositoryTest {
     @Test
     fun anEndedCampaignKeepsTheStarsTheUserAdded() = runTest {
         repository.refresh()
-        photometry.insertAdded(AddedTargetEntity("vsx20866", 1))
+        photometry.insertAdded(AddedTargetEntity("vsx20866", 1, updatedAtEpochMillis = 1))
         assertEquals(listOf("vsx132207"), photometry.search("v623cam", null, 10).map { it.targetId })
 
         network.file = network.file.copy(campaigns = network.file.campaigns.filter { it.id != 926 })

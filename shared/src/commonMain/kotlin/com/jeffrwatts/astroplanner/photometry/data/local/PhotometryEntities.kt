@@ -61,6 +61,8 @@ internal data class AddedTargetEntity(
     @PrimaryKey val targetId: String,
     /** The tab lists targets in the order they were added. */
     val addedAtEpochMillis: Long,
+    /** Moves on every write, so a merge can keep the newer copy (ADR 0039). */
+    val updatedAtEpochMillis: Long,
 )
 
 /**

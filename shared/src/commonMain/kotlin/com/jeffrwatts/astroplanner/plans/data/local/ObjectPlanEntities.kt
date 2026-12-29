@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
  *   rows are a cache that a refresh replaces, and a plan must outlive that.
  * - [bookmarkedAtEpochMillis]: set while the object is on My list.
  * - [equipmentSetupId]: set to null if the setup is deleted.
+ * - [updatedAtEpochMillis]: moves on every write, so a merge can keep the newer copy (ADR 0039).
  */
 @Entity(
     tableName = "object_plans",
@@ -34,8 +35,9 @@ import kotlinx.coroutines.flow.Flow
 internal data class ObjectPlanEntity(
     @PrimaryKey val objectId: String,
     val bookmarkedAtEpochMillis: Long?,
-    val equipmentSetupId: Long?,
+    val equipmentSetupId: String?,
     @Embedded(prefix = "framing_") val framing: FramingColumns?,
+    val updatedAtEpochMillis: Long,
 )
 
 /**
@@ -55,24 +57,27 @@ internal interface ObjectPlanDao {
     fun observeAll(): Flow<List<ObjectPlanEntity>>
 
     @Query(
-        "INSERT INTO object_plans (objectId, bookmarkedAtEpochMillis) VALUES (:objectId, :at) " +
-            "ON CONFLICT(objectId) DO UPDATE SET bookmarkedAtEpochMillis = excluded.bookmarkedAtEpochMillis",
+        "INSERT INTO object_plans (objectId, bookmarkedAtEpochMillis, updatedAtEpochMillis) VALUES (:objectId, :at, :updatedAt) " +
+            "ON CONFLICT(objectId) DO UPDATE SET bookmarkedAtEpochMillis = excluded.bookmarkedAtEpochMillis, " +
+            "updatedAtEpochMillis = excluded.updatedAtEpochMillis",
     )
-    suspend fun setBookmark(objectId: String, at: Long?)
+    suspend fun setBookmark(objectId: String, at: Long?, updatedAt: Long)
 
     @Query(
-        "INSERT INTO object_plans (objectId, equipmentSetupId) VALUES (:objectId, :setupId) " +
-            "ON CONFLICT(objectId) DO UPDATE SET equipmentSetupId = excluded.equipmentSetupId",
+        "INSERT INTO object_plans (objectId, equipmentSetupId, updatedAtEpochMillis) VALUES (:objectId, :setupId, :updatedAt) " +
+            "ON CONFLICT(objectId) DO UPDATE SET equipmentSetupId = excluded.equipmentSetupId, " +
+            "updatedAtEpochMillis = excluded.updatedAtEpochMillis",
     )
-    suspend fun setEquipment(objectId: String, setupId: Long?)
+    suspend fun setEquipment(objectId: String, setupId: String?, updatedAt: Long)
 
     @Query(
-        "INSERT INTO object_plans (objectId, framing_centerRaDegrees, framing_centerDecDegrees, framing_cameraAngleDegrees) " +
-            "VALUES (:objectId, :ra, :dec, :angle) " +
+        "INSERT INTO object_plans (objectId, framing_centerRaDegrees, framing_centerDecDegrees, framing_cameraAngleDegrees, " +
+            "updatedAtEpochMillis) VALUES (:objectId, :ra, :dec, :angle, :updatedAt) " +
             "ON CONFLICT(objectId) DO UPDATE SET framing_centerRaDegrees = excluded.framing_centerRaDegrees, " +
-            "framing_centerDecDegrees = excluded.framing_centerDecDegrees, framing_cameraAngleDegrees = excluded.framing_cameraAngleDegrees",
+            "framing_centerDecDegrees = excluded.framing_centerDecDegrees, framing_cameraAngleDegrees = excluded.framing_cameraAngleDegrees, " +
+            "updatedAtEpochMillis = excluded.updatedAtEpochMillis",
     )
-    suspend fun setFraming(objectId: String, ra: Double?, dec: Double?, angle: Double?)
+    suspend fun setFraming(objectId: String, ra: Double?, dec: Double?, angle: Double?, updatedAt: Long)
 
     @Query(
         "DELETE FROM object_plans WHERE objectId = :objectId AND bookmarkedAtEpochMillis IS NULL " +

@@ -197,25 +197,12 @@ observe the database, so the app works offline with whatever it last fetched.
 
 | Version | Change |
 |---|---|
-| 1 | Deep-sky objects |
-| 2 | Observing sites and site settings, with the preloaded sites (automatic migration) |
-| 3 | Object photos (automatic migration) |
-| 4 | Equipment setups and the selection, with the preset setups (automatic migration) |
-| 5 | Observing preferences: one row, absent until the user changes a preference (automatic migration) |
-| 6 | The Great Red Spot's position: one row, absent until the first fetch (automatic migration) |
-| 7 | Objects the user looked up and saved (automatic migration) |
-| 8 | Catalog v2's designations, aliases, catalogs, size and image frame on deep-sky objects (automatic migration) |
-| 9 | Objects the user hid (automatic migration; dropped in 18) |
-| 10 | My list items with framings (automatic migration; replaced in 16) |
-| 11–13 | Photometry targets, the variable-star index and what the backend prepared (automatic migrations) |
-| 14 | Photometry read from the bucket: five tables replace seven (manual migration, ADR 0032) |
-| 15 | The lookup's image frame on saved objects (automatic migration) |
-| 16 | Object plans replace My list items; the old items are dropped (automatic migration, ADR 0029) |
-| 17 | AAVSO campaigns and the `photometry_entries` view (automatic migration, ADR 0038) |
-| 18 | Hidden objects removed: bookmarking does that job (automatic migration; ADR 0027 superseded) |
+| 1 | Reset (ADR 0039): the tables as they stood after 18 earlier versions, with text ids for sites and setups and a last-changed time on user data. A file from the earlier history is wiped and starts fresh |
 
-Schemas are exported to `shared/schemas`, and `DatabaseMigrationTest` upgrades a database from each
-earlier version. Single-value settings use single-row tables (`id = 0`) rather than a second
+The schema is exported to `shared/schemas`; every change from version 1 needs a migration and a
+test that upgrades a real file. User records that can come from another device (sites, setups)
+have random UUIDs, and every user-data row carries `updatedAtEpochMillis`, set by its repository on
+each write, so data can later be exported, imported and merged (#163). Single-value settings use single-row tables (`id = 0`) rather than a second
 storage mechanism. Images are cached by Coil on disk, never in the database.
 
 ### Remote data sources

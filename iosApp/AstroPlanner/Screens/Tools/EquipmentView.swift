@@ -37,7 +37,7 @@ struct EquipmentView: View {
     private func equipmentSection(_ state: EquipmentUiState, _ viewModel: EquipmentViewModel) -> some View {
         Section {
             ForEach(state.setups, id: \.id) { setup in
-                SelectableRow(selected: setup.id == state.activeSetupId?.int64Value, title: setup.name,
+                SelectableRow(selected: setup.id == state.activeSetupId, title: setup.name,
                               detail: "\(setupParts(setup))\n\(fieldText(setup.fieldOfView))",
                               onSelect: { viewModel.selectSetup(setupId: setup.id) }) { EmptyView() }
                     .swipeActions { Button("Delete", role: .destructive) { confirmDeleteSetup = setup } }

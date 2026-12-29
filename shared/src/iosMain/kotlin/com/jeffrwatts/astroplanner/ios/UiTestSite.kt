@@ -18,7 +18,7 @@ import platform.Foundation.NSUserDefaults
 object UiTestSite : KoinComponent {
     const val NAME = "Journey test site"
 
-    /** The site selected before the first [select]: its id, or -1 for the device location. */
+    /** The site selected before the first [select]: its id, or empty for the device location. */
     private const val PREVIOUS_KEY = "uiTestPreviousSiteId"
 
     private val sites: SiteRepository by inject()
@@ -29,18 +29,18 @@ object UiTestSite : KoinComponent {
         val id = testSiteId() ?: sites.addSite(NewSite(NAME, GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu"))
         if (defaults.objectForKey(PREVIOUS_KEY) == null) {
             val before = sites.observeActiveSite().first()
-            defaults.setInteger((before as? ActiveSite.Saved)?.site?.id?.takeIf { it != id } ?: -1L, PREVIOUS_KEY)
+            defaults.setObject((before as? ActiveSite.Saved)?.site?.id?.takeIf { it != id } ?: "", PREVIOUS_KEY)
         }
         sites.selectSavedSite(id)
     }
 
     /** Selects the site that was selected before [select] and deletes the test site. */
     suspend fun restore() {
-        val previous = if (defaults.objectForKey(PREVIOUS_KEY) == null) -1L else defaults.integerForKey(PREVIOUS_KEY)
-        if (previous >= 0) sites.selectSavedSite(previous) else sites.selectDeviceLocation()
+        val previous = defaults.stringForKey(PREVIOUS_KEY).orEmpty()
+        if (previous.isNotEmpty()) sites.selectSavedSite(previous) else sites.selectDeviceLocation()
         testSiteId()?.let { sites.deleteSite(it) }
         defaults.removeObjectForKey(PREVIOUS_KEY)
     }
 
-    private suspend fun testSiteId(): Long? = sites.observeSavedSites().first().firstOrNull { it.name == NAME }?.id
+    private suspend fun testSiteId(): String? = sites.observeSavedSites().first().firstOrNull { it.name == NAME }?.id
 }

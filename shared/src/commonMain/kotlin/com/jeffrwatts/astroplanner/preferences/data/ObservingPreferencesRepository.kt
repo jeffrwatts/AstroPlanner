@@ -4,6 +4,7 @@ import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesDa
 import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.time.Clock
 
 /** How the user likes to observe. */
 interface ObservingPreferencesRepository {
@@ -22,13 +23,21 @@ interface ObservingPreferencesRepository {
     }
 }
 
-internal class DefaultObservingPreferencesRepository(private val dao: ObservingPreferencesDao) : ObservingPreferencesRepository {
+internal class DefaultObservingPreferencesRepository(
+    private val dao: ObservingPreferencesDao,
+    private val clock: Clock = Clock.System,
+) : ObservingPreferencesRepository {
 
     override fun observeMinimumAltitude(): Flow<Double> =
         dao.observe().map { it?.minimumAltitudeDegrees ?: ObservingPreferencesRepository.DEFAULT_MINIMUM_ALTITUDE }
 
     override suspend fun setMinimumAltitude(degrees: Double) {
         val range = ObservingPreferencesRepository.MINIMUM_ALTITUDE_RANGE
-        dao.upsert(ObservingPreferencesEntity(minimumAltitudeDegrees = degrees.coerceIn(range.start, range.endInclusive)))
+        dao.upsert(
+            ObservingPreferencesEntity(
+                minimumAltitudeDegrees = degrees.coerceIn(range.start, range.endInclusive),
+                updatedAtEpochMillis = clock.now().toEpochMilliseconds(),
+            ),
+        )
     }
 }

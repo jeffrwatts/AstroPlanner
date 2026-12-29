@@ -13,7 +13,7 @@ internal interface SiteDao {
     fun observeSites(): Flow<List<ObservingSiteEntity>>
 
     @Insert
-    suspend fun insertSite(site: ObservingSiteEntity): Long
+    suspend fun insertSite(site: ObservingSiteEntity)
 
     @Query("SELECT * FROM site_settings WHERE id = 0")
     fun observeSettings(): Flow<SiteSettingsEntity?>
@@ -21,8 +21,8 @@ internal interface SiteDao {
     @Query("INSERT OR IGNORE INTO site_settings (id) VALUES (0)")
     suspend fun ensureSettingsRow()
 
-    @Query("UPDATE site_settings SET selectedSiteId = :siteId WHERE id = 0")
-    suspend fun setSelectedSiteIdRow(siteId: Long?)
+    @Query("UPDATE site_settings SET selectedSiteId = :siteId, updatedAtEpochMillis = :updatedAt WHERE id = 0")
+    suspend fun setSelectedSiteIdRow(siteId: String?, updatedAt: Long)
 
     @Query(
         "UPDATE site_settings SET fixLatitudeDegrees = :latitude, fixLongitudeDegrees = :longitude, " +
@@ -39,16 +39,19 @@ internal interface SiteDao {
     )
 
     @Query("DELETE FROM observing_sites WHERE id = :siteId")
-    suspend fun deleteSiteRow(siteId: Long)
+    suspend fun deleteSiteRow(siteId: String)
 
-    @Query("UPDATE site_settings SET selectedSiteId = NULL WHERE id = 0 AND selectedSiteId = :siteId")
-    suspend fun clearSelectionIf(siteId: Long)
+    @Query(
+        "UPDATE site_settings SET selectedSiteId = NULL, updatedAtEpochMillis = :updatedAt " +
+            "WHERE id = 0 AND selectedSiteId = :siteId",
+    )
+    suspend fun clearSelectionIf(siteId: String, updatedAt: Long)
 
     /** Selects a saved site, or the device location when [siteId] is null. */
     @Transaction
-    suspend fun selectSite(siteId: Long?) {
+    suspend fun selectSite(siteId: String?, updatedAt: Long) {
         ensureSettingsRow()
-        setSelectedSiteIdRow(siteId)
+        setSelectedSiteIdRow(siteId, updatedAt)
     }
 
     @Transaction
@@ -66,8 +69,8 @@ internal interface SiteDao {
 
     /** Deletes a site; if it was selected, the selection falls back to the device location. */
     @Transaction
-    suspend fun deleteSite(siteId: Long) {
-        clearSelectionIf(siteId)
+    suspend fun deleteSite(siteId: String, updatedAt: Long) {
+        clearSelectionIf(siteId, updatedAt)
         deleteSiteRow(siteId)
     }
 }

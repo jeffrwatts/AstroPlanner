@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.combine
 /** In-memory equipment for ViewModel tests, with the same active-setup fallback as the real one. */
 internal class FakeEquipmentRepository : EquipmentRepository {
     val setups = MutableStateFlow<List<EquipmentSetup>>(emptyList())
-    private val selectedId = MutableStateFlow<Long?>(null)
+    private val selectedId = MutableStateFlow<String?>(null)
     private var nextId = 1L
 
     override fun observeSetups(): Flow<List<EquipmentSetup>> = setups
@@ -17,12 +17,12 @@ internal class FakeEquipmentRepository : EquipmentRepository {
     override fun observeActiveSetup(): Flow<EquipmentSetup?> =
         combine(setups, selectedId) { all, id -> all.firstOrNull { it.id == id } ?: all.firstOrNull() }
 
-    override suspend fun selectSetup(setupId: Long) {
+    override suspend fun selectSetup(setupId: String) {
         selectedId.value = setupId
     }
 
-    override suspend fun addSetup(setup: NewEquipmentSetup): Long {
-        val id = nextId++
+    override suspend fun addSetup(setup: NewEquipmentSetup): String {
+        val id = (nextId++).toString()
         setups.value += EquipmentSetup(
             id, setup.name, setup.telescope, setup.focalLengthMillimeters, setup.reducerFactor, setup.camera,
             setup.pixelSizeMicrometers, setup.widthPixels, setup.heightPixels,
@@ -30,7 +30,7 @@ internal class FakeEquipmentRepository : EquipmentRepository {
         return id
     }
 
-    override suspend fun deleteSetup(setupId: Long) {
+    override suspend fun deleteSetup(setupId: String) {
         if (selectedId.value == setupId) selectedId.value = null
         setups.value = setups.value.filterNot { it.id == setupId }
     }

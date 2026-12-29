@@ -206,7 +206,7 @@ private struct DetailsPicture: View {
 private struct Header: View {
     let state: ObjectDetailsUiState
     let open: (Route) -> Void
-    let onChooseSetup: (KotlinLong?) -> Void
+    let onChooseSetup: (String?) -> Void
     let onPhotometry: (Bool) -> Void
 
     var body: some View {
@@ -264,14 +264,14 @@ private struct Header: View {
 /// The saved object's equipment setup, chosen from the user's setups; shown once there are any.
 private struct SetupChooser: View {
     let state: ObjectDetailsUiState
-    let onChoose: (KotlinLong?) -> Void
+    let onChoose: (String?) -> Void
 
     var body: some View {
         if !state.equipmentSetups.isEmpty {
-            let chosen = state.equipmentSetups.first { $0.id == state.equipmentSetupId?.int64Value }
+            let chosen = state.equipmentSetups.first { $0.id == state.equipmentSetupId }
             Menu {
                 ForEach(state.equipmentSetups, id: \.id) { setup in
-                    Button(setup.name) { onChoose(KotlinLong(value: setup.id)) }
+                    Button(setup.name) { onChoose(setup.id) }
                 }
                 if chosen != nil {
                     Button("No setup") { onChoose(nil) }

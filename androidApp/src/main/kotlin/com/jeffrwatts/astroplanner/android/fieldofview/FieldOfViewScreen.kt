@@ -114,7 +114,7 @@ fun FieldOfViewRoute(
 
 class FieldOfViewActions(
     val onGesture: (panX: Float, panY: Float, zoom: Float, rotation: Float, viewWidth: Float) -> Unit = { _, _, _, _, _ -> },
-    val onSelectSetup: (Long) -> Unit = {},
+    val onSelectSetup: (String) -> Unit = {},
     val onReset: () -> Unit = {},
     val onContrast: (Float) -> Unit = {},
     val onShowMarkers: (Boolean) -> Unit = {},
@@ -372,7 +372,7 @@ private fun Controls(uiState: FieldOfViewUiState, framing: Framing, actions: Fie
 }
 
 @Composable
-private fun SetupChooser(uiState: FieldOfViewUiState, onSelect: (Long) -> Unit) {
+private fun SetupChooser(uiState: FieldOfViewUiState, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }, enabled = uiState.setups.isNotEmpty()) {

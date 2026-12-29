@@ -25,8 +25,8 @@ class PhotometryDaoTest {
     @Test
     fun theTabListsAddedEntriesInTheOrderAddedWithDetailsOnceFetched() = runTest {
         dao.replaceIndex(listOf(entry("vsx1"), entry("sa95", "standard_field"), entry("vsx2")), PhotometryIndexInfoEntity(vsxVersion = "v", downloadedAtEpochMillis = 1))
-        dao.insertAdded(AddedTargetEntity("sa95", 2))
-        dao.insertAdded(AddedTargetEntity("vsx1", 1))
+        dao.insertAdded(AddedTargetEntity("sa95", 2, updatedAtEpochMillis = 2))
+        dao.insertAdded(AddedTargetEntity("vsx1", 1, updatedAtEpochMillis = 1))
 
         dao.replaceDetails(TargetDetailsEntity("vsx1", "X1", "000-AAA-001", "2027-01-15"), listOf(star("vsx1", "000-BBB-002", 1), star("vsx1", "000-BBB-001", 0)))
 
@@ -41,7 +41,7 @@ class PhotometryDaoTest {
     @Test
     fun removingATargetTakesItsDetailsAndStars() = runTest {
         dao.replaceIndex(listOf(entry("vsx1")), PhotometryIndexInfoEntity(vsxVersion = "v", downloadedAtEpochMillis = 1))
-        dao.insertAdded(AddedTargetEntity("vsx1", 1))
+        dao.insertAdded(AddedTargetEntity("vsx1", 1, updatedAtEpochMillis = 1))
         dao.replaceDetails(TargetDetailsEntity("vsx1", "X1", null, "2027-01-15"), listOf(star("vsx1", "000-BBB-001", 0)))
 
         dao.deleteAdded("vsx1")
@@ -60,7 +60,7 @@ class PhotometryDaoTest {
     @Test
     fun aNewIndexKeepsAddedTargetsAndTheirDetails() = runTest {
         dao.replaceIndex(listOf(entry("vsx1")), PhotometryIndexInfoEntity(vsxVersion = "v1", downloadedAtEpochMillis = 1))
-        dao.insertAdded(AddedTargetEntity("vsx1", 1))
+        dao.insertAdded(AddedTargetEntity("vsx1", 1, updatedAtEpochMillis = 1))
         dao.replaceDetails(TargetDetailsEntity("vsx1", "X1", null, "2027-01-15"), emptyList())
 
         dao.replaceIndex(listOf(entry("vsx1"), entry("vsx3")), PhotometryIndexInfoEntity(vsxVersion = "v2", downloadedAtEpochMillis = 2))

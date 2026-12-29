@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 data class EquipmentUiState(
     val setups: List<EquipmentSetup> = emptyList(),
     /** The setup framing uses: the selected one, else the first. */
-    val activeSetupId: Long? = null,
+    val activeSetupId: String? = null,
     /** The add-equipment form while it is open, or null. */
     val form: EquipmentForm? = null,
     /** The equipment list, open over the form while the user picks a telescope or camera, or null. */
@@ -120,11 +120,11 @@ class EquipmentViewModel(
         EquipmentUiState(setups, active?.id, form, picker, suggestions)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EquipmentUiState())
 
-    fun selectSetup(setupId: Long) {
+    fun selectSetup(setupId: String) {
         viewModelScope.launch { equipment.selectSetup(setupId) }
     }
 
-    fun deleteSetup(setupId: Long) {
+    fun deleteSetup(setupId: String) {
         viewModelScope.launch { equipment.deleteSetup(setupId) }
     }
 

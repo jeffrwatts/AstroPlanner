@@ -14,7 +14,7 @@ import kotlin.time.Instant
 data class ObjectPlan(
     val objectId: String,
     val bookmarkedAt: Instant? = null,
-    val equipmentSetupId: Long? = null,
+    val equipmentSetupId: String? = null,
     val framing: SavedFraming? = null,
 ) {
     val isBookmarked: Boolean get() = bookmarkedAt != null
@@ -43,10 +43,10 @@ interface ObjectPlanRepository {
     suspend fun removeBookmark(objectId: String)
 
     /** Sets or clears ([setupId] null) the object's equipment setup. */
-    suspend fun setEquipment(objectId: String, setupId: Long?)
+    suspend fun setEquipment(objectId: String, setupId: String?)
 
     /** Gives the object this framing, and [setupId] as its setup unless that is null. */
-    suspend fun saveFraming(objectId: String, framing: SavedFraming, setupId: Long?)
+    suspend fun saveFraming(objectId: String, framing: SavedFraming, setupId: String?)
 
     /** Back to the default framing: centred on the object, camera angle 0. */
     suspend fun clearFraming(objectId: String)
@@ -63,29 +63,32 @@ internal class DefaultObjectPlanRepository(
     override fun observePlans(): Flow<List<ObjectPlan>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun bookmark(objectId: String, at: Instant?) =
-        dao.setBookmark(objectId, (at ?: clock.now()).toEpochMilliseconds())
+        dao.setBookmark(objectId, (at ?: clock.now()).toEpochMilliseconds(), nowMillis())
 
     override suspend fun removeBookmark(objectId: String) {
-        dao.setBookmark(objectId, null)
+        dao.setBookmark(objectId, null, nowMillis())
         dao.deleteIfEmpty(objectId)
     }
 
-    override suspend fun setEquipment(objectId: String, setupId: Long?) {
-        dao.setEquipment(objectId, setupId)
+    override suspend fun setEquipment(objectId: String, setupId: String?) {
+        dao.setEquipment(objectId, setupId, nowMillis())
         dao.deleteIfEmpty(objectId)
     }
 
-    override suspend fun saveFraming(objectId: String, framing: SavedFraming, setupId: Long?) {
-        with(framing) { dao.setFraming(objectId, centerRaDegrees, centerDecDegrees, cameraAngleDegrees) }
-        setupId?.let { dao.setEquipment(objectId, it) }
+    override suspend fun saveFraming(objectId: String, framing: SavedFraming, setupId: String?) {
+        val now = nowMillis()
+        with(framing) { dao.setFraming(objectId, centerRaDegrees, centerDecDegrees, cameraAngleDegrees, now) }
+        setupId?.let { dao.setEquipment(objectId, it, now) }
     }
 
     override suspend fun clearFraming(objectId: String) {
-        dao.setFraming(objectId, null, null, null)
+        dao.setFraming(objectId, null, null, null, nowMillis())
         dao.deleteIfEmpty(objectId)
     }
 
     override suspend fun forget(objectId: String) = dao.delete(objectId)
+
+    private fun nowMillis() = clock.now().toEpochMilliseconds()
 }
 
 private fun ObjectPlanEntity.toDomain() = ObjectPlan(

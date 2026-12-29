@@ -18,7 +18,7 @@ data class SiteChoiceUiState(
     /** Offered after the device location, in the order saved. */
     val savedSites: List<ObservingSite> = emptyList(),
     /** The saved site in use, or null for the device location. */
-    val activeSiteId: Long? = null,
+    val activeSiteId: String? = null,
 )
 
 /**
@@ -34,7 +34,7 @@ class SiteChoiceViewModel(private val sites: SiteRepository) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SiteChoiceUiState())
 
     /** Switches to a saved site; every screen showing the sky recomputes for it. */
-    fun selectSite(siteId: Long) {
+    fun selectSite(siteId: String) {
         viewModelScope.launch { sites.selectSavedSite(siteId) }
     }
 

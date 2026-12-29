@@ -76,12 +76,12 @@ class SitesViewModel(
         }
     }
 
-    fun selectSite(siteId: Long) {
+    fun selectSite(siteId: String) {
         locationStatus.value = LocationStatus.Idle
         viewModelScope.launch { sites.selectSavedSite(siteId) }
     }
 
-    fun deleteSite(siteId: Long) {
+    fun deleteSite(siteId: String) {
         viewModelScope.launch { sites.deleteSite(siteId) }
     }
 

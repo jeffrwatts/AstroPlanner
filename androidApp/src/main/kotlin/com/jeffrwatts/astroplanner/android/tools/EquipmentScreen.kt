@@ -96,8 +96,8 @@ fun EquipmentRoute(onBack: () -> Unit, viewModel: EquipmentViewModel = koinViewM
 /** The events the screen sends up, grouped so the screen's signature stays readable. */
 data class EquipmentActions(
     val onBack: () -> Unit = {},
-    val onSelectSetup: (Long) -> Unit = {},
-    val onDeleteSetup: (Long) -> Unit = {},
+    val onSelectSetup: (String) -> Unit = {},
+    val onDeleteSetup: (String) -> Unit = {},
     val onOpenEquipmentForm: () -> Unit = {},
     val onUpdateEquipmentForm: (EquipmentForm) -> Unit = {},
     val onSaveEquipmentForm: () -> Unit = {},

@@ -41,7 +41,7 @@ import com.jeffrwatts.astroplanner.site.SiteChoiceUiState
 
 /** The events the site line and its sheet send up; the same on Sky, Photometry and Plan. */
 data class SiteChoiceActions(
-    val onSelectSite: (Long) -> Unit = {},
+    val onSelectSite: (String) -> Unit = {},
     val onSelectDeviceLocation: () -> Unit = {},
     /** Opens Tools › Sites, to add or edit sites. */
     val onManageSites: () -> Unit = {},
@@ -86,7 +86,7 @@ internal fun SiteLine(name: String, onClick: () -> Unit) {
 internal fun SiteSheet(
     uiState: SiteChoiceUiState,
     onDismiss: () -> Unit,
-    onSelectSite: (Long) -> Unit,
+    onSelectSite: (String) -> Unit,
     onSelectDeviceLocation: () -> Unit,
     onOpenSites: () -> Unit,
 ) {

@@ -20,14 +20,19 @@ import kotlin.time.Instant
 class ObjectPlanRepositoryTest {
 
     private val database = Room.inMemoryDatabaseBuilder<AstroPlannerDatabase>(ApplicationProvider.getApplicationContext()).build()
-    private val now = Instant.parse("2026-12-27T08:00:00Z")
+    private var now = Instant.parse("2026-12-27T08:00:00Z")
     private val repository = DefaultObjectPlanRepository(database.objectPlanDao(), object : Clock { override fun now() = now })
     private val framing = SavedFraming(centerRaDegrees = 209.5, centerDecDegrees = -40.2, cameraAngleDegrees = 135.0)
 
     private val testSetup = EquipmentSetupEntity(
-        name = "Test", telescope = "Refractor", focalLengthMillimeters = 250.0, reducerFactor = 1.0,
-        camera = "Camera", pixelSizeMicrometers = 3.76, widthPixels = 6248, heightPixels = 4176,
+        id = "setup-test", name = "Test", telescope = "Refractor", focalLengthMillimeters = 250.0, reducerFactor = 1.0,
+        camera = "Camera", pixelSizeMicrometers = 3.76, widthPixels = 6248, heightPixels = 4176, updatedAtEpochMillis = 0,
     )
+
+    private suspend fun insertTestSetup(): String {
+        database.equipmentDao().insertSetup(testSetup)
+        return testSetup.id
+    }
 
     @After
     fun closeDatabase() = database.close()
@@ -36,7 +41,7 @@ class ObjectPlanRepositoryTest {
 
     @Test
     fun bookmarkSetupAndFramingAreIndependent() = runTest {
-        val setupId = database.equipmentDao().insertSetup(testSetup)
+        val setupId = insertTestSetup()
 
         repository.bookmark("m51")
         repository.setEquipment("ngc5367", setupId)
@@ -60,7 +65,7 @@ class ObjectPlanRepositoryTest {
 
     @Test
     fun aPlanWithNothingLeftIsDeleted() = runTest {
-        val setupId = database.equipmentDao().insertSetup(testSetup)
+        val setupId = insertTestSetup()
         repository.bookmark("m51")
         repository.removeBookmark("m51")
         repository.saveFraming("m42", framing, setupId)
@@ -73,12 +78,13 @@ class ObjectPlanRepositoryTest {
 
     @Test
     fun deletingASetupKeepsTheFraming() = runTest {
-        val setupId = database.equipmentDao().insertSetup(testSetup)
+        val setupId = insertTestSetup()
         repository.saveFraming("m51", framing, setupId)
 
-        database.equipmentDao().deleteSetup(setupId)
+        database.equipmentDao().deleteSetup(setupId, updatedAt = 99)
 
         assertEquals(ObjectPlan("m51", framing = framing), plan("m51"))
+        assertEquals(99, database.objectPlanDao().observeAll().first().single().updatedAtEpochMillis, "the plan changed")
     }
 
     @Test
@@ -89,5 +95,26 @@ class ObjectPlanRepositoryTest {
         repository.forget("custom-arp-274")
 
         assertTrue(repository.observePlans().first().isEmpty())
+    }
+
+    @Test
+    fun everyWriteMovesTheLastChangedTime() = runTest {
+        suspend fun updatedAt() = database.objectPlanDao().observeAll().first().single().updatedAtEpochMillis
+        val setupId = insertTestSetup()
+
+        repository.bookmark("m51", Instant.parse("2026-01-01T00:00:00Z"))
+        assertEquals(now.toEpochMilliseconds(), updatedAt(), "the time of the change, not the bookmark's date")
+
+        now = Instant.parse("2026-12-28T08:00:00Z")
+        repository.setEquipment("m51", setupId)
+        assertEquals(now.toEpochMilliseconds(), updatedAt())
+
+        now = Instant.parse("2026-12-29T08:00:00Z")
+        repository.saveFraming("m51", framing, null)
+        assertEquals(now.toEpochMilliseconds(), updatedAt())
+
+        now = Instant.parse("2026-12-30T08:00:00Z")
+        repository.removeBookmark("m51")
+        assertEquals(now.toEpochMilliseconds(), updatedAt())
     }
 }

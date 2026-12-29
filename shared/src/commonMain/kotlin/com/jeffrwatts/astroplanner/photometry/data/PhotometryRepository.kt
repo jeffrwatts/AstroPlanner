@@ -157,7 +157,8 @@ internal class OfflineFirstPhotometryRepository(
 
     override suspend fun add(id: String) {
         val entry = dao.observeEntry(id).first()?.entry ?: return
-        dao.insertAdded(AddedTargetEntity(id, clock.now().toEpochMilliseconds()))
+        val now = clock.now().toEpochMilliseconds()
+        dao.insertAdded(AddedTargetEntity(id, addedAtEpochMillis = now, updatedAtEpochMillis = now))
         fetchPending(setOf(entry.targetId))
     }
 

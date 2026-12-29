@@ -3,6 +3,7 @@ package com.jeffrwatts.astroplanner.site.data
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationResult
+import com.jeffrwatts.astroplanner.core.database.newRecordId
 import com.jeffrwatts.astroplanner.site.data.local.ObservingSiteEntity
 import com.jeffrwatts.astroplanner.site.data.local.SiteDao
 import com.jeffrwatts.astroplanner.site.data.local.SiteSettingsEntity
@@ -48,21 +49,29 @@ internal class DefaultSiteRepository(
 
     override fun observeLastDeviceFix(): Flow<LocationFix?> = dao.observeSettings().map { it?.lastFix() }
 
-    override suspend fun selectSavedSite(siteId: Long) = dao.selectSite(siteId)
+    override suspend fun selectSavedSite(siteId: String) = dao.selectSite(siteId, nowMillis())
 
-    override suspend fun selectDeviceLocation() = dao.selectSite(null)
+    override suspend fun selectDeviceLocation() = dao.selectSite(null, nowMillis())
 
-    override suspend fun addSite(site: NewSite): Long = dao.insertSite(
-        ObservingSiteEntity(
-            name = site.name.trim(),
-            latitudeDegrees = site.location.latitudeDegrees,
-            longitudeDegrees = site.location.longitudeDegrees,
-            elevationMeters = site.location.elevationMeters,
-            timeZoneId = site.timeZoneId,
-        ),
-    )
+    override suspend fun addSite(site: NewSite): String {
+        val id = newRecordId()
+        dao.insertSite(
+            ObservingSiteEntity(
+                id = id,
+                name = site.name.trim(),
+                latitudeDegrees = site.location.latitudeDegrees,
+                longitudeDegrees = site.location.longitudeDegrees,
+                elevationMeters = site.location.elevationMeters,
+                timeZoneId = site.timeZoneId,
+                updatedAtEpochMillis = nowMillis(),
+            ),
+        )
+        return id
+    }
 
-    override suspend fun deleteSite(siteId: Long) = dao.deleteSite(siteId)
+    override suspend fun deleteSite(siteId: String) = dao.deleteSite(siteId, nowMillis())
+
+    private fun nowMillis() = clock.now().toEpochMilliseconds()
 
     override suspend fun refreshDeviceLocation(): LocationRefreshResult =
         when (val result = deviceLocation.currentLocation()) {
