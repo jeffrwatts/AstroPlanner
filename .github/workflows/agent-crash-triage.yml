@@ -1,10 +1,15 @@
 name: Agent - Crash triage
 
-# Explains a crash reported by Sentry and hands it to the Builder.
-# Prompt: .claude/prompts/crash-triage.md. Design: docs/agentic-workflow.md.
+# Explains what Sentry reported from the field and hands it on. Prompt: .claude/prompts/crash-triage.md.
+# Design: docs/agentic-workflow.md; what the app reports: docs/monitoring.md.
 #
-# Sentry's GitHub integration creates the issue with the crash label. The workflow fetches the
-# latest event with a read-only Sentry token; the agent itself has no Sentry access.
+# Sentry's GitHub integration creates the issue with one of three labels, from three alert rules:
+# - crash: a crash, an ANR or an app hang. Triage, then the Builder if fixable in code.
+# - field-error: a failure the app recovered from (a HandledFailure). The same as a crash.
+# - feedback: text a person typed in the app. Triage explains it but never starts the Builder:
+#   the text is anyone's, so a person decides (adds agent:build) before code is written from it.
+# The workflow fetches the latest event with a read-only Sentry token; the agent itself has no
+# Sentry access.
 
 on:
   issues:
@@ -15,7 +20,7 @@ permissions:
 
 jobs:
   triage:
-    if: github.event.label.name == 'crash'
+    if: contains(fromJSON('["crash", "field-error", "feedback"]'), github.event.label.name)
     # Job-level, so events that the if: skips never join (and displace) the group.
     concurrency:
       group: agent-crash-triage-${{ github.event.issue.number }}
@@ -30,6 +35,7 @@ jobs:
       id-token: write # exchanged for the Claude GitHub App's token
     env:
       ISSUE: ${{ github.event.issue.number }}
+      KIND: ${{ github.event.label.name }}
       SENTRY_ORG: island-skies-astro
       PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -49,7 +55,7 @@ jobs:
           link=$(gh issue view "$ISSUE" --json body --jq .body \
             | grep -oE 'https://[^ )]*sentry\.io/[^ )]*issues/[0-9]+/?' | head -1 || true)
           .github/scripts/pipeline.sh set "$ISSUE" reported done "By Sentry" "$link"
-          .github/scripts/pipeline.sh set "$ISSUE" triage running "Reading the Sentry event and the code" "$RUN_URL"
+          .github/scripts/pipeline.sh set "$ISSUE" triage running "Reading the Sentry event ($KIND) and the code" "$RUN_URL"
 
       - name: Fetch the latest Sentry event
         env:
@@ -78,6 +84,7 @@ jobs:
             Read and follow .claude/prompts/crash-triage.md.
             Repository: ${{ github.repository }}
             Issue: ${{ github.event.issue.number }}
+            Kind: ${{ github.event.label.name }}
           claude_args: |
             --max-turns 40
             --permission-mode default
@@ -98,7 +105,7 @@ jobs:
           # "true", "false", or empty when there is no verdict (jq's // would also drop false).
           fixable=$(jq -r 'if has("fixable") then .fixable | tostring else "" end' <<< "$result")
           {
-            echo "### Crash triage: issue #$ISSUE"
+            echo "### Crash triage ($KIND): issue #$ISSUE"
             echo
             echo "Fixable in code: ${fixable:-no verdict}"
             echo
@@ -109,6 +116,12 @@ jobs:
             gh issue edit "$ISSUE" --add-label needs-human
             pipeline set "$ISSUE" triage failed "The triage agent returned no verdict" "$RUN_URL"
             pipeline notify "$ISSUE" "Crash triage returned no verdict on this issue." "$RUN_URL"
+          elif [ "$KIND" = feedback ]; then
+            # Typed by anyone using the app: explained, never built from without a person's go-ahead.
+            gh issue edit "$ISSUE" --add-label needs-human
+            pipeline set "$ISSUE" triage done "$summary" "$RUN_URL"
+            pipeline set "$ISSUE" build waiting "Feedback: add agent:build to have the Builder act on it"
+            pipeline notify "$ISSUE" "Feedback triaged (fixable in code: $fixable). Add agent:build if the Builder should act on it." "$RUN_URL"
           elif [ "$fixable" = true ]; then
             gh workflow run agent-build.yml -f number="$ISSUE" -f mode=fix
             pipeline set "$ISSUE" triage done "$summary" "$RUN_URL"
@@ -117,7 +130,7 @@ jobs:
             gh issue edit "$ISSUE" --add-label needs-human
             pipeline set "$ISSUE" triage done "$summary" "$RUN_URL"
             pipeline set "$ISSUE" build waiting "Needs a person: not fixable in code by an agent"
-            pipeline notify "$ISSUE" "Crash triage could not hand this crash to the Builder; it needs a person." "$RUN_URL"
+            pipeline notify "$ISSUE" "Crash triage could not hand this $KIND to the Builder; it needs a person." "$RUN_URL"
           fi
 
       # The hand-off reports the agent's own failures; this covers the hand-off failing.

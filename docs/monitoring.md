@@ -3,8 +3,10 @@
 Most things that go wrong for someone using the app don't crash it. A published file that no longer
 parses, a service that refuses the app's App Check token, or a site saved without a time zone leaves
 the app running on old or missing data, and nobody hears about it. These failures are reported to
-Sentry alongside crashes, so they can be found and handed to an agent in the same way (see
-[Crash loop](crash-loop.md)).
+Sentry alongside crashes, so they can be found and handed to an agent in the same way: Sentry's alert
+rules open a GitHub issue labelled `field-error` (or `feedback`), and Crash triage explains it (see
+[Agentic workflow](agentic-workflow.md)). Feedback is never handed to the Builder without the owner
+adding `agent:build`, since anyone with the app can write it.
 
 ## How a failure is reported
 

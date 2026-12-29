@@ -20,10 +20,11 @@ that change these rules.
 - For a bug: **write a failing test that reproduces it first**, run it and confirm it fails,
   commit it, then fix the code and confirm it passes.
 
-### `fix` (a crash issue, after Crash triage)
+### `fix` (a `crash` or `field-error` issue, after Crash triage)
 
-Same as a bug. The triage comment on the issue gives the stack trace, the release and the likely
-cause. The test must reproduce the crash from the data or state described there. Make sure the
+Same as a bug. The triage comment on the issue gives the stack trace or the reported failure, the
+release and the likely cause. The test must reproduce the crash or failure from the data or state
+described there. Make sure the
 fix also works for data already stored on devices (for example rows already in the Room cache),
 not only for new downloads.
 
