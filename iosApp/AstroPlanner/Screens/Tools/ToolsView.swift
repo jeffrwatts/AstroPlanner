@@ -25,6 +25,8 @@ struct ToolsView: View {
                 NavigationRow(title: "Back up and restore") { open(.backup) }
                 Divider()
                 Text("About").font(.title3.bold()).padding(.top, 12)
+                NavigationRow(title: "Send feedback") { open(.feedback) }
+                Divider()
                 NavigationRow(title: "Credits") { open(.credits) }
                 Divider()
                 NavigationRow(title: "Privacy policy") {

@@ -49,6 +49,7 @@ death. Tapping the selected tab again pops its stack to the first screen.
 | `EquipmentKey` | Equipment setups (from Tools) |
 | `CreditsKey` | Credits for data, pictures, astronomy code and open-source libraries, from the shared `CREDITS` list (from Tools) |
 | `BackupKey` | Back up and restore the user's data (from Tools) |
+| `FeedbackKey` | Send feedback (from Tools), or report a problem with a photometry target (from its details, with the time they showed); see [Monitoring](monitoring.md) |
 
 Each entry gets its own `ViewModelStore`, so a screen's ViewModel is cleared when the screen is
 popped. Screens receive navigation as callbacks (`onOpenObject`, `onOpenSites`, `onBack`) and

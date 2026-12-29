@@ -32,6 +32,7 @@ import com.jeffrwatts.astroplanner.backup.data.DefaultUserDataRepository
 import com.jeffrwatts.astroplanner.backup.data.UserDataRepository
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.SentryFeedbackRepository
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
@@ -45,6 +46,9 @@ import com.jeffrwatts.astroplanner.equipment.data.EquipmentCatalogRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.data.network.EquipmentListNetworkDataSource
 import com.jeffrwatts.astroplanner.equipment.data.network.KtorEquipmentListNetworkDataSource
+import com.jeffrwatts.astroplanner.feedback.FeedbackTopic
+import com.jeffrwatts.astroplanner.feedback.FeedbackViewModel
+import com.jeffrwatts.astroplanner.feedback.data.FeedbackRepository
 import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
 import com.jeffrwatts.astroplanner.image.data.OfflineFirstObjectImageRepository
@@ -88,6 +92,7 @@ internal expect val platformModule: Module
 internal val coreModule = module {
     single { createHttpClient(engine = get()) }
     single<ErrorReporter> { SentryErrorReporter }
+    single<FeedbackRepository> { SentryFeedbackRepository }
     single<AstroPlannerDatabase> { get<RoomDatabase.Builder<AstroPlannerDatabase>>().buildAstroPlannerDatabase() }
 }
 
@@ -178,6 +183,9 @@ internal val viewModelModule = module {
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { PhotometryViewModel(photometry = get(), campaigns = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { (kind: PhotometryKind) -> AddPhotometryTargetsViewModel(kind, photometry = get(), sites = get(), planning = get()) }
+    viewModel { (topic: FeedbackTopic) ->
+        FeedbackViewModel(topic, feedback = get(), photometry = get(), sites = get(), equipment = get(), plans = get(), planning = get(), computeObjectNight = get())
+    }
     viewModel { CampaignsViewModel(campaigns = get(), sites = get(), planning = get()) }
     viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get(), planning = get()) }
     viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }

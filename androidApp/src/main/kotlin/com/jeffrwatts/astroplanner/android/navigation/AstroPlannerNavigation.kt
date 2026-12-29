@@ -36,6 +36,7 @@ import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.addobject.AddObjectRoute
 import com.jeffrwatts.astroplanner.android.addsite.AddSiteRoute
 import com.jeffrwatts.astroplanner.android.alignment.PolarAlignmentRoute
+import com.jeffrwatts.astroplanner.android.feedback.FeedbackRoute
 import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
 import com.jeffrwatts.astroplanner.android.jupiter.JupiterRoute
 import com.jeffrwatts.astroplanner.android.mylist.MyListRoute
@@ -49,6 +50,7 @@ import com.jeffrwatts.astroplanner.android.tools.ToolsActions
 import com.jeffrwatts.astroplanner.android.tools.ToolsIcon
 import com.jeffrwatts.astroplanner.android.tools.ToolsRoute
 import com.jeffrwatts.astroplanner.core.crashreporting.recordScreen
+import com.jeffrwatts.astroplanner.feedback.FeedbackTopic
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -99,6 +101,10 @@ data object CreditsKey : NavKey
 /** Back up and restore the user's data (#163). */
 @Serializable
 data object BackupKey : NavKey
+
+/** Tools › Send feedback, or Report a problem from [objectId]'s details at the time they showed. */
+@Serializable
+data class FeedbackKey(val objectId: String? = null, val timeEpochMillis: Long? = null) : NavKey
 
 /** Add an observing site by moving a map under a pin (ADR 0035). */
 @Serializable
@@ -222,6 +228,7 @@ internal fun screenName(key: NavKey): String = when (key) {
     EquipmentKey -> "Tools/Equipment"
     CreditsKey -> "Tools/Credits"
     BackupKey -> "Tools/Backup"
+    is FeedbackKey -> if (key.objectId == null) "Tools/Feedback" else "Feedback ${key.objectId}"
     AddSiteKey -> "AddSite"
     PolarAlignmentKey -> "Tools/PolarAlignment"
     is ObjectDetailsKey -> "ObjectDetails ${key.objectId}"
@@ -312,6 +319,7 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
             onOpenFieldOfView = { stack.add(FieldOfViewKey(key.objectId)) },
             onOpenJupiter = { time -> stack.add(JupiterKey(time.toEpochMilliseconds())) },
             onOpenCampaign = { stack.add(CampaignKey(it)) },
+            onReportProblem = { stack.add(FeedbackKey(key.objectId, key.timeEpochMillis)) },
         )
     }
     entry<JupiterKey> { key ->
@@ -328,8 +336,12 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
                 onOpenEquipment = { stack.add(EquipmentKey) },
                 onOpenCredits = { stack.add(CreditsKey) },
                 onOpenBackup = { stack.add(BackupKey) },
+                onSendFeedback = { stack.add(FeedbackKey()) },
             ),
         )
+    }
+    entry<FeedbackKey> { key ->
+        FeedbackRoute(FeedbackTopic(key.objectId, key.timeEpochMillis), onBack = back)
     }
     entry<SitesKey> {
         SitesRoute(onBack = back, onAddSite = { stack.add(AddSiteKey) })
