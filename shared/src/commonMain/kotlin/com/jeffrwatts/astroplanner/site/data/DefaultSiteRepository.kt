@@ -97,7 +97,10 @@ internal class DefaultSiteRepository(
             }
             DeviceLocationResult.PermissionDenied -> LocationRefreshResult.PermissionDenied
             is DeviceLocationResult.Unavailable -> {
-                errors.report(HandledFailure("site.location", result.reason))
+                // No fix before the timeout is normal (indoors, airplane mode, location off).
+                if (result.reason != TIMEOUT_REASON) {
+                    errors.report(HandledFailure("site.location", result.reason))
+                }
                 LocationRefreshResult.Unavailable
             }
         }
@@ -111,6 +114,7 @@ private fun shouldKeep(previous: LocationFix, new: LocationFix): Boolean {
         new.recordedAt - previous.recordedAt < RECENT
 }
 
+private const val TIMEOUT_REASON = "timeout"
 internal const val POOR_ACCURACY_METERS = 10_000.0
 internal const val GOOD_ACCURACY_METERS = 1_000.0
 internal val RECENT = 1.days
