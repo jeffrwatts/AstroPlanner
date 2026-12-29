@@ -142,9 +142,14 @@ System II longitude (`Jupiter.view`) equals it. One degree is about 1.65 minutes
 rotation, so a drift that is wrong by half a degree a month puts transits about five minutes off
 after six months.
 
-**Re-syncing.** Before each Jupiter season, take the current longitude and drift from JUPOS
-(jupos.org) or Sky & Telescope's Great Red Spot transit times, update all three values and the
-source in the comment, and open a PR. The monthly Red Spot check (`.github/workflows/red-spot-check.yml`)
+**Re-syncing.** Before each Jupiter season, take the current longitude and drift, update all
+three values and the source in the comment, and open a PR. Where to look:
+
+- **JUPOS** (jupos.org) or **Sky & Telescope's** Great Red Spot transit times: System II directly.
+- **X. Meex's prediction page** (planetary-events.github.io, linked from the BAA Jupiter Section's
+  season page): ALPO-Japan's latest System III fit, with the BAA's L3 − L2 relation on the same
+  page. Convert with L2 = L3 − (L3 − L2) on the epoch, and subtract 0.2667°/day (8.0° per 30 days,
+  the difference between the two rotation rates) from the System III drift. The monthly Red Spot check (`.github/workflows/red-spot-check.yml`)
 opens an issue when the epoch is more than six months old near an opposition.
 
 ## Time and time zones
