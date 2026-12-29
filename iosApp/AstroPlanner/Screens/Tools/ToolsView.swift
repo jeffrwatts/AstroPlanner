@@ -27,6 +27,10 @@ struct ToolsView: View {
                 Text("About").font(.title3.bold()).padding(.top, 12)
                 NavigationRow(title: "Credits") { open(.credits) }
                 Divider()
+                NavigationRow(title: "Privacy policy") {
+                    if let url = URL(string: CreditsKt.PRIVACY_POLICY_URL) { openURL(url) }
+                }
+                Divider()
                 HStack {
                     Text("Version").font(.headline)
                     Spacer()
@@ -38,6 +42,8 @@ struct ToolsView: View {
         }
         .navigationTitle("Tools")
     }
+
+    @Environment(\.openURL) private var openURL
 
     private var appVersion: String {
         let info = Bundle.main.infoDictionary ?? [:]

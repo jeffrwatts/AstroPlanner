@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,7 @@ import com.jeffrwatts.astroplanner.android.R
 import com.jeffrwatts.astroplanner.android.alignment.CompassIcon
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.core.format.versionLabel
+import com.jeffrwatts.astroplanner.credits.PRIVACY_POLICY_URL
 
 /** Where each tile leads. */
 data class ToolsActions(
@@ -107,6 +109,9 @@ fun ToolsScreen(actions: ToolsActions, appVersion: String) {
                 modifier = Modifier.padding(top = 12.dp),
             )
             NavigationRow(stringResource(R.string.credits_title), actions.onOpenCredits)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            val uriHandler = LocalUriHandler.current
+            NavigationRow(stringResource(R.string.privacy_policy_title)) { uriHandler.openUri(PRIVACY_POLICY_URL) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

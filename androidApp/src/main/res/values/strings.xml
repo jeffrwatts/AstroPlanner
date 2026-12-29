@@ -65,7 +65,9 @@
     <string name="sites_title">Sites</string>
     <string name="equipment_title">Equipment</string>
     <string name="credits_title">Credits</string>
-    <string name="credits_places">Sites</string>
+    <string name="privacy_policy_title">Privacy policy</string>
+    <string name="credits_licence">Licence: %1$s</string>
+    <string name="credits_open_link">Open the source\'s page</string>
     <string name="action_back">Back</string>
     <string name="details_not_found">This object is no longer in the catalog.</string>
     <string name="details_coordinates">RA %1$s · Dec %2$s</string>
@@ -153,9 +155,6 @@
     <string name="settings_observing_header">Observing</string>
     <string name="settings_about_header">About</string>
     <string name="settings_version">Version</string>
-    <string name="settings_sky_images">Sky images</string>
-    <string name="settings_place_data_credit">Site elevation and time zone: Open-Meteo.com (CC BY 4.0). Place names and search: the phone\'s map service.</string>
-    <string name="settings_sky_images_credit">Sky images (the field-of-view preview, and the pictures of objects without a photo) are from the Digitized Sky Survey. The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. The images of these surveys are based on photographic data obtained using the Oschin Schmidt Telescope on Palomar Mountain and the UK Schmidt Telescope. The plates were processed into the present compressed digital form with the permission of these institutions. Plate copyrights: POSS-I © AURA; POSS-II © California Institute of Technology; southern second-epoch survey © Anglo-Australian Observatory Board; UK Schmidt © STFC/ROE. DSS data and derived products are licensed CC BY-NC-SA 4.0; the images shown here are offered under the same licence, for non-commercial use. Cut-outs made with hips2fits, a service provided by CDS, Strasbourg.</string>
     <string name="settings_minimum_altitude">Minimum altitude</string>
     <string name="settings_minimum_altitude_hint">The altitude you don\'t image below. The full-screen night chart marks when objects cross it.</string>
     <string name="settings_minimum_altitude_value">%1$d°</string>
