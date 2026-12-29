@@ -8,6 +8,7 @@ import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.variableSummary
+import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.skytonight.everyMinute
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,7 +27,7 @@ data class CampaignTargetRow(
     /** As the campaign writes it. */
     val name: String,
     /**
-     * The star the user can open and add, with where it is now; null when the name couldn't be
+     * The star the user can open and add, with where it is at the time shown; null when the name couldn't be
      * matched to a star (shown by name only).
      */
     val row: PhotometryRow?,
@@ -60,13 +61,14 @@ data class CampaignUiState(
 
 /**
  * State holder for one campaign's page (ADR 0038): its abstract, dates and forum link, and each
- * target with where it is now at the active site. A target opens the details screen, which adds it.
+ * target with where it is at the active site and the time shown in the date header. A target opens the details screen, which adds it.
  */
 class CampaignViewModel(
     campaignId: Int,
     campaigns: CampaignRepository,
     photometry: PhotometryRepository,
     sites: SiteRepository,
+    planning: PlanningTimeRepository,
     private val clock: Clock = Clock.System,
     ticks: Flow<Unit> = everyMinute(),
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -76,10 +78,10 @@ class CampaignViewModel(
         campaigns.observeCampaign(campaignId),
         photometry.observeAddedIds(),
         sites.observeActiveSite(),
-        ticks.onStart { emit(Unit) },
-    ) { campaign, added, site, _ ->
+        combine(planning.plannedTime, ticks.onStart { emit(Unit) }) { planned, _ -> planned },
+    ) { campaign, added, site, planned ->
         campaign ?: return@combine CampaignUiState(isMissing = true, timeZoneId = site.timeZoneId)
-        val now = clock.now()
+        val at = planned ?: clock.now()
         CampaignUiState(
             campaign = CampaignDetail(
                 id = campaign.id,
@@ -92,7 +94,7 @@ class CampaignViewModel(
                     val target = t.target
                     CampaignTargetRow(
                         name = t.name,
-                        row = target?.let { PhotometryViewModel.rowOf(it, site.location, now) },
+                        row = target?.let { PhotometryViewModel.rowOf(it, site.location, at) },
                         range = target?.takeIf { it.kind == PhotometryKind.VARIABLE }
                             ?.let { variableSummary(it.magnitudeBright, it.magnitudeFaint, it.magnitudeBand, it.ephemeris?.periodDays) }
                             .orEmpty(),

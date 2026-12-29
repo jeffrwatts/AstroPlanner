@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.astro.SkyTarget
+import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.core.retry.retryWithBackoff
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
@@ -62,6 +63,8 @@ data class PhotometryRow(
     val transit: Instant? = null,
     /** While it is below the horizon, when it next rises; null if it is up or never rises. */
     val rises: Instant? = null,
+    /** An AAVSO campaign asks for it (ADR 0038). */
+    val inCampaign: Boolean = false,
 ) {
     val isUp: Boolean get() = (position?.altitudeDegrees ?: 0.0) > 0.0
 }
@@ -80,6 +83,11 @@ data class PhotometryUiState(
     val query: String = "",
     /** What the search looks for: variable stars, or standard fields. */
     val searchKind: PhotometryKind = PhotometryKind.VARIABLE,
+    /**
+     * The search shows AAVSO's campaigns instead ([com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel]),
+     * the third way to find a star.
+     */
+    val showsCampaigns: Boolean = false,
     /**
      * Entries of the index matching [query], best first. For standard fields with a blank query,
      * every field: up first, highest first.
@@ -114,6 +122,7 @@ enum class VariableListStatus {
  */
 class PhotometryViewModel(
     private val photometry: PhotometryRepository,
+    campaigns: CampaignRepository,
     sites: SiteRepository,
     planning: PlanningTimeRepository,
     computeSkyTonight: ComputeSkyTonightUseCase,
@@ -127,6 +136,8 @@ class PhotometryViewModel(
     private val query = MutableStateFlow("")
 
     private val searchKind = MutableStateFlow(PhotometryKind.VARIABLE)
+
+    private val showsCampaigns = MutableStateFlow(false)
 
     private val listStatus = MutableStateFlow(VariableListStatus.LOADING)
 
@@ -147,12 +158,12 @@ class PhotometryViewModel(
 
     private val targetsState = combine(
         sites.observeActiveSite(),
-        photometry.observeTargets(),
+        combine(photometry.observeTargets(), campaigns.observeCampaignsByTarget(), ::Pair),
         controls.shownTime(ticks),
         planning.plannedTime,
-    ) { site, targets, at, planned ->
+    ) { site, (targets, byTarget), at, planned ->
         val location = site.location
-        val rows = targets.map { rowOf(it, location, at) }
+        val rows = targets.map { rowOf(it, location, at).copy(inCampaign = it.id in byTarget) }
         PhotometryUiState(
             rows = if (location == null) rows else upFirst(rows),
             timeZoneId = site.timeZoneId,
@@ -163,9 +174,15 @@ class PhotometryViewModel(
         )
     }.flowOn(computeDispatcher).conflate()
 
-    val uiState: StateFlow<PhotometryUiState> = combine(targetsState, combine(query, searchKind, ::Pair), matches, listStatus) { state, (text, kind), found, status ->
+    val uiState: StateFlow<PhotometryUiState> = combine(targetsState, combine(query, searchKind, showsCampaigns, ::Triple), matches, listStatus) { state, (text, kind, campaignsShown), found, status ->
         val browsing = kind == PhotometryKind.STANDARD_FIELD
-        state.copy(query = text, searchKind = kind, matches = if (text.isBlank() && !browsing) emptyList() else found, listStatus = status)
+        state.copy(
+            query = text,
+            searchKind = kind,
+            showsCampaigns = campaignsShown,
+            matches = if (text.isBlank() && !browsing) emptyList() else found,
+            listStatus = status,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotometryUiState())
 
     init {
@@ -212,6 +229,12 @@ class PhotometryViewModel(
     /** Searches variable stars, or browses standard fields. */
     fun searchKind(kind: PhotometryKind) {
         searchKind.value = kind
+        showsCampaigns.value = false
+    }
+
+    /** Shows AAVSO's campaigns in the search instead. */
+    fun showCampaigns() {
+        showsCampaigns.value = true
     }
 
     fun scrubNight(fraction: Float) = controls.scrubNight(uiState.value.nightView?.night, fraction)

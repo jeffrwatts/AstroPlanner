@@ -60,76 +60,78 @@ import com.jeffrwatts.astroplanner.campaigns.CampaignUiState
 import com.jeffrwatts.astroplanner.campaigns.CampaignViewModel
 import com.jeffrwatts.astroplanner.campaigns.CampaignsStatus
 import com.jeffrwatts.astroplanner.campaigns.CampaignsUiState
-import com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import java.time.ZoneId
 
-/** AAVSO's current photometry campaigns (ADR 0038), from the Photometry tab. */
+/**
+ * AAVSO's current photometry campaigns (ADR 0038), the third way to find a star in Photometry's
+ * search: those with a star up at the time shown first, filtered by what was typed.
+ */
 @Composable
-fun CampaignsRoute(onBack: () -> Unit, onOpenCampaign: (Int) -> Unit, viewModel: CampaignsViewModel = koinViewModel()) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    CampaignsScreen(uiState, onBack, onOpenCampaign)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CampaignsScreen(uiState: CampaignsUiState, onBack: () -> Unit, onOpenCampaign: (Int) -> Unit = {}) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.campaigns_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
+internal fun CampaignList(uiState: CampaignsUiState, onOpenCampaign: (Int) -> Unit) {
+    val campaigns = uiState.campaigns
+    val message = when {
+        uiState.status == CampaignsStatus.LOADING -> R.string.campaigns_loading
+        uiState.status == CampaignsStatus.UNAVAILABLE && campaigns.isNullOrEmpty() -> R.string.campaigns_unavailable
+        campaigns.isNullOrEmpty() && uiState.query.isNotBlank() -> R.string.campaigns_none_match
+        campaigns.isNullOrEmpty() -> R.string.campaigns_none
+        else -> null
+    }
+    if (message != null || campaigns == null) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopCenter) {
+            Text(stringResource(message ?: R.string.campaigns_loading), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        }
+        return
+    }
+    val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Text(
+                stringResource(R.string.campaigns_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-        },
-    ) { padding ->
-        val campaigns = uiState.campaigns
-        val message = when {
-            uiState.status == CampaignsStatus.LOADING -> R.string.campaigns_loading
-            uiState.status == CampaignsStatus.UNAVAILABLE && campaigns.isNullOrEmpty() -> R.string.campaigns_unavailable
-            campaigns.isNullOrEmpty() -> R.string.campaigns_none
-            else -> null
+            HorizontalDivider()
         }
-        if (message != null || campaigns == null) {
-            Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.TopCenter) {
-                Text(stringResource(message ?: R.string.campaigns_loading), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            }
-            return@Scaffold
+        items(campaigns, key = { it.id }) { campaign ->
+            CampaignRow(campaign, zone, onClick = { onOpenCampaign(campaign.id) })
+            HorizontalDivider()
         }
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item {
-                Text(
-                    stringResource(R.string.campaigns_intro),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
-                )
-                HorizontalDivider()
-            }
-            items(campaigns, key = { it.id }) { campaign ->
-                CampaignRow(campaign, onClick = { onOpenCampaign(campaign.id) })
-                HorizontalDivider()
-            }
-            item { Credit() }
-        }
+        item { Credit() }
     }
 }
 
 @Composable
-private fun CampaignRow(campaign: CampaignListItem, onClick: () -> Unit) {
-    Column(
+private fun CampaignRow(campaign: CampaignListItem, zone: ZoneId?, onClick: () -> Unit) {
+    Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Text(campaign.title, style = MaterialTheme.typography.titleMedium)
-        Text(campaign.dates, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(campaign.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(campaign.title, style = MaterialTheme.typography.titleMedium)
+            Text(campaign.dates, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(campaign.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        // Only with a location: without one, nothing is known about when the stars are up.
+        if (zone != null) {
+            val rise = campaign.nextRise
+            val (text, highlighted) = when {
+                campaign.upCount > 0 -> stringResource(R.string.campaigns_up, campaign.upCount) to true
+                rise != null -> stringResource(R.string.my_list_rises, rise.at(zone).format(CLOCK)) to false
+                else -> stringResource(R.string.campaigns_not_up) to false
+            }
+            Text(
+                text,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
     }
 }
 
@@ -270,14 +272,18 @@ private fun TargetRow(target: CampaignTargetRow, zone: ZoneId?, onClick: (() -> 
 
 @Preview
 @Composable
-private fun CampaignsScreenPreview() {
+private fun CampaignListPreview() {
     AstroPlannerTheme {
-        CampaignsScreen(
+        CampaignList(
             CampaignsUiState(
-                campaigns = listOf(CampaignListItem(926, "Monitoring Cataclysmic Variables", "Since 13 May 2026", "12 targets · Photometry")),
+                campaigns = listOf(
+                    CampaignListItem(938, "Phase-step δ Scuti", "14 Jul 2026 – 30 Apr 2027", "1 target · Photometry", upCount = 1),
+                    CampaignListItem(926, "Monitoring Cataclysmic Variables", "Since 13 May 2026", "12 targets · Photometry"),
+                ),
                 status = CampaignsStatus.READY,
+                timeZoneId = "Pacific/Honolulu",
             ),
-            onBack = {},
+            onOpenCampaign = {},
         )
     }
 }

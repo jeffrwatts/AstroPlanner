@@ -75,6 +75,9 @@ import com.jeffrwatts.astroplanner.android.ui.AzimuthText
 import com.jeffrwatts.astroplanner.android.ui.NightDatePicker
 import com.jeffrwatts.astroplanner.android.ui.NightHeader
 import com.jeffrwatts.astroplanner.android.ui.NightHeaderActions
+import com.jeffrwatts.astroplanner.android.ui.SiteChoiceActions
+import com.jeffrwatts.astroplanner.site.SiteChoiceUiState
+import com.jeffrwatts.astroplanner.site.SiteChoiceViewModel
 import com.jeffrwatts.astroplanner.android.ui.MoonPhaseIcon
 import com.jeffrwatts.astroplanner.android.ui.ObjectThumbnail
 import com.jeffrwatts.astroplanner.astro.MoonPhase
@@ -109,14 +112,16 @@ fun SkyTonightRoute(
     onOpenObject: (objectId: String, time: Instant) -> Unit,
     onLookUpOnline: (query: String, time: Instant) -> Unit,
     viewModel: SkyTonightViewModel = koinViewModel(),
+    siteViewModel: SiteChoiceViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val site by siteViewModel.uiState.collectAsStateWithLifecycle()
     SkyTonightScreen(
         uiState = uiState,
+        site = site,
+        siteActions = SiteChoiceActions(siteViewModel::selectSite, siteViewModel::selectDeviceLocation, onOpenSites),
         actions = SkyTonightActions(
             onOpenSites = onOpenSites,
-            onSelectSite = viewModel::selectSite,
-            onSelectDeviceLocation = viewModel::selectDeviceLocation,
             onOpenObject = { id -> uiState.time?.let { onOpenObject(id, it) } },
             onLookUpOnline = { query -> uiState.time?.let { onLookUpOnline(query, it) } },
             onRefresh = viewModel::refresh,
@@ -135,8 +140,6 @@ fun SkyTonightRoute(
 data class SkyTonightActions(
     /** Opens Tools › Sites, to add, edit or allow the device location. */
     val onOpenSites: () -> Unit = {},
-    val onSelectSite: (siteId: Long) -> Unit = {},
-    val onSelectDeviceLocation: () -> Unit = {},
     val onOpenObject: (objectId: String) -> Unit = {},
     /** Opens Add Object with the search text, for objects that aren't in the catalog. */
     val onLookUpOnline: (query: String) -> Unit = {},
@@ -152,13 +155,17 @@ data class SkyTonightActions(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
+fun SkyTonightScreen(
+    uiState: SkyTonightUiState,
+    actions: SkyTonightActions,
+    site: SiteChoiceUiState? = null,
+    siteActions: SiteChoiceActions = SiteChoiceActions(),
+) {
     val snackbarHostState = remember { SnackbarHostState() }
     val objects = uiState.objects
     val hasCatalog = !uiState.sky?.objects.isNullOrEmpty()
     // Short-lived UI-element state: open panels and dialogs. Saved across rotation.
     var pickingDate by remember { mutableStateOf(false) }
-    var choosingSite by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
     val errorText = uiState.refreshError?.let { refreshErrorText(it) }
@@ -172,9 +179,7 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    SiteButton(uiState.siteName ?: stringResource(R.string.sky_current_location)) { choosingSite = true }
-                },
+                title = { Text(stringResource(R.string.sky_title)) },
                 actions = {
                     IconButton(onClick = {
                         if (searchOpen) actions.onSearchQueryChange("")
@@ -202,6 +207,8 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
                             zone = zone,
                             actions = NightHeaderActions(actions.onShiftNights, actions.onScrubNight, actions.onShowTonight, actions.onReturnToNow),
                             onPickDate = { pickingDate = true },
+                            site = site,
+                            siteActions = siteActions,
                         )
                     }
                     if (searchOpen) SearchField(uiState.searchQuery, actions.onSearchQueryChange)
@@ -252,15 +259,6 @@ fun SkyTonightScreen(uiState: SkyTonightUiState, actions: SkyTonightActions) {
         }
     }
 
-    if (choosingSite) {
-        SiteSheet(
-            uiState = uiState,
-            onDismiss = { choosingSite = false },
-            onSelectSite = { choosingSite = false; actions.onSelectSite(it) },
-            onSelectDeviceLocation = { choosingSite = false; actions.onSelectDeviceLocation() },
-            onOpenSites = { choosingSite = false; actions.onOpenSites() },
-        )
-    }
     if (pickingDate && zone != null && uiState.time != null) {
         NightDatePicker(
             initial = uiState.eveningDate(zone.toKotlinTimeZone()).toJavaLocalDate(),
@@ -391,7 +389,6 @@ private fun SkyTonightScreenPreview() {
     AstroPlannerTheme {
         SkyTonightScreen(
             uiState = SkyTonightUiState(
-                siteName = "Mauna Kea Visitor Center",
                 timeZoneId = "Pacific/Honolulu",
                 time = now,
                 sky = SkyTonight(
@@ -404,6 +401,7 @@ private fun SkyTonightScreenPreview() {
                 isRefreshing = false,
             ),
             actions = SkyTonightActions(),
+            site = SiteChoiceUiState(siteName = "Mauna Kea Visitor Center"),
         )
     }
 }

@@ -48,7 +48,7 @@ struct ObjectDetailsView: View {
                     } label: {
                         Image(systemName: state.isOnMyList ? "bookmark.fill" : "bookmark")
                     }
-                    .accessibilityLabel(state.isOnMyList ? "Remove from My list" : "Save to My list")
+                    .accessibilityLabel(state.isOnMyList ? "Remove from Plan" : "Add to Plan")
                 }
                 // The less used actions, kept out of the way: Remove from My list, which Undo
                 // reverses, and deleting an object added by lookup, which asks first.
@@ -56,7 +56,7 @@ struct ObjectDetailsView: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             if state.isOnMyList {
-                                Button { viewModel.removeFromMyList() } label: { Label("Remove from My list", systemImage: "bookmark.slash") }
+                                Button { viewModel.removeFromMyList() } label: { Label("Remove from Plan", systemImage: "bookmark.slash") }
                             }
                             if state.isCustom {
                                 Button(role: .destructive) { confirmingRemove = true } label: { Label("Delete object", systemImage: "trash") }
@@ -78,7 +78,7 @@ struct ObjectDetailsView: View {
         .overlay(alignment: .bottom) {
             // Removing takes the framing and setup with it, so it offers Undo rather than asking first.
             if let state, state.removedFromMyList {
-                UndoBanner(text: "\(state.name) removed from My list") { viewModel.undoRemoveFromMyList() }
+                UndoBanner(text: "\(state.name) removed from Plan") { viewModel.undoRemoveFromMyList() }
                     .padding(16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task {
@@ -217,7 +217,7 @@ private struct Header: View {
                 // The setup moves under the label when large text leaves no room beside it.
                 FlowLayout(spacing: 8, lineSpacing: 4) {
                     if state.isOnMyList {
-                        Text("On My list").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
+                        Text("In your Plan").font(.subheadline.weight(.semibold)).foregroundStyle(SkyColors.accent)
                     }
                     if choosesSetup {
                         SetupChooser(state: state, onChoose: onChooseSetup)

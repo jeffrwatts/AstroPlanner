@@ -7,9 +7,9 @@
 <rect x="40" y="58" width="1230" height="372" rx="14" fill="none" stroke="#aaa" stroke-width="1.2" stroke-dasharray="4 3"/>
 <text x="56" y="82" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#222">UI layer  (Compose and SwiftUI screens; shared ViewModels in :shared)</text>
 <rect x="60" y="96" width="1190" height="44" rx="6" fill="#ececec" stroke="#222" stroke-width="1.4"/>
-<text x="655.0" y="122.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">Navigator: tabs Tonight · My list · Photometry · Tools, each with its own back stack of saved keys (Navigation 3 / NavigationStack)</text>
+<text x="655.0" y="122.55" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#222">Navigator: tabs Sky · Photometry · Plan · Tools, each with its own back stack of saved keys (Navigation 3 / NavigationStack)</text>
 <rect x="60" y="178" width="94" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
-<text x="107.0" y="209.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" fill="#222">Tonight</text>
+<text x="107.0" y="209.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" fill="#222">Sky</text>
 <text x="107.0" y="223.725" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">Screen</text>
 <rect x="60" y="296" width="94" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
 <text x="107.0" y="324.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">SkyTonight</text>
@@ -17,18 +17,18 @@
 <path d="M107,140 L107,176" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
 <path d="M107,296 L107,250" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
 <rect x="161" y="178" width="94" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
-<text x="208.0" y="209.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" fill="#222">My list</text>
+<text x="208.0" y="209.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" fill="#222">Photometry</text>
 <text x="208.0" y="223.725" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">Screen</text>
 <rect x="161" y="296" width="94" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
-<text x="208.0" y="324.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">MyList</text>
+<text x="208.0" y="324.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">Photometry</text>
 <text x="208.0" y="338.725" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">ViewModel</text>
 <path d="M208,140 L208,176" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
 <path d="M208,296 L208,250" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
 <rect x="262" y="178" width="94" height="70" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
-<text x="309.0" y="209.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" fill="#222">Photometry</text>
+<text x="309.0" y="209.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" fill="#222">Plan</text>
 <text x="309.0" y="223.725" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">Screen</text>
 <rect x="262" y="296" width="94" height="64" rx="6" fill="#ffffff" stroke="#222" stroke-width="1.4"/>
-<text x="309.0" y="324.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">Photometry</text>
+<text x="309.0" y="324.975" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">MyList</text>
 <text x="309.0" y="338.725" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#222">ViewModel</text>
 <path d="M309,140 L309,176" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>
 <path d="M309,296 L309,250" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#a)"/>

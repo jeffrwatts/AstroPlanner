@@ -1,9 +1,9 @@
 import Shared
 import SwiftUI
 
-/// Sky Tonight: the objects above the horizon at the chosen site and time, with the night's
-/// navigation (previous and next night, a date picker, Tonight / Live / Now) and the dusk-to-dawn
-/// slider. Matches the Android screen over the same shared ViewModel (ADR 0015).
+/// The Sky tab: the objects above the horizon at the chosen site and time, under the date header
+/// (the site, previous and next night, a date picker, Tonight / Live / Now, and the dusk-to-dawn
+/// slider). Matches the Android screen over the same shared ViewModel (ADR 0015).
 struct SkyTonightView: View {
     let open: (Route) -> Void
 
@@ -11,28 +11,13 @@ struct SkyTonightView: View {
     @State private var state: SkyTonightUiState?
     @State private var searchOpen = false
     @State private var pickingDate = false
-    @State private var choosingSite = false
 
     var body: some View {
         let viewModel = scope.viewModels.skyTonight()
         content(viewModel)
-            .navigationTitle(state?.siteName ?? "Current location")
+            .navigationTitle("Sky")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // The site name, as a button that switches the site (Tools › Sites adds and edits them).
-                ToolbarItem(placement: .principal) {
-                    Button { choosingSite = true } label: {
-                        HStack(spacing: 4) {
-                            Text(state?.siteName ?? "Current location").font(.headline).lineLimit(1)
-                            Image(systemName: "chevron.down").font(.footnote.bold())
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 36)
-                        .background(Color(.secondarySystemBackground), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Change observing site: \(state?.siteName ?? "Current location")")
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         if searchOpen { viewModel.setSearchQuery(query: "") }
@@ -50,17 +35,6 @@ struct SkyTonightView: View {
                     state = uiState
                 }
             }
-            .sheet(isPresented: $choosingSite) {
-                if let state {
-                    SiteSheet(
-                        state: state,
-                        selectSite: { choosingSite = false; viewModel.selectSite(siteId: $0) },
-                        selectDeviceLocation: { choosingSite = false; viewModel.selectDeviceLocation() },
-                        openSites: { choosingSite = false; open(.sites) }
-                    )
-                    .presentationDetents([.medium, .large])
-                }
-            }
             .sheet(isPresented: $pickingDate) {
                 if let state, let zoneId = state.timeZoneId {
                     NightDatePicker(initial: eveningDate(state, zoneId: zoneId), zoneId: zoneId) { date in
@@ -74,7 +48,7 @@ struct SkyTonightView: View {
     @ViewBuilder
     private func content(_ viewModel: SkyTonightViewModel) -> some View {
         if state?.needsLocation == true {
-            SitePicker(state: state, viewModel: viewModel)
+            SitePicker(openSites: { open(.sites) })
         } else if let state, let objects = state.objects, let zoneId = state.timeZoneId {
             let clock = SkyClock(zoneId: zoneId)
             VStack(spacing: 0) {
@@ -89,7 +63,8 @@ struct SkyTonightView: View {
                             showTonight: { viewModel.showTonight() },
                             returnToNow: { viewModel.returnToNow() }
                         ),
-                        onPickDate: { pickingDate = true }
+                        onPickDate: { pickingDate = true },
+                        openSites: { open(.sites) }
                     )
                 }
                 if searchOpen { SearchField(query: state.searchQuery, onChange: { viewModel.setSearchQuery(query: $0) }) }
@@ -241,14 +216,18 @@ private struct EmptyListText: View {
 
 /// With no location fix yet: use the phone's location, or pick a saved site.
 private struct SitePicker: View {
-    let state: SkyTonightUiState?
-    let viewModel: SkyTonightViewModel
+    let openSites: () -> Void
+
+    @State private var scope = ScreenScope()
+    @State private var state: SiteChoiceUiState?
 
     var body: some View {
+        let viewModel = scope.viewModels.siteChoice()
         List {
             Section {
                 Text("No position yet. Allow location access, or choose a saved site.")
                 Button("Use current location") { viewModel.selectDeviceLocation() }
+                Button("Open Sites", action: openSites)
             }
             Section("Or choose an observing site") {
                 ForEach(state?.savedSites ?? [], id: \.id) { site in
@@ -256,54 +235,10 @@ private struct SitePicker: View {
                 }
             }
         }
-    }
-}
-
-/// Switches the observing site without leaving Tonight: the device location, then the saved sites,
-/// the one in use checked. Adding and editing sites stay in Tools › Sites.
-private struct SiteSheet: View {
-    let state: SkyTonightUiState
-    let selectSite: (Int64) -> Void
-    let selectDeviceLocation: () -> Void
-    let openSites: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    choice(icon: "location.fill", title: "Current location", detail: "From the phone's location",
-                           selected: state.activeSiteId == nil, action: selectDeviceLocation)
-                    ForEach(state.savedSites, id: \.id) { site in
-                        choice(icon: "mappin", title: site.name, detail: site.timeZoneId,
-                               selected: site.id == state.activeSiteId?.int64Value) { selectSite(site.id) }
-                    }
-                }
-                Section {
-                    Button(action: openSites) {
-                        Label("Add or edit sites", systemImage: "plus").font(.headline).frame(minHeight: 44)
-                    }
-                }
+        .task {
+            for await uiState in viewModel.uiState {
+                state = uiState
             }
-            .navigationTitle("Observing site")
-            .navigationBarTitleDisplayMode(.inline)
         }
-    }
-
-    private func choice(icon: String, title: String, detail: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: icon).foregroundStyle(selected ? SkyColors.accent : .secondary).frame(width: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                if selected { Image(systemName: "checkmark").foregroundStyle(SkyColors.accent).font(.headline) }
-            }
-            .frame(minHeight: 52)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }

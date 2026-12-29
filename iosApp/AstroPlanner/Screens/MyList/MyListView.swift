@@ -1,8 +1,8 @@
 import Shared
 import SwiftUI
 
-/// The My list tab (ADR 0029): saved objects, with the same date, time and Moon header as Tonight
-/// (the time is shared), those up first. Swipe left to remove, with Undo. Matches Android over
+/// The Plan tab (ADR 0029): the objects saved from Sky and Photometry, with the same site, date,
+/// time and Moon header as those tabs (site and time are shared), those up first. Swipe left to remove, with Undo. Matches Android over
 /// the same shared ViewModel.
 struct MyListView: View {
     let open: (Route) -> Void
@@ -24,7 +24,8 @@ struct MyListView: View {
                         showTonight: { viewModel.showTonight() },
                         returnToNow: { viewModel.returnToNow() }
                     ),
-                    onPickDate: { pickingDate = true }
+                    onPickDate: { pickingDate = true },
+                    openSites: { open(.sites) }
                 )
                 Divider()
             }
@@ -40,7 +41,7 @@ struct MyListView: View {
         }
         .overlay(alignment: .bottom) {
             if let name = state?.removedName {
-                UndoBanner(text: "\(name) removed from My list") { viewModel.undoRemove() }
+                UndoBanner(text: "\(name) removed from Plan") { viewModel.undoRemove() }
                     .padding(16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     // A new removal restarts the wait; the banner goes after ten seconds.
@@ -51,7 +52,7 @@ struct MyListView: View {
             }
         }
         .animation(.default, value: state?.removedName)
-        .navigationTitle("My list")
+        .navigationTitle("Plan")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             for await uiState in viewModel.uiState {
@@ -65,7 +66,7 @@ struct MyListView: View {
         Group {
             if let rows = state?.rows {
                 if rows.isEmpty {
-                    Text("Nothing saved yet. Open an object and tap the bookmark to save it here.")
+                    Text("Nothing planned yet. Find objects in Sky and stars in Photometry, then tap the bookmark to add them here.")
                         .font(.body)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)

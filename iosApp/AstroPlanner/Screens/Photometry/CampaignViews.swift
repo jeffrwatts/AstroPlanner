@@ -3,16 +3,14 @@ import SwiftUI
 
 private let campaignsCredit = "From AAVSO Observing Campaigns. Star positions and ranges from the AAVSO International Variable Star Index (VSX)."
 
-/// AAVSO's current photometry campaigns (ADR 0038), from the Photometry tab. Matches Android over
-/// the same shared ViewModel.
-struct CampaignsView: View {
-    let open: (Route) -> Void
-
-    @State private var scope = ScreenScope()
-    @State private var state: CampaignsUiState?
+/// AAVSO's current photometry campaigns (ADR 0038), the third way to find a star in Photometry's
+/// search: those with a star up at the time shown first, filtered by what was typed. Matches
+/// Android over the same shared ViewModel.
+struct CampaignList: View {
+    let state: CampaignsUiState?
+    let openCampaign: (Int32) -> Void
 
     var body: some View {
-        let viewModel = scope.viewModels.campaigns()
         Group {
             if let message {
                 Text(message)
@@ -23,15 +21,24 @@ struct CampaignsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 List {
-                    Text("Researchers ask observers for photometry of these stars. Open a campaign to see what it asks for and add its stars.")
-                        .font(.body)
+                    Text("AAVSO campaigns: researchers asking for photometry of these stars. Those with a star up at the time shown come first. Open one to see what it asks for and add its stars.")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                     ForEach(state?.campaigns ?? [], id: \.id) { campaign in
-                        Button { open(.campaign(campaignId: campaign.id)) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(campaign.title).font(.headline)
-                                Text(campaign.dates).font(.subheadline).foregroundStyle(.secondary)
-                                Text(campaign.summary).font(.subheadline).foregroundStyle(.secondary)
+                        Button { openCampaign(campaign.id) } label: {
+                            HStack(alignment: .top, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(campaign.title).font(.headline)
+                                    Text(campaign.dates).font(.subheadline).foregroundStyle(.secondary)
+                                    Text(campaign.summary).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                                if let up = upText(campaign) {
+                                    Text(up.text)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(up.highlighted ? SkyColors.accent : .secondary)
+                                        .multilineTextAlignment(.trailing)
+                                }
                             }
                             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                             .contentShape(Rectangle())
@@ -43,13 +50,15 @@ struct CampaignsView: View {
                 .listStyle(.plain)
             }
         }
-        .navigationTitle("AAVSO campaigns")
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            for await uiState in viewModel.uiState {
-                state = uiState
-            }
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Only with a location: without one, nothing is known about when the stars are up.
+    private func upText(_ campaign: CampaignListItem) -> (text: String, highlighted: Bool)? {
+        guard let zoneId = state?.timeZoneId else { return nil }
+        if campaign.upCount > 0 { return ("\(campaign.upCount) up", true) }
+        if let rise = campaign.nextRise { return ("Rises \(SkyClock(zoneId: zoneId).time(rise))", false) }
+        return ("Not up", false)
     }
 
     private var message: String? {
@@ -57,8 +66,10 @@ struct CampaignsView: View {
         let campaigns = state.campaigns ?? []
         switch state.status {
         case .loading: return "Downloading the current campaigns…"
-        case .unavailable where campaigns.isEmpty: return "The campaigns download the next time you open this screen online."
-        default: return campaigns.isEmpty ? "No campaign is asking for photometry right now." : nil
+        case .unavailable where campaigns.isEmpty: return "The campaigns download the next time you open them online."
+        default:
+            if !campaigns.isEmpty { return nil }
+            return state.query.trimmingCharacters(in: .whitespaces).isEmpty ? "No campaign is asking for photometry right now." : "No campaign matches."
         }
     }
 }

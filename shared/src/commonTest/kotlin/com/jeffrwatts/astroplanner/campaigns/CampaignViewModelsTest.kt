@@ -9,6 +9,7 @@ import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
+import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
 import com.jeffrwatts.astroplanner.photometry.model.EventKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryTarget
@@ -67,6 +68,8 @@ class CampaignViewModelsTest {
         }
         override fun observeCampaign(id: Int): Flow<Campaign?> = campaigns.map { list -> list.firstOrNull { it.id == id } }
         override fun observeCampaignsByTarget(): Flow<Map<String, List<Int>>> = MutableStateFlow(emptyMap())
+        override fun observeCampaignTargets(): Flow<Map<Int, List<CampaignTarget>>> =
+            campaigns.map { list -> list.associate { it.id to it.targets } }
         override suspend fun refresh(maxAge: Duration): RefreshResult {
             if (result is RefreshResult.Success) campaigns.value = stored
             return result
@@ -76,6 +79,7 @@ class CampaignViewModelsTest {
     private val repository = FakeCampaigns().apply { stored = listOf(c938, c926) }
     private val photometry = FakePhotometryRepository(listOf(mp))
     private val sites = FakeSiteRepository()
+    private val planning = InMemoryPlanningTimeRepository()
     // 20:00 HST on 2027-01-10.
     private val clock = object : Clock { override fun now() = Instant.parse("2027-01-11T06:00:00Z") }
 
@@ -85,11 +89,13 @@ class CampaignViewModelsTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.listViewModel() = CampaignsViewModel(repository)
+    private fun TestScope.listViewModel() = CampaignsViewModel(
+        repository, sites, planning, clock = clock, ticks = MutableSharedFlow(), computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+    )
         .also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
     private fun TestScope.pageViewModel(id: Int) = CampaignViewModel(
-        id, repository, photometry, sites, clock = clock, ticks = MutableSharedFlow(), computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+        id, repository, photometry, sites, planning, clock = clock, ticks = MutableSharedFlow(), computeDispatcher = UnconfinedTestDispatcher(testScheduler),
     ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
     @Test
@@ -103,6 +109,39 @@ class CampaignViewModelsTest {
         assertEquals("1 target · Photometry, Spectroscopy", first.summary)
         assertEquals("Since 13 May 2026", second.dates)
         assertEquals("2 targets · Photometry", second.summary)
+    }
+
+    @Test
+    fun campaignsWithAStarUpComeFirstThenThoseWithOneRisingTonight() = runTest {
+        sites.selectSavedSite(sites.addSite(NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")))
+        val vm = listViewModel()
+
+        // 20:00 HST: MP UMa (RA 11h) is still below the horizon and rises before dawn.
+        val evening = vm.uiState.value.campaigns!!.first { it.id == 938 }
+        assertEquals(0, evening.upCount)
+        assertNotNull(evening.nextRise)
+        assertEquals("Pacific/Honolulu", vm.uiState.value.timeZoneId)
+
+        // 03:00 HST, planned from the date header: MP UMa is up, so its campaign comes first.
+        planning.plan(Instant.parse("2027-01-11T13:00:00Z"))
+        val late = vm.uiState.value.campaigns!!
+        assertEquals(938, late.first().id)
+        assertEquals(1, late.first().upCount)
+        assertNull(late.first().nextRise)
+    }
+
+    @Test
+    fun theListFiltersByCampaignTitleOrStarName() = runTest {
+        val vm = listViewModel()
+
+        vm.filter("mp uma")
+        assertEquals(listOf(938), vm.uiState.value.campaigns!!.map { it.id })
+        vm.filter("V380")
+        assertEquals(listOf(926), vm.uiState.value.campaigns!!.map { it.id }, "by the name the campaign writes")
+        vm.filter("cataclysmic")
+        assertEquals(listOf(926), vm.uiState.value.campaigns!!.map { it.id })
+        vm.filter(" ")
+        assertEquals(2, vm.uiState.value.campaigns!!.size)
     }
 
     @Test

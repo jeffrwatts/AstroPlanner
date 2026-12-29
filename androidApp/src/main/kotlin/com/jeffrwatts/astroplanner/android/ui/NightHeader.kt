@@ -25,6 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -40,6 +44,7 @@ import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.core.format.compassPoint
 import com.jeffrwatts.astroplanner.core.format.differsFromPhoneZone
 import com.jeffrwatts.astroplanner.core.format.wholeAzimuth
+import com.jeffrwatts.astroplanner.site.SiteChoiceUiState
 import com.jeffrwatts.astroplanner.skytonight.NightView
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toJavaLocalDate
@@ -49,7 +54,7 @@ import java.time.ZoneOffset
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
-/** The events the date, time and Moon header sends up; the same on Tonight and My list. */
+/** The events the date, time and Moon header sends up; the same on Sky, Photometry and Plan. */
 data class NightHeaderActions(
     val onShiftNights: (Int) -> Unit = {},
     val onScrubNight: (Float) -> Unit = {},
@@ -58,9 +63,10 @@ data class NightHeaderActions(
 )
 
 /**
- * Night navigation and time, kept compact: ◀ date ▶ with a Tonight / Live / Now chip, the time
- * shown with a chevron that opens the dusk-to-dawn slider, and the Moon for the night.
- * Modeled on the earlier app's Sky Planner.
+ * Where and when, kept compact and the same on every planning tab: the observing site, which opens
+ * [SiteSheet]; ◀ date ▶ with a Tonight / Live / Now chip; the Moon for the night; and the
+ * dusk-to-dawn slider with the time shown. Site and time are app-wide, so a change on one tab
+ * shows on all.
  */
 @Composable
 fun NightHeader(
@@ -68,11 +74,17 @@ fun NightHeader(
     zone: ZoneId,
     actions: NightHeaderActions,
     onPickDate: () -> Unit,
+    site: SiteChoiceUiState? = null,
+    siteActions: SiteChoiceActions = SiteChoiceActions(),
 ) {
     val time = view.time
     val night = view.night
     val progress = view.nightProgress
+    var choosingSite by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, bottom = 8.dp)) {
+        if (site != null) {
+            SiteLine(site.siteName ?: stringResource(R.string.sky_current_location)) { choosingSite = true }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { actions.onShiftNights(-1) }) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.sky_previous_night))
@@ -139,6 +151,15 @@ fun NightHeader(
                 }
             }
         }
+    }
+    if (site != null && choosingSite) {
+        SiteSheet(
+            uiState = site,
+            onDismiss = { choosingSite = false },
+            onSelectSite = { choosingSite = false; siteActions.onSelectSite(it) },
+            onSelectDeviceLocation = { choosingSite = false; siteActions.onSelectDeviceLocation() },
+            onOpenSites = { choosingSite = false; siteActions.onManageSites() },
+        )
     }
 }
 

@@ -25,8 +25,8 @@ from `PhotometryRepository` by the same id.
 
 **Domain.** Nothing here touches storage:
 
-- `PlanningTimeControls` gives the tab the same night header and shown time as Tonight and My
-  list.
+- `PlanningTimeControls` gives the tab the same date header and shown time as Sky and Plan; the
+  header's site line is `SiteChoiceViewModel`, shared by all three.
 - `PhotometryTarget.details()` turns an ephemeris into tonight's predicted maxima or minima with
   `VariableStars.eventsBetween` in `:astro`, and adds each event's altitude at the site.
 - `photometryMarkers()` places the variable and its chart stars in the survey picture, faintest
@@ -53,9 +53,13 @@ ephemeris. The tab's queries read the `photometry_entries` view (the index plus 
 campaign star is searched, added and opened like any other. Replacing the campaigns keeps the
 campaign stars the user added.
 
-On screen, **Campaigns** in the tab's top bar (and **AAVSO campaigns** on the empty tab) opens the
-list (`CampaignsViewModel`), newest first. A campaign's page (`CampaignViewModel`) shows its dates,
-abstract and forum link, and each target with where it is now; a matched target opens the usual
+On screen, **Campaigns** is the third choice of the tab's search, beside Variables and Fields (and
+**AAVSO campaigns** on the empty tab opens it). The list (`CampaignsViewModel`) shows each campaign
+with how many of its stars are up at the site and time in the date header, or when the first rises
+before dawn; those with a star up come first, and the search text filters by campaign title or star
+name. Stars a campaign asks for carry an **In an AAVSO campaign** line on the tab. A campaign's page
+(`CampaignViewModel`) shows its dates, abstract and forum link, and each target with where it is at
+the time shown; a matched target opens the usual
 details screen, which adds it. A name the backend couldn't match to a star is listed without a link. Going the other way, a star's details list the campaigns asking for it under About, each opening its campaign page; opening a photometry target's details refreshes the campaigns (at most every 12 hours) so the link shows without visiting the list first. Details and stars do hang off
 `added_targets` by foreign key, so removing a target removes everything fetched for it.
 

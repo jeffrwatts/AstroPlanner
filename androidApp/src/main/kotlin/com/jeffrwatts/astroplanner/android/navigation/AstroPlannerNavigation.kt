@@ -1,7 +1,6 @@
 package com.jeffrwatts.astroplanner.android.navigation
 
 import com.jeffrwatts.astroplanner.android.photometry.CampaignRoute
-import com.jeffrwatts.astroplanner.android.photometry.CampaignsRoute
 import com.jeffrwatts.astroplanner.android.photometry.PhotometryRoute
 import kotlin.time.Clock
 import androidx.annotation.StringRes
@@ -58,10 +57,6 @@ data object MyListKey : NavKey
 @Serializable
 data object PhotometryKey : NavKey
 
-/** AAVSO's current photometry campaigns (ADR 0038). */
-@Serializable
-data object CampaignsKey : NavKey
-
 /** One AAVSO campaign, by its number. */
 @Serializable
 data class CampaignKey(val campaignId: Int) : NavKey
@@ -107,13 +102,14 @@ data class FieldOfViewKey(val objectId: String) : NavKey
 data class JupiterKey(val timeEpochMillis: Long) : NavKey
 
 /**
- * The tabs, in bar order. Each has its own back stack, starting at [root]. Sites also opens on
- * another tab's stack when a screen there needs a position (Tonight's site sheet, for one).
+ * The tabs, in bar order (ADR 0028): the two places to find targets, Sky and Photometry, then the
+ * Plan they go into, then Tools. Each has its own back stack, starting at [root]. Sites also opens
+ * on another tab's stack when a screen there needs it (the date header's site sheet, for one).
  */
 enum class TopLevel(val root: NavKey, @StringRes val label: Int) {
-    TONIGHT(SkyTonightKey, R.string.tab_tonight),
-    MY_LIST(MyListKey, R.string.tab_my_list),
+    SKY(SkyTonightKey, R.string.tab_sky),
     PHOTOMETRY(PhotometryKey, R.string.tab_photometry),
+    PLAN(MyListKey, R.string.tab_plan),
     TOOLS(ToolsKey, R.string.tab_tools),
 }
 
@@ -122,8 +118,8 @@ enum class TopLevel(val root: NavKey, @StringRes val label: Int) {
  * navigating adds or removes keys on the selected tab's stack. All stacks are saved across
  * configuration changes and process death, so a tab keeps its place while another is shown.
  *
- * [NavDisplay] shows Tonight's entries, followed by the selected tab's when that is another tab.
- * So Back pops within the tab, then returns to Tonight from another tab's first screen, then
+ * [NavDisplay] shows Sky's entries, followed by the selected tab's when that is another tab.
+ * So Back pops within the tab, then returns to Sky from another tab's first screen, then
  * leaves the app. Selecting the tab already shown returns it to its first screen.
  *
  * Decorators, one set per tab, give each entry its own saved UI state and its own
@@ -132,12 +128,12 @@ enum class TopLevel(val root: NavKey, @StringRes val label: Int) {
  */
 @Composable
 fun AstroPlannerNavigation() {
-    var selected by rememberSaveable { mutableStateOf(TopLevel.TONIGHT) }
+    var selected by rememberSaveable { mutableStateOf(TopLevel.SKY) }
     val stacks: Map<TopLevel, NavBackStack<NavKey>> = mapOf(
-        TopLevel.TONIGHT to rememberNavBackStack(SkyTonightKey),
-        TopLevel.MY_LIST to rememberNavBackStack(MyListKey),
-        TopLevel.TOOLS to rememberNavBackStack(ToolsKey),
+        TopLevel.SKY to rememberNavBackStack(SkyTonightKey),
         TopLevel.PHOTOMETRY to rememberNavBackStack(PhotometryKey),
+        TopLevel.PLAN to rememberNavBackStack(MyListKey),
+        TopLevel.TOOLS to rememberNavBackStack(ToolsKey),
     )
     // State saved while a stack was empty must not reach NavDisplay: reseed it with its root.
     TopLevel.entries.forEach { tab -> stacks.getValue(tab).ensureRoot(tab.root) }
@@ -149,8 +145,8 @@ fun AstroPlannerNavigation() {
             destinations(stack),
         )
     }
-    val shown = entries.getValue(TopLevel.TONIGHT) +
-        if (selected == TopLevel.TONIGHT) emptyList() else entries.getValue(selected)
+    val shown = entries.getValue(TopLevel.SKY) +
+        if (selected == TopLevel.SKY) emptyList() else entries.getValue(selected)
 
     // A side rail once the window is wide, as in a phone's landscape, where a bottom bar would take a
     // quarter of the height; the bar otherwise.
@@ -174,7 +170,7 @@ fun AstroPlannerNavigation() {
             entries = shown,
             onBack = {
                 val stack = stacks.getValue(selected)
-                if (!stack.popOrKeepRoot()) selected = TopLevel.TONIGHT
+                if (!stack.popOrKeepRoot()) selected = TopLevel.SKY
             },
         )
     }
@@ -184,9 +180,9 @@ private const val RAIL_MIN_WIDTH_DP = 600
 
 private val TopLevel.icon: ImageVector
     get() = when (this) {
-        TopLevel.TONIGHT -> NightIcon
-        TopLevel.MY_LIST -> Icons.AutoMirrored.Filled.List
+        TopLevel.SKY -> NightIcon
         TopLevel.PHOTOMETRY -> LightCurveIcon
+        TopLevel.PLAN -> Icons.AutoMirrored.Filled.List
         TopLevel.TOOLS -> ToolsIcon
     }
 
@@ -204,16 +200,15 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
     entry<MyListKey> {
         MyListRoute(
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
+            onOpenSites = openSites,
         )
     }
     entry<PhotometryKey> {
         PhotometryRoute(
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
-            onOpenCampaigns = { stack.add(CampaignsKey) },
+            onOpenCampaign = { stack.add(CampaignKey(it)) },
+            onOpenSites = openSites,
         )
-    }
-    entry<CampaignsKey> {
-        CampaignsRoute(onBack = back, onOpenCampaign = { stack.add(CampaignKey(it)) })
     }
     entry<CampaignKey> { key ->
         CampaignRoute(

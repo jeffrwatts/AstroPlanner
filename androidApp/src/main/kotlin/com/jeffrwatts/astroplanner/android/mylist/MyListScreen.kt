@@ -58,6 +58,9 @@ import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.NightDatePicker
 import com.jeffrwatts.astroplanner.android.ui.NightHeader
 import com.jeffrwatts.astroplanner.android.ui.NightHeaderActions
+import com.jeffrwatts.astroplanner.android.ui.SiteChoiceActions
+import com.jeffrwatts.astroplanner.site.SiteChoiceUiState
+import com.jeffrwatts.astroplanner.site.SiteChoiceViewModel
 import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.android.ui.defaultPicture
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
@@ -74,15 +77,18 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * The My list tab (ADR 0029): saved objects, with the same date, time and Moon header as Tonight
- * (the time is shared), those up first.
+ * The Plan tab (ADR 0029): the objects saved from Sky and Photometry, with the same site, date,
+ * time and Moon header as those tabs (site and time are shared), those up first.
  */
 @Composable
 fun MyListRoute(
     onOpenObject: (objectId: String, time: Instant) -> Unit,
+    onOpenSites: () -> Unit = {},
     viewModel: MyListViewModel = koinViewModel(),
+    siteViewModel: SiteChoiceViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val site by siteViewModel.uiState.collectAsStateWithLifecycle()
     MyListScreen(
         uiState,
         // Details opens at the time shown, as from Tonight.
@@ -92,6 +98,8 @@ fun MyListRoute(
         onRemovalShown = viewModel::removalShown,
         header = NightHeaderActions(viewModel::shiftNights, viewModel::scrubNight, viewModel::showTonight, viewModel::returnToNow),
         onSelectNight = viewModel::selectNight,
+        site = site,
+        siteActions = SiteChoiceActions(siteViewModel::selectSite, siteViewModel::selectDeviceLocation, onOpenSites),
     )
 }
 
@@ -105,6 +113,8 @@ fun MyListScreen(
     onRemovalShown: () -> Unit = {},
     header: NightHeaderActions = NightHeaderActions(),
     onSelectNight: (LocalDate) -> Unit = {},
+    site: SiteChoiceUiState? = null,
+    siteActions: SiteChoiceActions = SiteChoiceActions(),
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var pickingDate by remember { mutableStateOf(false) }
@@ -131,8 +141,8 @@ fun MyListScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             val view = uiState.nightView
             if (view != null && zone != null) {
-                // Fixed above the list, as on Tonight: only the list scrolls.
-                NightHeader(view, zone, header, onPickDate = { pickingDate = true })
+                // Fixed above the list, as on Sky: only the list scrolls.
+                NightHeader(view, zone, header, onPickDate = { pickingDate = true }, site = site, siteActions = siteActions)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             when {

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.Image
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,11 +72,16 @@ import com.jeffrwatts.astroplanner.android.ui.CLOCK
 import com.jeffrwatts.astroplanner.android.ui.NightDatePicker
 import com.jeffrwatts.astroplanner.android.ui.NightHeader
 import com.jeffrwatts.astroplanner.android.ui.NightHeaderActions
+import com.jeffrwatts.astroplanner.android.ui.SiteChoiceActions
+import com.jeffrwatts.astroplanner.site.SiteChoiceUiState
+import com.jeffrwatts.astroplanner.site.SiteChoiceViewModel
 import com.jeffrwatts.astroplanner.android.ui.at
 import com.jeffrwatts.astroplanner.android.ui.defaultPicture
 import com.jeffrwatts.astroplanner.photometry.PhotometryRow
 import com.jeffrwatts.astroplanner.photometry.PhotometryUiState
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
+import com.jeffrwatts.astroplanner.campaigns.CampaignsUiState
+import com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import kotlinx.datetime.LocalDate
@@ -88,16 +94,22 @@ import kotlin.time.Instant
 
 /**
  * The Photometry tab (ADR 0031, ADR 0032): the variable stars and standard fields the user added,
- * with the same date, time and Moon header as Tonight (the time is shared), those up first. Empty
- * until the user finds a variable star or browses the standard fields.
+ * with the same site, date, time and Moon header as Sky and Plan (site and time are shared), those
+ * up first. Search finds more three ways: variable stars, standard fields, and AAVSO's campaigns
+ * (ADR 0038). Empty until the user adds one.
  */
 @Composable
 fun PhotometryRoute(
     onOpenObject: (objectId: String, time: Instant) -> Unit,
-    onOpenCampaigns: () -> Unit = {},
+    onOpenCampaign: (Int) -> Unit = {},
+    onOpenSites: () -> Unit = {},
     viewModel: PhotometryViewModel = koinViewModel(),
+    siteViewModel: SiteChoiceViewModel = koinViewModel(),
+    campaignsViewModel: CampaignsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val site by siteViewModel.uiState.collectAsStateWithLifecycle()
+    val campaigns by campaignsViewModel.uiState.collectAsStateWithLifecycle()
     // ADR 0033: files of added targets that have none are tried for only while the tab is showing.
     LifecycleStartEffect(viewModel) {
         viewModel.startFetchingPending()
@@ -110,7 +122,12 @@ fun PhotometryRoute(
         onSearch = viewModel::search,
         header = NightHeaderActions(viewModel::shiftNights, viewModel::scrubNight, viewModel::showTonight, viewModel::returnToNow),
         onSelectNight = viewModel::selectNight,
-        onOpenCampaigns = onOpenCampaigns,
+        campaigns = campaigns,
+        onShowCampaigns = viewModel::showCampaigns,
+        onFilterCampaigns = campaignsViewModel::filter,
+        onOpenCampaign = onOpenCampaign,
+        site = site,
+        siteActions = SiteChoiceActions(siteViewModel::selectSite, siteViewModel::selectDeviceLocation, onOpenSites),
     )
 }
 
@@ -123,7 +140,12 @@ fun PhotometryScreen(
     onSearch: (String) -> Unit = {},
     header: NightHeaderActions = NightHeaderActions(),
     onSelectNight: (LocalDate) -> Unit = {},
-    onOpenCampaigns: () -> Unit = {},
+    campaigns: CampaignsUiState = CampaignsUiState(),
+    onShowCampaigns: () -> Unit = {},
+    onFilterCampaigns: (String) -> Unit = {},
+    onOpenCampaign: (Int) -> Unit = {},
+    site: SiteChoiceUiState? = null,
+    siteActions: SiteChoiceActions = SiteChoiceActions(),
 ) {
     var pickingDate by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(uiState.isSearching) }
@@ -133,12 +155,11 @@ fun PhotometryScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.photometry_title)) },
                 actions = {
-                    // AAVSO campaigns (ADR 0038): text, as no core icon says it, and it reads at large text sizes.
-                    if (!searchOpen) {
-                        TextButton(onClick = onOpenCampaigns) { Text(stringResource(R.string.photometry_campaigns)) }
-                    }
                     IconButton(onClick = {
-                        if (searchOpen) onSearch("")
+                        if (searchOpen) {
+                            onSearch("")
+                            onFilterCampaigns("")
+                        }
                         searchOpen = !searchOpen
                     }) {
                         Icon(
@@ -152,16 +173,26 @@ fun PhotometryScreen(
     ) { padding ->
         if (searchOpen) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                SearchField(uiState.query, uiState.searchKind, onSearch)
-                KindChoice(uiState.searchKind, onSearchKind)
-                TargetSearch(uiState, onOpenObject)
+                // Three ways to find a star: variable stars, standard fields, and AAVSO's campaigns (ADR 0038).
+                val hint = when {
+                    uiState.showsCampaigns -> R.string.photometry_search_hint_campaigns
+                    uiState.searchKind == PhotometryKind.STANDARD_FIELD -> R.string.photometry_search_hint_fields
+                    else -> R.string.photometry_search_hint
+                }
+                if (uiState.showsCampaigns) {
+                    SearchField(campaigns.query, hint, onFilterCampaigns)
+                } else {
+                    SearchField(uiState.query, hint, onSearch)
+                }
+                KindChoice(uiState.searchKind, uiState.showsCampaigns, onSearchKind, onShowCampaigns)
+                if (uiState.showsCampaigns) CampaignList(campaigns, onOpenCampaign) else TargetSearch(uiState, onOpenObject)
             }
             return@Scaffold
         }
         Column(Modifier.fillMaxSize().padding(padding)) {
             val view = uiState.nightView
             if (view != null && zone != null) {
-                NightHeader(view, zone, header, onPickDate = { pickingDate = true })
+                NightHeader(view, zone, header, onPickDate = { pickingDate = true }, site = site, siteActions = siteActions)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             val rows = uiState.rows
@@ -170,7 +201,7 @@ fun PhotometryScreen(
                 rows.isEmpty() -> EmptyTab(
                     onFindVariable = { onSearchKind(PhotometryKind.VARIABLE); searchOpen = true },
                     onBrowseFields = { onSearchKind(PhotometryKind.STANDARD_FIELD); searchOpen = true },
-                    onOpenCampaigns = onOpenCampaigns,
+                    onOpenCampaigns = { onShowCampaigns(); searchOpen = true },
                 )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(rows, key = { it.id }) { row ->
@@ -206,31 +237,35 @@ private fun EmptyTab(onFindVariable: () -> Unit, onBrowseFields: () -> Unit, onO
     }
 }
 
-/** What the search looks for: variable stars, or standard fields. */
+/** What the search looks for: variable stars, standard fields, or AAVSO's campaigns. */
 @Composable
-private fun KindChoice(kind: PhotometryKind, onChoose: (PhotometryKind) -> Unit) {
+private fun KindChoice(kind: PhotometryKind, campaigns: Boolean, onChoose: (PhotometryKind) -> Unit, onChooseCampaigns: () -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         val options = listOf(PhotometryKind.VARIABLE to R.string.photometry_kind_variables, PhotometryKind.STANDARD_FIELD to R.string.photometry_kind_fields)
+        val count = options.size + 1
         options.forEachIndexed { index, (option, label) ->
             SegmentedButton(
-                selected = kind == option,
+                selected = !campaigns && kind == option,
                 onClick = { onChoose(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) { Text(stringResource(label)) }
+                shape = SegmentedButtonDefaults.itemShape(index, count),
+            ) { Text(stringResource(label), maxLines = 1) }
         }
+        SegmentedButton(
+            selected = campaigns,
+            onClick = onChooseCampaigns,
+            shape = SegmentedButtonDefaults.itemShape(options.size, count),
+        ) { Text(stringResource(R.string.photometry_kind_campaigns), maxLines = 1) }
     }
 }
 
 @Composable
-private fun SearchField(query: String, kind: PhotometryKind, onQueryChange: (String) -> Unit) {
+private fun SearchField(query: String, @StringRes hint: Int, onQueryChange: (String) -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = {
-            Text(stringResource(if (kind == PhotometryKind.STANDARD_FIELD) R.string.photometry_search_hint_fields else R.string.photometry_search_hint))
-        },
+        placeholder = { Text(stringResource(hint)) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -315,6 +350,9 @@ private fun TargetRow(row: PhotometryRow, zone: ZoneId?, onClick: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(row.name, style = MaterialTheme.typography.titleMedium)
             Text(row.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (row.inCampaign) {
+                Text(stringResource(R.string.photometry_in_campaign), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
             if (row.transit != null && zone != null) {
                 Text(
                     stringResource(R.string.sky_transit, row.transit!!.at(zone).format(CLOCK)),

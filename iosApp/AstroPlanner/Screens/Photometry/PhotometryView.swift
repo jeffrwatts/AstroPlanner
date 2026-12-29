@@ -2,34 +2,57 @@ import Shared
 import SwiftUI
 
 /// The Photometry tab (ADR 0031, ADR 0032): the variable stars and standard fields the user added,
-/// with the same date, time and Moon header as Tonight (the time is shared), those up first. Empty
-/// until the user finds a variable star or browses the standard fields. Matches Android over the
-/// same shared ViewModel.
+/// with the same site, date, time and Moon header as Sky and Plan (site and time are shared), those
+/// up first. Search finds more three ways: variable stars, standard fields, and AAVSO's campaigns
+/// (ADR 0038). Matches Android over the same shared ViewModels.
 struct PhotometryView: View {
     let open: (Route) -> Void
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var scope = ScreenScope()
     @State private var state: PhotometryUiState?
+    @State private var campaignsState: CampaignsUiState?
     @State private var pickingDate = false
     @State private var searchOpen = false
 
     var body: some View {
         let viewModel = scope.viewModels.photometry()
+        let campaigns = scope.viewModels.campaigns()
+        let showsCampaigns = state?.showsCampaigns == true
         VStack(spacing: 0) {
             if searchOpen {
-                TargetSearchField(query: state?.query ?? "", kind: state?.searchKind ?? .variable, onChange: { viewModel.search(text: $0) })
+                // Three ways to find a star: variable stars, standard fields, and AAVSO's campaigns (ADR 0038).
+                if showsCampaigns {
+                    TargetSearchField(query: campaignsState?.query ?? "", hint: "Campaign or star name", onChange: { campaigns.filter(text: $0) })
+                } else {
+                    TargetSearchField(
+                        query: state?.query ?? "",
+                        hint: state?.searchKind == .standardField ? "Field name, e.g. SA 98" : "Variable star name, e.g. DY Peg",
+                        onChange: { viewModel.search(text: $0) }
+                    )
+                }
                 Picker("Search", selection: Binding(
-                    get: { state?.searchKind ?? .variable },
-                    set: { viewModel.searchKind(kind: $0) }
+                    get: { showsCampaigns ? FindChoice.campaigns : (state?.searchKind == .standardField ? .fields : .variables) },
+                    set: { choice in
+                        switch choice {
+                        case .variables: viewModel.searchKind(kind: .variable)
+                        case .fields: viewModel.searchKind(kind: .standardField)
+                        case .campaigns: viewModel.showCampaigns()
+                        }
+                    }
                 )) {
-                    Text("Variable stars").tag(PhotometryKind.variable)
-                    Text("Standard fields").tag(PhotometryKind.standardField)
+                    Text("Variables").tag(FindChoice.variables)
+                    Text("Fields").tag(FindChoice.fields)
+                    Text("Campaigns").tag(FindChoice.campaigns)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
-                TargetSearch(state: state, openTarget: openObject)
+                if showsCampaigns {
+                    CampaignList(state: campaignsState) { open(.campaign(campaignId: $0)) }
+                } else {
+                    TargetSearch(state: state, openTarget: openObject)
+                }
             } else {
                 targets(viewModel)
             }
@@ -45,16 +68,12 @@ struct PhotometryView: View {
         .navigationTitle("Photometry")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // AAVSO campaigns (ADR 0038).
-            if !searchOpen {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { open(.campaigns) } label: { Image(systemName: "megaphone") }
-                        .accessibilityLabel("AAVSO campaigns")
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    if searchOpen { viewModel.search(text: "") }
+                    if searchOpen {
+                        viewModel.search(text: "")
+                        campaigns.filter(text: "")
+                    }
                     searchOpen.toggle()
                 } label: {
                     Image(systemName: searchOpen ? "xmark" : "magnifyingglass")
@@ -65,6 +84,11 @@ struct PhotometryView: View {
         .task {
             for await uiState in viewModel.uiState {
                 state = uiState
+            }
+        }
+        .task {
+            for await uiState in campaigns.uiState {
+                campaignsState = uiState
             }
         }
         // ADR 0033: files of added targets that have none are tried for only while the tab is showing.
@@ -88,7 +112,8 @@ struct PhotometryView: View {
                     showTonight: { viewModel.showTonight() },
                     returnToNow: { viewModel.returnToNow() }
                 ),
-                onPickDate: { pickingDate = true }
+                onPickDate: { pickingDate = true },
+                openSites: { open(.sites) }
             )
             Divider()
         }
@@ -121,7 +146,10 @@ struct PhotometryView: View {
                             searchOpen = true
                         }
                         .buttonStyle(.bordered)
-                        Button("AAVSO campaigns") { open(.campaigns) }
+                        Button("AAVSO campaigns") {
+                            viewModel.showCampaigns()
+                            searchOpen = true
+                        }
                             .buttonStyle(.bordered)
                     }
                     .padding(24)
@@ -163,6 +191,9 @@ private struct PhotometryRowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name).font(.headline)
                 Text(row.description_).font(.subheadline).foregroundStyle(.secondary)
+                if row.inCampaign {
+                    Text("In an AAVSO campaign").font(.subheadline).foregroundStyle(SkyColors.accent)
+                }
                 if let transit = row.transit, let zoneId {
                     Text("Transit \(SkyClock(zoneId: zoneId).time(transit))").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -187,16 +218,19 @@ private struct PhotometryRowView: View {
     }
 }
 
+/// What Photometry's search looks for.
+private enum FindChoice: Hashable { case variables, fields, campaigns }
+
 private struct TargetSearchField: View {
     let query: String
-    let kind: PhotometryKind
+    let hint: String
     let onChange: (String) -> Void
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(kind == .standardField ? "Field name, e.g. SA 98" : "Variable star name, e.g. DY Peg", text: Binding(get: { query }, set: onChange))
+            TextField(hint, text: Binding(get: { query }, set: onChange))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)

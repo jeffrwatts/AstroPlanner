@@ -1,15 +1,16 @@
-package com.jeffrwatts.astroplanner.android.skytonight
+package com.jeffrwatts.astroplanner.android.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -31,37 +32,59 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jeffrwatts.astroplanner.android.R
-import com.jeffrwatts.astroplanner.skytonight.SkyTonightUiState
+import com.jeffrwatts.astroplanner.site.SiteChoiceUiState
 
-/** The site name in Tonight's top bar, as a button that opens [SiteSheet]. */
+/** The events the site line and its sheet send up; the same on Sky, Photometry and Plan. */
+data class SiteChoiceActions(
+    val onSelectSite: (Long) -> Unit = {},
+    val onSelectDeviceLocation: () -> Unit = {},
+    /** Opens Tools › Sites, to add or edit sites. */
+    val onManageSites: () -> Unit = {},
+)
+
+/**
+ * The observing site, the first line of the date header: a pin, the name in body type and a
+ * chevron, opening [SiteSheet]. A long name is cut short rather than wrapped.
+ */
 @Composable
-internal fun SiteButton(name: String, onClick: () -> Unit) {
+internal fun SiteLine(name: String, onClick: () -> Unit) {
     val description = stringResource(R.string.sky_change_site)
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$description: $name" },
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "$description: $name"; role = Role.Button }
+            .padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-        }
+        Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Text(
+            name,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
 /**
- * Switches the observing site without leaving Tonight: the device location, then the saved sites,
- * the one in use checked. Adding and editing sites stay in Tools › Sites.
+ * Switches the observing site from any tab's date header: the device location, then the saved
+ * sites, the one in use checked. Adding and editing sites stay in Tools › Sites.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SiteSheet(
-    uiState: SkyTonightUiState,
+    uiState: SiteChoiceUiState,
     onDismiss: () -> Unit,
     onSelectSite: (Long) -> Unit,
     onSelectDeviceLocation: () -> Unit,

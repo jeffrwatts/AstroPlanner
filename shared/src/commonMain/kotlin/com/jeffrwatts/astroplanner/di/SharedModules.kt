@@ -67,6 +67,7 @@ import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
 import com.jeffrwatts.astroplanner.tools.SitesViewModel
+import com.jeffrwatts.astroplanner.site.SiteChoiceViewModel
 import com.jeffrwatts.astroplanner.skytonight.ComputeSkyTonightUseCase
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
 import com.jeffrwatts.astroplanner.site.data.DefaultSiteRepository
@@ -165,12 +166,13 @@ internal val skyTonightModule = module {
 internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { SitesViewModel(sites = get(), preferences = get()) }
+    viewModel { SiteChoiceViewModel(sites = get()) }
     viewModel { EquipmentViewModel(equipment = get(), catalog = get()) }
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
-    viewModel { PhotometryViewModel(photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
-    viewModel { CampaignsViewModel(campaigns = get()) }
-    viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get()) }
+    viewModel { PhotometryViewModel(photometry = get(), campaigns = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { CampaignsViewModel(campaigns = get(), sites = get(), planning = get()) }
+    viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get(), planning = get()) }
     viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     // Created per object: the screen passes the object id.
     viewModel { (objectId: String) ->
