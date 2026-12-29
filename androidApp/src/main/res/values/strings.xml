@@ -322,4 +322,46 @@
     <string name="details_setup">Setup: %1$s</string>
     <string name="details_setup_none">No setup</string>
     <string name="details_setup_choose">Choose a setup</string>
+    <!-- Back up and restore (#163) -->
+    <string name="tools_data_header">Your data</string>
+    <string name="backup_title">Back up and restore</string>
+    <string name="backup_intro">Your sites, equipment, Plan, looked-up objects, photometry targets and preferences are kept only on this phone. Save them to a file somewhere safe, such as Google Drive, to restore them after clearing the app\'s storage or on a new phone. Catalogs and pictures aren\'t included: the app downloads them again.</string>
+    <string name="backup_export">Save a backup</string>
+    <string name="backup_import">Restore from a backup</string>
+    <string name="backup_restore_title">Restore this backup?</string>
+    <string name="backup_restore_body">Saved %1$s, with %2$s.</string>
+    <string name="backup_merge">Merge</string>
+    <string name="backup_merge_hint">Merge keeps what\'s on this phone and adds what\'s new in the backup. Where both have the same item, the one changed last is kept.</string>
+    <string name="backup_replace">Replace</string>
+    <string name="backup_replace_hint">Replace makes this phone\'s data exactly the backup\'s. Anything not in the backup is removed.</string>
+    <string name="backup_exported">Backup saved, with %1$s.</string>
+    <string name="backup_export_failed">The backup couldn\'t be saved. Try again, or choose another place.</string>
+    <string name="backup_restored">Restored %1$s.</string>
+    <string name="backup_merged">Merged: %1$s added or updated.</string>
+    <string name="backup_merged_nothing">Merged: this phone already had everything in the backup.</string>
+    <string name="backup_not_a_backup">That file isn\'t an AstroPlanner backup.</string>
+    <string name="backup_too_new">That backup was made by a newer version of AstroPlanner. Update the app, then try again.</string>
+    <string name="backup_restore_failed">The backup couldn\'t be restored. Nothing was changed.</string>
+    <string name="backup_nothing">nothing yet</string>
+    <string name="backup_count_settings">your settings</string>
+    <plurals name="backup_count_sites">
+        <item quantity="one">%d site</item>
+        <item quantity="other">%d sites</item>
+    </plurals>
+    <plurals name="backup_count_setups">
+        <item quantity="one">%d equipment setup</item>
+        <item quantity="other">%d equipment setups</item>
+    </plurals>
+    <plurals name="backup_count_plans">
+        <item quantity="one">%d object in your Plan</item>
+        <item quantity="other">%d objects in your Plan</item>
+    </plurals>
+    <plurals name="backup_count_saved_objects">
+        <item quantity="one">%d looked-up object</item>
+        <item quantity="other">%d looked-up objects</item>
+    </plurals>
+    <plurals name="backup_count_targets">
+        <item quantity="one">%d photometry target</item>
+        <item quantity="other">%d photometry targets</item>
+    </plurals>
 </resources>

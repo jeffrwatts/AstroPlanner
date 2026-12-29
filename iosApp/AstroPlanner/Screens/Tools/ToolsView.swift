@@ -1,8 +1,9 @@
 import Shared
 import SwiftUI
 
-/// The Tools tab: polar alignment as the large first tile, sites and equipment side by side, and
-/// the About rows; the same as Android's Tools screen. Nothing here holds state.
+/// The Tools tab: polar alignment as the large first tile, sites and equipment side by side, then
+/// Your data (back up and restore) and the About rows; the same as Android's Tools screen. Nothing
+/// here holds state.
 struct ToolsView: View {
     let open: (Route) -> Void
 
@@ -20,17 +21,11 @@ struct ToolsView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
 
+                Text("Your data").font(.title3.bold()).padding(.top, 12)
+                NavigationRow(title: "Back up and restore") { open(.backup) }
+                Divider()
                 Text("About").font(.title3.bold()).padding(.top, 12)
-                Button { open(.credits) } label: {
-                    HStack {
-                        Text("Credits").font(.headline)
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                NavigationRow(title: "Credits") { open(.credits) }
                 Divider()
                 HStack {
                     Text("Version").font(.headline)
@@ -50,6 +45,25 @@ struct ToolsView: View {
             versionName: info["CFBundleShortVersionString"] as? String ?? "",
             buildNumber: Int32(info["CFBundleVersion"] as? String ?? "") ?? 0
         )
+    }
+}
+
+/// A full-width row that opens a screen: its title and a chevron.
+private struct NavigationRow: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.core.database
 
+import com.jeffrwatts.astroplanner.backup.data.local.UserDataDao
 import com.jeffrwatts.astroplanner.campaigns.data.local.CampaignDao
 import com.jeffrwatts.astroplanner.campaigns.data.local.CampaignEntity
 import com.jeffrwatts.astroplanner.campaigns.data.local.CampaignStarEntity
@@ -75,6 +76,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun objectPlanDao(): ObjectPlanDao
     abstract fun photometryDao(): PhotometryDao
     abstract fun campaignDao(): CampaignDao
+    abstract fun userDataDao(): UserDataDao
 }
 
 /**

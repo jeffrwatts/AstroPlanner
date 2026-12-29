@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
 import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
 import com.jeffrwatts.astroplanner.tools.SitesViewModel
+import com.jeffrwatts.astroplanner.backup.BackupViewModel
 import com.jeffrwatts.astroplanner.site.SiteChoiceViewModel
 import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
@@ -76,6 +77,7 @@ class KoinGraphTest : KoinTest {
         assertNotNull(get<SiteRepository>())
         assertNotNull(get<SitesViewModel>())
         assertNotNull(get<SiteChoiceViewModel>())
+        assertNotNull(get<BackupViewModel>())
         assertNotNull(get<EquipmentViewModel>())
     }
 

@@ -76,6 +76,23 @@ final class AppJourneysUITests: XCTestCase {
         XCTAssertTrue(app.textFields["Campaign or star name"].waitForExistence(timeout: 5))
     }
 
+    func testBackupOpensTheSystemSaveSheet() {
+        app.tabBars.buttons["Tools"].tap()
+        let backup = app.buttons["Back up and restore"]
+        XCTAssertTrue(backup.waitForExistence(timeout: 10))
+        for _ in 0..<5 where !backup.isHittable { app.swipeUp() }
+        backup.tap()
+        let save = app.buttons["Save a backup"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Restore from a backup"].exists)
+        save.tap()
+        // The system's export sheet, with the suggested name; cancelling it leaves the screen as it was.
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+        cancel.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+    }
+
     func testAddSiteOpensTheMapAndCancels() {
         app.tabBars.buttons["Tools"].tap()
         let sites = app.buttons["Sites"].firstMatch

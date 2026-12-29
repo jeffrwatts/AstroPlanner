@@ -45,6 +45,7 @@ death. Tapping the selected tab again pops its stack to the first screen.
 | `SitesKey` | The device location, saved sites and the minimum altitude (from Tools, or from a screen that needs a position) |
 | `EquipmentKey` | Equipment setups (from Tools) |
 | `CreditsKey` | Data and picture credits (from Tools) |
+| `BackupKey` | Back up and restore the user's data (from Tools) |
 
 Each entry gets its own `ViewModelStore`, so a screen's ViewModel is cleared when the screen is
 popped. Screens receive navigation as callbacks (`onOpenObject`, `onOpenSites`, `onBack`) and
@@ -70,7 +71,8 @@ previewed and tested with any state.
 | Polar Alignment | `PolarAlignmentViewModel` | Site and Pointing repositories | Point north: camera preview, pole and Polaris markers, turn/raise guidance. Polaris clock: Polaris's position on a 12-hour dial (ADR 0019) |
 | Add Object | `AddObjectViewModel` | ObjectLookup and DeepSkyObject repositories | A lookup by name outside the catalog, run on a button, never per keystroke; Save adds the object to the catalog's saved objects (ADR 0024) |
 | Add Site | `AddSiteViewModel` | Site and PlaceLookup repositories | A map with a fixed centre pin (Google Maps / MapKit): search by place, the pin's coordinates, name, elevation and time zone filled in and editable, saved sites shown as markers, Save (ADR 0035) |
-| Tools | none (no state) | | Tiles for Polar alignment, Sites and Equipment; Credits and the version |
+| Tools | none (no state) | | Tiles for Polar alignment, Sites and Equipment; Back up and restore; Credits and the version |
+| Back up and restore | `BackupViewModel` | UserDataRepository | Save a backup file through the system's save dialog; open one and choose Merge or Replace (ADR 0040) |
 | Sites | `SitesViewModel` | Site and ObservingPreferences repositories | The device location with its permission and fix, the saved sites (Add site opens the Add Site screen), the minimum-altitude stepper |
 | Equipment | `EquipmentViewModel` | Equipment and EquipmentCatalog repositories | Equipment setups with their field of view, and the add form with the equipment picker (ADR 0034) |
 
@@ -183,6 +185,7 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 | `EquipmentCatalogRepository` | memory, starting from the bundled list | `KtorEquipmentListNetworkDataSource` → `equipment/v1/equipment.json` in the bucket | The telescopes, cameras and smart telescopes the setup picker offers; fetched once per launch when the picker opens, a newer release replacing the bundled copy (ADR 0034) |
 | `ObservingPreferencesRepository` | `observing_preferences` table | none | The minimum imaging altitude, 30° until changed, kept within 0–80° |
 | `PointingRepository` | none (a live stream) | `AndroidDeviceOrientationDataSource`, `AndroidMagneticDeclinationDataSource` | Rotation matrix → camera direction → smoothing → true azimuth via the site's magnetic declination (ADR 0019) |
+| `UserDataRepository` | the user-data tables (`UserDataDao`) | none | All of the user's data as one backup file (`docs/backup-format.md`): export, read and restore by Replace or Merge, each in one transaction (ADR 0040) |
 | `PlanningTimeRepository` | memory | none | The date and time the lists show, shared by Sky, Photometry and Plan; not kept across launches |
 | `SkyImageSource` | none | none | Builds the URL of the precomputed survey image around a position in the sky image bucket, 5° for long focal lengths or 10° for short ones (`fieldDegreesFor`); Coil fetches it (ADR 0018) |
 

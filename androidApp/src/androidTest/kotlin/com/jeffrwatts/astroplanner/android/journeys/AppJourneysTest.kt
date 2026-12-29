@@ -80,6 +80,15 @@ class AppJourneysTest {
     }
 
     @Test
+    fun toolsOpensBackUpAndRestore() {
+        compose.onNode(hasText("Tools") and hasClickAction()).performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Back up and restore"))
+        compose.onNode(hasText("Back up and restore") and hasClickAction()).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Save a backup"), TIMEOUT)
+        compose.onNode(hasText("Restore from a backup") and hasClickAction()).assertExists()
+    }
+
+    @Test
     fun addSiteOpensTheMapAndCancels() {
         compose.onNode(hasText("Tools") and hasClickAction()).performClick()
         compose.onNode(hasText("Sites") and hasClickAction()).performClick()

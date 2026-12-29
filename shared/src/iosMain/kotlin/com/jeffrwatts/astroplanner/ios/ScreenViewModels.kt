@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.ios
 
+import com.jeffrwatts.astroplanner.backup.BackupViewModel
 import com.jeffrwatts.astroplanner.addsite.AddSiteViewModel
 import com.jeffrwatts.astroplanner.campaigns.CampaignViewModel
 import com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel
@@ -46,6 +47,7 @@ class ScreenViewModels : KoinComponent {
 
     fun sites(): SitesViewModel = provide { get() }
     fun siteChoice(): SiteChoiceViewModel = provide { get() }
+    fun backup(): BackupViewModel = provide { get() }
     fun equipment(): EquipmentViewModel = provide { get() }
 
     fun addSite(): AddSiteViewModel = provide { get() }
