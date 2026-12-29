@@ -7,8 +7,8 @@ import kotlin.time.Instant
 
 /**
  * Where the Great Red Spot is: its System II longitude on [epoch], and how far that longitude
- * drifts each month. The spot's longitude is measured, not computed, so the app gets it from a
- * data feed and can be updated without a release (ADR 0012).
+ * drifts each month. The spot is a storm whose drift no model predicts, so these are a straight-line
+ * fit to recent measurements, re-synced by hand a few times a year ([Current]; ADR 0022).
  */
 data class RedSpot(
     val systemIILongitudeDegrees: Double,
@@ -26,11 +26,21 @@ data class RedSpot(
         private const val MILLIS_PER_DAY = 86_400_000.0
         private const val DAYS_PER_MONTH = 365.25 / 12.0
 
-        /** Used until the first successful fetch; the same values as the feed started with. */
-        val Default = RedSpot(
-            systemIILongitudeDegrees = 91.0,
-            epoch = LocalDate(2026, 6, 1),
-            driftDegreesPerMonth = 1.75,
+        /**
+         * The fit the app uses. Source, read 2026-12-28: ALPO-Japan's System III measurements
+         * (S. Mizumoto, September to December 2026) as fitted on X. Meex's prediction page
+         * (planetary-events.github.io, version of 2026-12-28): L3 = 83.8° on 2026-12-26, drifting
+         * 0.348°/day. Converted to System II with the BAA's L3 − L2 = −118° on 2025-12-10, changing
+         * by +8.0° per 30 days: L3 − L2 = −16.4°, so L2 = 100.2°, drifting 0.081°/day (2.5°/month).
+         * Check it against JUPOS (jupos.org) or Sky & Telescope before each Jupiter season and
+         * update all three values together; `.github/workflows/red-spot-check.yml` reads the epoch
+         * below and opens an issue when it is more than six months old near an opposition.
+         * See docs/astronomy.md, "The Great Red Spot".
+         */
+        val Current = RedSpot(
+            systemIILongitudeDegrees = 100.2,
+            epoch = LocalDate(2026, 12, 26),
+            driftDegreesPerMonth = 2.5,
         )
     }
 }

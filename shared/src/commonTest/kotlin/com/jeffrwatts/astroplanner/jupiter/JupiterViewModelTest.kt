@@ -3,17 +3,12 @@ package com.jeffrwatts.astroplanner.jupiter
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.JupiterEventKind
 import com.jeffrwatts.astroplanner.astro.JupiterMoon
-import com.jeffrwatts.astroplanner.core.data.RefreshResult
-import com.jeffrwatts.astroplanner.jupiter.data.RedSpotRepository
-import com.jeffrwatts.astroplanner.jupiter.model.RedSpot
 import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -38,7 +33,6 @@ import kotlin.time.Instant
 class JupiterViewModelTest {
 
     private val sites = FakeSiteRepository()
-    private val redSpot = FakeRedSpotRepository()
     private val preferences = FakeObservingPreferencesRepository()
     private val ticks = MutableSharedFlow<Unit>()
     private var now = Instant.parse("2026-12-22T13:57:40Z")
@@ -56,7 +50,6 @@ class JupiterViewModelTest {
     private fun TestScope.newViewModel(at: String) = JupiterViewModel(
         initialTime = Instant.parse(at),
         sites = sites,
-        redSpot = redSpot,
         preferences = preferences,
         computeNight = ComputeJupiterNightUseCase(),
         clock = clock,
@@ -96,7 +89,9 @@ class JupiterViewModelTest {
         val vm = newViewModel("2026-12-23T15:33:29Z") // Wed Dec 23 05:33:29 HST
 
         val state = vm.uiState.value
-        assertTrue(abs(state.redSpotFromCentralMeridianDegrees!!) < 10.0, "offset ${state.redSpotFromCentralMeridianDegrees}")
+        // "Near the middle" in a Stellarium screenshot, drawn from Stellarium's own Red Spot
+        // longitude: a loose reference. 15° from the meridian is a fifth of the radius off centre.
+        assertTrue(abs(state.redSpotFromCentralMeridianDegrees!!) < 15.0, "offset ${state.redSpotFromCentralMeridianDegrees}")
         assertTrue(state.view!!.moons.none { it.isTransiting })
     }
 
@@ -200,10 +195,4 @@ class JupiterViewModelTest {
         assertTrue(vm.uiState.value.isLive)
         assertEquals(now, vm.uiState.value.time)
     }
-}
-
-private class FakeRedSpotRepository : RedSpotRepository {
-    private val spot = MutableStateFlow(RedSpot.Default)
-    override fun observeRedSpot(): Flow<RedSpot> = spot
-    override suspend fun refresh(): RefreshResult = RefreshResult.Success(1)
 }

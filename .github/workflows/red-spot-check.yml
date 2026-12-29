@@ -1,0 +1,60 @@
+name: Red Spot check
+
+# Monthly reminder to re-sync the Great Red Spot numbers built into the app (RedSpot.Current, #167).
+# Opens one issue, labelled red-spot, when they are more than six months old and Jupiter's season
+# is near (from four months before an opposition to two after). Quiet otherwise, and while such an
+# issue is open. Run it by hand with a date or epoch to try the decision.
+on:
+  schedule:
+    - cron: "0 18 1 * *"
+  workflow_dispatch:
+    inputs:
+      today:
+        description: "Pretend today is (YYYY-MM-DD); empty for today"
+        required: false
+      epoch:
+        description: "Pretend the built-in epoch is (YYYY-MM-DD); empty to read RedSpot.kt"
+        required: false
+
+concurrency:
+  group: red-spot-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Astronomy Engine
+        # The same library the app vendors (ADR 0012), for Jupiter's opposition date.
+        run: python3 -m pip install --user astronomy-engine==2.1.19
+
+      - name: Decide
+        id: decide
+        env:
+          TODAY: ${{ inputs.today }}
+          EPOCH: ${{ inputs.epoch }}
+        run: |
+          args=()
+          if [ -n "$TODAY" ]; then args+=(--today "$TODAY"); fi
+          if [ -n "$EPOCH" ]; then args+=(--epoch "$EPOCH"); fi
+          python3 .github/scripts/red_spot_check.py "${args[@]}"
+
+      - name: Open an issue
+        if: steps.decide.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ steps.decide.outputs.body }}
+        run: |
+          if [ -n "$(gh issue list --label red-spot --state open --json number --jq '.[0].number')" ]; then
+            echo "A red-spot issue is already open."
+            exit 0
+          fi
+          gh label create red-spot --color D9602F --description "Great Red Spot numbers need re-syncing" --force
+          gh issue create --title "Re-sync the Great Red Spot numbers" --label red-spot --body "$BODY"

@@ -31,8 +31,6 @@ import com.jeffrwatts.astroplanner.equipment.data.local.insertPresetEquipment
 import com.jeffrwatts.astroplanner.site.data.local.ObservingSiteEntity
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageDao
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageEntity
-import com.jeffrwatts.astroplanner.jupiter.data.local.RedSpotDao
-import com.jeffrwatts.astroplanner.jupiter.data.local.RedSpotEntity
 import com.jeffrwatts.astroplanner.plans.data.local.ObjectPlanDao
 import com.jeffrwatts.astroplanner.plans.data.local.ObjectPlanEntity
 import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesDao
@@ -40,10 +38,17 @@ import com.jeffrwatts.astroplanner.preferences.data.local.ObservingPreferencesEn
 import com.jeffrwatts.astroplanner.site.data.local.SiteDao
 import com.jeffrwatts.astroplanner.site.data.local.SiteSettingsEntity
 import com.jeffrwatts.astroplanner.site.data.local.insertPreloadedSites
+import androidx.room.AutoMigration
+import androidx.room.DeleteTable
+import androidx.room.migration.AutoMigrationSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_NAME = "astroplanner.db"
+
+/** Version 2: the Red Spot feed's one-row cache goes; nothing in it was user data. */
+@DeleteTable(tableName = "red_spot")
+internal class DropRedSpotTable : AutoMigrationSpec
 
 /**
  * Version history (schemas in `shared/schemas`):
@@ -51,18 +56,20 @@ internal const val DATABASE_NAME = "astroplanner.db"
  *    ids for sites and setups and a last-changed time on user data. A file from that history
  *    (versions 1–18, the owner's installs only) is wiped and starts fresh. Every change from here
  *    on needs a migration from 1.
+ * 2. `red_spot` dropped: the Great Red Spot's position is built in (`RedSpot.Current`), not fetched (#167).
  */
 @Database(
     entities = [
         DeepSkyObjectEntity::class, ObservingSiteEntity::class, SiteSettingsEntity::class, ObjectImageEntity::class,
         EquipmentSetupEntity::class, EquipmentSettingsEntity::class, ObservingPreferencesEntity::class,
-        RedSpotEntity::class, CustomObjectEntity::class, ObjectPlanEntity::class,
+        CustomObjectEntity::class, ObjectPlanEntity::class,
         PhotometryIndexEntity::class, PhotometryIndexInfoEntity::class, AddedTargetEntity::class,
         TargetDetailsEntity::class, ComparisonStarEntity::class,
         CampaignEntity::class, CampaignTargetEntity::class, CampaignStarEntity::class, CampaignsInfoEntity::class,
     ],
     views = [PhotometryEntryView::class],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = DropRedSpotTable::class)],
 )
 @ConstructedBy(AstroPlannerDatabaseConstructor::class)
 internal abstract class AstroPlannerDatabase : RoomDatabase() {
@@ -71,7 +78,6 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
     abstract fun objectImageDao(): ObjectImageDao
     abstract fun equipmentDao(): EquipmentDao
     abstract fun observingPreferencesDao(): ObservingPreferencesDao
-    abstract fun redSpotDao(): RedSpotDao
     abstract fun customObjectDao(): CustomObjectDao
     abstract fun objectPlanDao(): ObjectPlanDao
     abstract fun photometryDao(): PhotometryDao

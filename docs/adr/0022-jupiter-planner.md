@@ -2,6 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-20
+- **Amended:** 2026-12-28 (the Red Spot is built in, not fetched; see the end)
 
 ## Context
 
@@ -63,3 +64,20 @@ list the night's events (#57).
   texture on a sphere; out of scope.
 - **Fixed sampling only for events:** a transition between samples would be reported up to the
   step late; bisection costs a few more evaluations.
+
+## Amendment, 2026-12-28: the Red Spot's numbers are built in (#167)
+
+The feed was never published (its file stayed on an unmerged branch of the data repository), so the
+app always ran on the built-in values. No source publishes the Spot's position in a machine-readable
+form: JUPOS, Sky & Telescope, the BAA and ALPO-Japan publish plots, tables and reports. An update is
+therefore always a person copying three numbers a few times a year, and with releases automated a
+small app PR is as quick as editing a file, without a download, a table or a privacy-policy line.
+
+- `RedSpot.Current` holds the longitude, epoch and drift; `JupiterViewModel` takes it as a
+  constructor default. The feed data source, `RedSpotRepository` and the `red_spot` table are gone
+  (database version 2, an auto-migration that drops the table).
+- `.github/workflows/red-spot-check.yml` runs monthly and opens one issue (label `red-spot`) when
+  the epoch is more than six months old and Jupiter is from four months before an opposition to
+  two after. `docs/astronomy.md`, "The Great Red Spot", says how to update.
+- The Consequences above about the feed and its table no longer apply; the Red Spot's position is
+  as good as the last re-sync.
