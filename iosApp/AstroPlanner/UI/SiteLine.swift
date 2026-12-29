@@ -50,7 +50,7 @@ struct SiteLine: View {
 /// sites, the one in use checked. Adding and editing sites stay in Tools › Sites.
 private struct SiteSheet: View {
     let state: SiteChoiceUiState
-    let selectSite: (Int64) -> Void
+    let selectSite: (String) -> Void
     let selectDeviceLocation: () -> Void
     let openSites: () -> Void
 
@@ -62,7 +62,7 @@ private struct SiteSheet: View {
                            selected: state.activeSiteId == nil, action: selectDeviceLocation)
                     ForEach(state.savedSites, id: \.id) { site in
                         choice(icon: "mappin", title: site.name, detail: site.timeZoneId,
-                               selected: site.id == state.activeSiteId?.int64Value) { selectSite(site.id) }
+                               selected: site.id == state.activeSiteId) { selectSite(site.id) }
                     }
                 }
                 Section {

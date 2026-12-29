@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 class PreloadedSitesTest {
 
     private val database = Room.inMemoryDatabaseBuilder<AstroPlannerDatabase>(ApplicationProvider.getApplicationContext())
-        .addCallback(PreloadDefaults)
+        .addCallback(PreloadDefaults())
         .build()
 
     @After
@@ -31,6 +31,7 @@ class PreloadedSitesTest {
         assertEquals(listOf("Mauna Kea Visitor Center"), sites.map { it.name })
         assertEquals("Pacific/Honolulu", sites.single().timeZoneId)
         assertEquals(2804.0, sites.single().elevationMeters)
+        assertEquals("preloaded-mauna-kea-visitor-center", sites.single().id)
         assertNull(database.siteDao().observeSettings().first())
     }
 }

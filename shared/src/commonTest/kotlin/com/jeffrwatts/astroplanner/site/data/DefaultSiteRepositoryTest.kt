@@ -146,14 +146,11 @@ private class FakeDeviceLocation : DeviceLocationDataSource {
 private class FakeSiteDao : SiteDao {
     private val sites = MutableStateFlow<List<ObservingSiteEntity>>(emptyList())
     private val settings = MutableStateFlow<SiteSettingsEntity?>(null)
-    private var nextId = 1L
 
     override fun observeSites(): Flow<List<ObservingSiteEntity>> = sites.map { list -> list.sortedBy { it.name.lowercase() } }
 
-    override suspend fun insertSite(site: ObservingSiteEntity): Long {
-        val id = nextId++
-        sites.value = sites.value + site.copy(id = id)
-        return id
+    override suspend fun insertSite(site: ObservingSiteEntity) {
+        sites.value = sites.value + site
     }
 
     override fun observeSettings(): Flow<SiteSettingsEntity?> = settings
@@ -162,8 +159,8 @@ private class FakeSiteDao : SiteDao {
         if (settings.value == null) settings.value = SiteSettingsEntity()
     }
 
-    override suspend fun setSelectedSiteIdRow(siteId: Long?) {
-        settings.value = settings.value?.copy(selectedSiteId = siteId)
+    override suspend fun setSelectedSiteIdRow(siteId: String?, updatedAt: Long) {
+        settings.value = settings.value?.copy(selectedSiteId = siteId, updatedAtEpochMillis = updatedAt)
     }
 
     override suspend fun setFixRow(
@@ -184,11 +181,13 @@ private class FakeSiteDao : SiteDao {
         )
     }
 
-    override suspend fun deleteSiteRow(siteId: Long) {
+    override suspend fun deleteSiteRow(siteId: String) {
         sites.value = sites.value.filterNot { it.id == siteId }
     }
 
-    override suspend fun clearSelectionIf(siteId: Long) {
-        if (settings.value?.selectedSiteId == siteId) settings.value = settings.value?.copy(selectedSiteId = null)
+    override suspend fun clearSelectionIf(siteId: String, updatedAt: Long) {
+        if (settings.value?.selectedSiteId == siteId) {
+            settings.value = settings.value?.copy(selectedSiteId = null, updatedAtEpochMillis = updatedAt)
+        }
     }
 }

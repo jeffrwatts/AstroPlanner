@@ -24,4 +24,6 @@ internal data class CustomObjectEntity(
     val addedAtEpochMillis: Long,
     /** The lookup's frame (backend ADR 0006); null for objects saved before lookups gave one. */
     val frameArcmin: Int? = null,
+    /** Moves on every write, so a merge can keep the newer copy (ADR 0039). */
+    val updatedAtEpochMillis: Long,
 )

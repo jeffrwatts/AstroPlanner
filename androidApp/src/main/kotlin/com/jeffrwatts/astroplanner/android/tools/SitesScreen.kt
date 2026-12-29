@@ -87,8 +87,8 @@ fun SitesRoute(onBack: () -> Unit, onAddSite: () -> Unit, viewModel: SitesViewMo
 data class SitesActions(
     val onBack: () -> Unit = {},
     val onSelectDeviceLocation: () -> Unit = {},
-    val onSelectSite: (Long) -> Unit = {},
-    val onDeleteSite: (Long) -> Unit = {},
+    val onSelectSite: (String) -> Unit = {},
+    val onDeleteSite: (String) -> Unit = {},
     val onRefreshLocation: () -> Unit = {},
     val onRequestPermission: () -> Unit = {},
     val onAddSite: () -> Unit = {},
@@ -282,7 +282,7 @@ private fun SitesScreenPreview() {
                 activeSite = ActiveSite.DeviceLocation(previewFix),
                 lastDeviceFix = previewFix,
                 savedSites = listOf(
-                    ObservingSite(1, "Mauna Kea Visitor Center", GeoLocation(19.761, -155.4558, 2804.0), "Pacific/Honolulu"),
+                    ObservingSite("preview-site", "Mauna Kea Visitor Center", GeoLocation(19.761, -155.4558, 2804.0), "Pacific/Honolulu"),
                 ),
                 locationStatus = LocationStatus.Idle,
             ),

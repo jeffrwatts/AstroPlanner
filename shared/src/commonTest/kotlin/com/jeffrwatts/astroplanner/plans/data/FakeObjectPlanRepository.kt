@@ -17,9 +17,9 @@ class FakeObjectPlanRepository : ObjectPlanRepository {
 
     override suspend fun removeBookmark(objectId: String) = change(objectId) { it.copy(bookmarkedAt = null) }
 
-    override suspend fun setEquipment(objectId: String, setupId: Long?) = change(objectId) { it.copy(equipmentSetupId = setupId) }
+    override suspend fun setEquipment(objectId: String, setupId: String?) = change(objectId) { it.copy(equipmentSetupId = setupId) }
 
-    override suspend fun saveFraming(objectId: String, framing: SavedFraming, setupId: Long?) =
+    override suspend fun saveFraming(objectId: String, framing: SavedFraming, setupId: String?) =
         change(objectId) { it.copy(framing = framing, equipmentSetupId = setupId ?: it.equipmentSetupId) }
 
     override suspend fun clearFraming(objectId: String) = change(objectId) { it.copy(framing = null) }

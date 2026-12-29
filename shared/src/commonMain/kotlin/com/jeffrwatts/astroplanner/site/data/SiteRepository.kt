@@ -18,15 +18,15 @@ interface SiteRepository {
     /** The most recent device fix, whichever site is active; null before the first fix. */
     fun observeLastDeviceFix(): Flow<LocationFix?>
 
-    suspend fun selectSavedSite(siteId: Long)
+    suspend fun selectSavedSite(siteId: String)
 
     suspend fun selectDeviceLocation()
 
     /** Saves [site] and returns its id. */
-    suspend fun addSite(site: NewSite): Long
+    suspend fun addSite(site: NewSite): String
 
     /** Deletes a saved site; if it was active, the device location becomes active. */
-    suspend fun deleteSite(siteId: Long)
+    suspend fun deleteSite(siteId: String)
 
     /** Asks the device for its position and records it as the last fix on success. */
     suspend fun refreshDeviceLocation(): LocationRefreshResult

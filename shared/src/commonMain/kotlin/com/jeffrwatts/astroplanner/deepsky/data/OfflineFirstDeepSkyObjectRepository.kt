@@ -38,6 +38,7 @@ internal class OfflineFirstDeepSkyObjectRepository(
 
     override suspend fun saveCustomObject(found: FoundObject, name: String): String {
         val id = customObjectId(found.designation)
+        val now = clock.now().toEpochMilliseconds()
         customDao.upsert(
             CustomObjectEntity(
                 objectId = id,
@@ -49,8 +50,9 @@ internal class OfflineFirstDeepSkyObjectRepository(
                 subType = found.subType,
                 constellation = found.constellation,
                 source = found.source,
-                addedAtEpochMillis = clock.now().toEpochMilliseconds(),
+                addedAtEpochMillis = now,
                 frameArcmin = found.frameArcmin,
+                updatedAtEpochMillis = now,
             ),
         )
         return id

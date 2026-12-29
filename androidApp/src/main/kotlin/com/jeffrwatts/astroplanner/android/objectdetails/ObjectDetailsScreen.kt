@@ -163,7 +163,7 @@ fun ObjectDetailsScreen(
     onRemoveFromList: () -> Unit = {},
     onUndoRemoveFromList: () -> Unit = {},
     onRemovalShown: () -> Unit = {},
-    onChooseSetup: (setupId: Long?) -> Unit = {},
+    onChooseSetup: (setupId: String?) -> Unit = {},
     onAddToPhotometry: () -> Unit = {},
     onRemoveFromPhotometry: () -> Unit = {},
 ) {
@@ -287,7 +287,7 @@ private val DetailsPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 private class DetailsTools(
     val onOpenFieldOfView: () -> Unit,
     val onOpenJupiter: () -> Unit,
-    val onChooseSetup: (Long?) -> Unit,
+    val onChooseSetup: (String?) -> Unit,
     val onAddToPhotometry: () -> Unit = {},
     val onRemoveFromPhotometry: () -> Unit = {},
 )
@@ -326,7 +326,7 @@ private fun MoreMenu(
 
 /** The object's equipment setup, chosen from the user's setups, bookmarked or not; shown once there are any. */
 @Composable
-private fun SetupChooser(uiState: ObjectDetailsUiState, onChoose: (Long?) -> Unit) {
+private fun SetupChooser(uiState: ObjectDetailsUiState, onChoose: (String?) -> Unit) {
     if (uiState.equipmentSetups.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     val chosen = uiState.equipmentSetups.firstOrNull { it.id == uiState.equipmentSetupId }

@@ -1,11 +1,16 @@
 package com.jeffrwatts.astroplanner.equipment.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+/**
+ * A saved setup. [id] is a random UUID, or a fixed id for a preset (ADR 0039).
+ * [updatedAtEpochMillis] moves on every write, so a merge can keep the newer copy.
+ */
 @Entity(tableName = "equipment_setups")
 internal data class EquipmentSetupEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey val id: String,
     val name: String,
     val telescope: String,
     val focalLengthMillimeters: Double,
@@ -14,6 +19,7 @@ internal data class EquipmentSetupEntity(
     val pixelSizeMicrometers: Double,
     val widthPixels: Int,
     val heightPixels: Int,
+    val updatedAtEpochMillis: Long,
 )
 
 /**
@@ -23,5 +29,6 @@ internal data class EquipmentSetupEntity(
 @Entity(tableName = "equipment_settings")
 internal data class EquipmentSettingsEntity(
     @PrimaryKey val id: Int = 0,
-    val selectedSetupId: Long? = null,
+    val selectedSetupId: String? = null,
+    @ColumnInfo(defaultValue = "0") val updatedAtEpochMillis: Long = 0,
 )

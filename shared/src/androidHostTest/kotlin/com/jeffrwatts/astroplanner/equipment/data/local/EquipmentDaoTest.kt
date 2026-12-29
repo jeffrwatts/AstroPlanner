@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 class EquipmentDaoTest {
 
     private val database = Room.inMemoryDatabaseBuilder<AstroPlannerDatabase>(ApplicationProvider.getApplicationContext())
-        .addCallback(PreloadDefaults)
+        .addCallback(PreloadDefaults())
         .build()
     private val dao = database.equipmentDao()
 
@@ -33,16 +33,17 @@ class EquipmentDaoTest {
         assertEquals(0.63, setups.first().reducerFactor)
         assertEquals(listOf(3840, 2160), setups.last().let { listOf(it.widthPixels, it.heightPixels) })
         assertNull(dao.observeSelectedSetupId().first())
+        assertEquals(listOf("preset-c8-reducer", "preset-redcat-61", "preset-seestar-s30-pro"), setups.map { it.id })
     }
 
     @Test
     fun selectingAndDeletingTheSelectedSetupClearsTheSelection() = runTest {
         val redCat = dao.observeSetups().first()[1].id
 
-        dao.selectSetup(redCat)
+        dao.selectSetup(redCat, updatedAt = 1)
         assertEquals(redCat, dao.observeSelectedSetupId().first())
 
-        dao.deleteSetup(redCat)
+        dao.deleteSetup(redCat, updatedAt = 2)
         assertNull(dao.observeSelectedSetupId().first())
         assertEquals(2, dao.observeSetups().first().size)
     }

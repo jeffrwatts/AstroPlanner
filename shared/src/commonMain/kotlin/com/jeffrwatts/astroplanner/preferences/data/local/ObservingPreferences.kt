@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 internal data class ObservingPreferencesEntity(
     @PrimaryKey val id: Int = 0,
     val minimumAltitudeDegrees: Double,
+    /** Moves on every write, so a merge can keep the newer copy (ADR 0039). */
+    val updatedAtEpochMillis: Long,
 )
 
 @Dao

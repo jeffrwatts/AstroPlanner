@@ -65,27 +65,25 @@ class DefaultEquipmentRepositoryTest {
 
 private class FakeEquipmentDao : EquipmentDao {
     private val setups = MutableStateFlow<List<EquipmentSetupEntity>>(emptyList())
-    private val selected = MutableStateFlow<Long?>(null)
-    private var nextId = 1L
+    private val selected = MutableStateFlow<String?>(null)
 
     override fun observeSetups(): Flow<List<EquipmentSetupEntity>> = setups
-    override suspend fun insertSetup(setup: EquipmentSetupEntity): Long {
-        val id = nextId++
-        setups.value += setup.copy(id = id)
-        return id
+    override suspend fun insertSetup(setup: EquipmentSetupEntity) {
+        setups.value += setup
     }
-    override fun observeSelectedSetupId(): Flow<Long?> = selected
-    override suspend fun selectSetup(setupId: Long) {
+    override fun observeSelectedSetupId(): Flow<String?> = selected
+    override suspend fun selectSetup(setupId: String, updatedAt: Long) {
         selected.value = setupId
     }
-    override suspend fun deleteSetupRow(setupId: Long) {
+    override suspend fun deleteSetupRow(setupId: String) {
         setups.value = setups.value.filterNot { it.id == setupId }
     }
-    override suspend fun clearSelectionIf(setupId: Long) {
+    override suspend fun clearSelectionIf(setupId: String, updatedAt: Long) {
         if (selected.value == setupId) selected.value = null
     }
-    override suspend fun deleteSetup(setupId: Long) {
-        clearSelectionIf(setupId)
+    override suspend fun clearFromPlans(setupId: String, updatedAt: Long) = Unit
+    override suspend fun deleteSetup(setupId: String, updatedAt: Long) {
+        clearSelectionIf(setupId, updatedAt)
         deleteSetupRow(setupId)
     }
 }

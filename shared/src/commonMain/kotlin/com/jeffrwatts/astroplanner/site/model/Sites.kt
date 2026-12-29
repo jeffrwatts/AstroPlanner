@@ -10,7 +10,7 @@ import kotlin.time.Instant
  * as `Pacific/Honolulu`), wherever the phone is.
  */
 data class ObservingSite(
-    val id: Long,
+    val id: String,
     val name: String,
     val location: GeoLocation,
     val timeZoneId: String,

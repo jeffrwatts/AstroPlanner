@@ -202,7 +202,7 @@ class FieldOfViewViewModel(
     fun setContrast(contrast: Float) = state.update { it.copy(contrast = contrast.coerceIn(MIN_CONTRAST, MAX_CONTRAST)) }
 
     /** Makes [setupId] the active setup everywhere, as choosing it in Settings would. */
-    fun selectSetup(setupId: Long) {
+    fun selectSetup(setupId: String) {
         viewModelScope.launch { equipment.selectSetup(setupId) }
     }
 

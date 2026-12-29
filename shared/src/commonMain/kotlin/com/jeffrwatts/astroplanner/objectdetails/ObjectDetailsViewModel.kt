@@ -92,7 +92,7 @@ data class ObjectDetailsUiState(
     /** The object was just taken off My list; the screen offers Undo, then calls `removalShown`. */
     val removedFromMyList: Boolean = false,
     /** The setup chosen for the object, bookmarked or not; null for none. */
-    val equipmentSetupId: Long? = null,
+    val equipmentSetupId: String? = null,
     /** The setups the user can choose from, in the order Settings lists them. */
     val equipmentSetups: List<SetupOption> = emptyList(),
     /** AstroBin's image search for the object, to see how others have photographed it; null for photometry targets. */
@@ -136,7 +136,7 @@ data class ObjectDetailsUiState(
 data class CampaignLink(val id: Int, val title: String)
 
 /** An equipment setup as a choice: its id and the name the user gave it. */
-data class SetupOption(val id: Long, val name: String)
+data class SetupOption(val id: String, val name: String)
 
 data class Coordinates(val rightAscensionHours: Double, val declinationDegrees: Double, val isJ2000: Boolean)
 
@@ -346,7 +346,7 @@ class ObjectDetailsViewModel(
     }
 
     /** Chooses the object's equipment setup, or none ([setupId] null), bookmarked or not. */
-    fun setEquipment(setupId: Long?) {
+    fun setEquipment(setupId: String?) {
         viewModelScope.launch { plans.setEquipment(objectId, setupId) }
     }
 

@@ -10,7 +10,7 @@ import com.jeffrwatts.astroplanner.astro.Optics
  * sensor for all-in-one telescopes such as the Seestar.
  */
 data class EquipmentSetup(
-    val id: Long,
+    val id: String,
     val name: String,
     val telescope: String,
     val focalLengthMillimeters: Double,
