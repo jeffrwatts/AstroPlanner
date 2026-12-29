@@ -66,7 +66,11 @@ enum Route: Hashable {
     /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
     case addObject(query: String, openedAtMillis: Int64)
     case jupiter(openedAtMillis: Int64)
-    /// One AAVSO campaign by its number (ADR 0038); the list is in Photometry's search.
+    /// Adding to Photometry: the variable-star search, the standard fields, and AAVSO's campaigns.
+    case variableSearch
+    case standardFields
+    case campaigns
+    /// One AAVSO campaign by its number (ADR 0038).
     case campaign(campaignId: Int32)
 }
 
@@ -179,6 +183,12 @@ struct RootView: View {
             CreditsView()
         case let .jupiter(openedAtMillis):
             JupiterView(openedAtMillis: openedAtMillis)
+        case .variableSearch:
+            AddPhotometryTargetsView(kind: .variable, open: { path.wrappedValue.append($0) })
+        case .standardFields:
+            AddPhotometryTargetsView(kind: .standardField, open: { path.wrappedValue.append($0) })
+        case .campaigns:
+            CampaignsView(open: { path.wrappedValue.append($0) })
         case let .campaign(campaignId):
             CampaignView(campaignId: campaignId, open: { path.wrappedValue.append($0) })
         case let .addObject(query, openedAtMillis):

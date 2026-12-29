@@ -1,6 +1,10 @@
 package com.jeffrwatts.astroplanner.android.navigation
 
+import com.jeffrwatts.astroplanner.android.photometry.AddFrom
+import com.jeffrwatts.astroplanner.android.photometry.AddPhotometryTargetsRoute
 import com.jeffrwatts.astroplanner.android.photometry.CampaignRoute
+import com.jeffrwatts.astroplanner.android.photometry.CampaignsRoute
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.android.photometry.PhotometryRoute
 import kotlin.time.Clock
 import androidx.annotation.StringRes
@@ -57,6 +61,18 @@ data object MyListKey : NavKey
 /** Variable stars to time and standard fields to calibrate with. */
 @Serializable
 data object PhotometryKey : NavKey
+
+/** The variable-star search, to add to Photometry. */
+@Serializable
+data object VariableSearchKey : NavKey
+
+/** The standard fields, to add to Photometry. */
+@Serializable
+data object StandardFieldsKey : NavKey
+
+/** AAVSO's current campaigns, to add their stars to Photometry. */
+@Serializable
+data object CampaignsKey : NavKey
 
 /** One AAVSO campaign, by its number. */
 @Serializable
@@ -211,9 +227,26 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
     entry<PhotometryKey> {
         PhotometryRoute(
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
-            onOpenCampaign = { stack.add(CampaignKey(it)) },
+            onAdd = { from ->
+                stack.add(
+                    when (from) {
+                        AddFrom.VARIABLES -> VariableSearchKey
+                        AddFrom.FIELDS -> StandardFieldsKey
+                        AddFrom.CAMPAIGNS -> CampaignsKey
+                    },
+                )
+            },
             onOpenSites = openSites,
         )
+    }
+    entry<VariableSearchKey> {
+        AddPhotometryTargetsRoute(PhotometryKind.VARIABLE, onBack = back, onOpenObject = { id -> stack.add(ObjectDetailsKey(id, Clock.System.now().toEpochMilliseconds())) })
+    }
+    entry<StandardFieldsKey> {
+        AddPhotometryTargetsRoute(PhotometryKind.STANDARD_FIELD, onBack = back, onOpenObject = { id -> stack.add(ObjectDetailsKey(id, Clock.System.now().toEpochMilliseconds())) })
+    }
+    entry<CampaignsKey> {
+        CampaignsRoute(onBack = back, onOpenCampaign = { stack.add(CampaignKey(it)) })
     }
     entry<CampaignKey> { key ->
         CampaignRoute(

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 /** A campaign's target on its page. */
@@ -61,12 +62,13 @@ data class CampaignUiState(
 
 /**
  * State holder for one campaign's page (ADR 0038): its abstract, dates and forum link, and each
- * target with where it is at the active site and the time shown in the date header. A target opens the details screen, which adds it.
+ * target with where it is at the active site and the time shown in the date header. A target is added in
+ * place, or opened in the details screen, which can add it too.
  */
 class CampaignViewModel(
     campaignId: Int,
     campaigns: CampaignRepository,
-    photometry: PhotometryRepository,
+    private val photometry: PhotometryRepository,
     sites: SiteRepository,
     planning: PlanningTimeRepository,
     private val clock: Clock = Clock.System,
@@ -105,4 +107,9 @@ class CampaignViewModel(
             timeZoneId = site.timeZoneId,
         )
     }.flowOn(computeDispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CampaignUiState())
+
+    /** Adds a matched target to the Photometry tab without opening it; its chart arrives with its file (ADR 0033). */
+    fun add(id: String) {
+        viewModelScope.launch { photometry.add(id) }
+    }
 }

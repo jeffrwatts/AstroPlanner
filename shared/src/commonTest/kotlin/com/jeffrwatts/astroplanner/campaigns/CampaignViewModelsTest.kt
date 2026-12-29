@@ -77,7 +77,7 @@ class CampaignViewModelsTest {
     }
 
     private val repository = FakeCampaigns().apply { stored = listOf(c938, c926) }
-    private val photometry = FakePhotometryRepository(listOf(mp))
+    private val photometry = FakePhotometryRepository(listOf(mp), index = listOf(v380))
     private val sites = FakeSiteRepository()
     private val planning = InMemoryPlanningTimeRepository()
     // 20:00 HST on 2027-01-10.
@@ -131,20 +131,6 @@ class CampaignViewModelsTest {
     }
 
     @Test
-    fun theListFiltersByCampaignTitleOrStarName() = runTest {
-        val vm = listViewModel()
-
-        vm.filter("mp uma")
-        assertEquals(listOf(938), vm.uiState.value.campaigns!!.map { it.id })
-        vm.filter("V380")
-        assertEquals(listOf(926), vm.uiState.value.campaigns!!.map { it.id }, "by the name the campaign writes")
-        vm.filter("cataclysmic")
-        assertEquals(listOf(926), vm.uiState.value.campaigns!!.map { it.id })
-        vm.filter(" ")
-        assertEquals(2, vm.uiState.value.campaigns!!.size)
-    }
-
-    @Test
     fun aFailedFirstDownloadIsUnavailableButACachedListStillShows() = runTest {
         repository.result = RefreshResult.Failure(RefreshError.NETWORK)
         val vm = listViewModel()
@@ -177,6 +163,16 @@ class CampaignViewModelsTest {
         repository.campaigns.value = repository.stored
 
         assertTrue(pageViewModel(938).uiState.value.campaign!!.targets.single().inPhotometry)
+    }
+
+    @Test
+    fun aStarIsAddedFromThePageWithoutOpeningIt() = runTest {
+        repository.campaigns.value = repository.stored
+        val vm = pageViewModel(926)
+
+        vm.add("vsx20866")
+
+        assertTrue(vm.uiState.value.campaign!!.targets.first().inPhotometry)
     }
 
     @Test

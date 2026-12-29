@@ -122,6 +122,9 @@ internal class OfflineFirstPhotometryRepository(
     /** One attempt pass at a time, from whichever screen. */
     private val attempts = Mutex()
 
+    /** One index download at a time: a second caller waits, then finds the index fresh. */
+    private val indexDownload = Mutex()
+
     override fun observeTargets(): Flow<List<PhotometryTarget>> = dao.observeAdded().map { rows -> rows.map { it.toDomain() } }
 
     override fun observeTarget(id: String): Flow<PhotometryTarget?> = dao.observeEntry(id).map { it?.toDomain() }
@@ -227,11 +230,11 @@ internal class OfflineFirstPhotometryRepository(
         return index as? RefreshResult.Failure ?: files
     }
 
-    private suspend fun refreshIndex(maxAge: Duration): RefreshResult {
+    private suspend fun refreshIndex(maxAge: Duration): RefreshResult = indexDownload.withLock {
         val info = dao.indexInfo()
         val now = clock.now().toEpochMilliseconds()
         val count = dao.indexCount()
-        if (info != null && now - info.downloadedAtEpochMillis < maxAge.inWholeMilliseconds && count > 0) return RefreshResult.Success(count)
+        if (info != null && now - info.downloadedAtEpochMillis < maxAge.inWholeMilliseconds && count > 0) return@withLock RefreshResult.Success(count)
         val file = network.fetchIndex()
         val entries = file.targets.usable().map { it.toEntity() }
         dao.replaceIndex(entries, PhotometryIndexInfoEntity(vsxVersion = file.vsxVersion, downloadedAtEpochMillis = now))

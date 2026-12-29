@@ -11,7 +11,9 @@ import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.data.OfflineFirstCampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.data.network.CampaignNetworkDataSource
 import com.jeffrwatts.astroplanner.campaigns.data.network.KtorCampaignNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.AddPhotometryTargetsViewModel
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.OfflineFirstPhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
@@ -173,6 +175,7 @@ internal val viewModelModule = module {
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
     viewModel { PhotometryViewModel(photometry = get(), campaigns = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { (kind: PhotometryKind) -> AddPhotometryTargetsViewModel(kind, photometry = get(), sites = get(), planning = get()) }
     viewModel { CampaignsViewModel(campaigns = get(), sites = get(), planning = get()) }
     viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get(), planning = get()) }
     viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }

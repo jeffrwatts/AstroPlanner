@@ -18,7 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.AddCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -67,8 +68,8 @@ import org.koin.core.parameter.parametersOf
 import java.time.ZoneId
 
 /**
- * AAVSO's current photometry campaigns (ADR 0038), the third way to find a star in Photometry's
- * search: those with a star up at the time shown first, filtered by what was typed.
+ * AAVSO's current photometry campaigns (ADR 0038), the third way to add to the Photometry tab: those
+ * with a star up at the time shown first.
  */
 @Composable
 internal fun CampaignList(uiState: CampaignsUiState, onOpenCampaign: (Int) -> Unit) {
@@ -76,7 +77,6 @@ internal fun CampaignList(uiState: CampaignsUiState, onOpenCampaign: (Int) -> Un
     val message = when {
         uiState.status == CampaignsStatus.LOADING -> R.string.campaigns_loading
         uiState.status == CampaignsStatus.UNAVAILABLE && campaigns.isNullOrEmpty() -> R.string.campaigns_unavailable
-        campaigns.isNullOrEmpty() && uiState.query.isNotBlank() -> R.string.campaigns_none_match
         campaigns.isNullOrEmpty() -> R.string.campaigns_none
         else -> null
     }
@@ -150,12 +150,12 @@ private fun Credit() {
 fun CampaignRoute(campaignId: Int, onBack: () -> Unit, onOpenObject: (String) -> Unit) {
     val viewModel: CampaignViewModel = koinViewModel(key = "campaign-$campaignId") { parametersOf(campaignId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    CampaignScreen(campaignId, uiState, onBack, onOpenObject)
+    CampaignScreen(campaignId, uiState, onBack, onOpenObject, onAdd = viewModel::add)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampaignScreen(campaignId: Int, uiState: CampaignUiState, onBack: () -> Unit, onOpenObject: (String) -> Unit = {}) {
+fun CampaignScreen(campaignId: Int, uiState: CampaignUiState, onBack: () -> Unit, onOpenObject: (String) -> Unit = {}, onAdd: (String) -> Unit = {}) {
     val zone = uiState.timeZoneId?.let { ZoneId.of(it) }
     Scaffold(
         topBar = {
@@ -178,7 +178,8 @@ fun CampaignScreen(campaignId: Int, uiState: CampaignUiState, onBack: () -> Unit
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 item { CampaignHeader(campaign) }
                 items(campaign.targets) { target ->
-                    TargetRow(target, zone, onClick = target.row?.let { row -> { onOpenObject(row.id) } })
+                    val row = target.row
+                    TargetRow(target, zone, onClick = row?.let { { onOpenObject(it.id) } }, onAdd = row?.let { { onAdd(it.id) } })
                     HorizontalDivider()
                 }
                 item { Credit() }
@@ -215,16 +216,19 @@ private fun CampaignHeader(campaign: CampaignDetail) {
     HorizontalDivider()
 }
 
-/** A target as the tab shows one, with the campaign's own spelling when VSX names it differently; an unmatched name can't be opened. */
+/**
+ * A target as the tab shows one, with the campaign's own spelling when VSX names it differently, and its
+ * Add button; an unmatched name can't be opened or added.
+ */
 @Composable
-private fun TargetRow(target: CampaignTargetRow, zone: ZoneId?, onClick: (() -> Unit)?) {
+private fun TargetRow(target: CampaignTargetRow, zone: ZoneId?, onClick: (() -> Unit)?, onAdd: (() -> Unit)?) {
     val row = target.row
     Row(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = 64.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
             .alpha(if (row?.position != null && !row.isUp) 0.6f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -245,16 +249,8 @@ private fun TargetRow(target: CampaignTargetRow, zone: ZoneId?, onClick: (() -> 
             Text(row.description, style = MaterialTheme.typography.bodyMedium, color = secondary)
             if (target.range.isNotEmpty()) Text(target.range, style = MaterialTheme.typography.bodyMedium, color = secondary)
         }
-        if (target.inPhotometry) {
-            Icon(
-                Icons.Filled.Check,
-                contentDescription = stringResource(R.string.photometry_in_photometry),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        }
-        val position = row?.position ?: return@Row
-        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
+        val position = row?.position
+        if (row != null && position != null) Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
             if (row.isUp) {
                 AltitudeText(position)
                 AzimuthText(position)
@@ -266,6 +262,24 @@ private fun TargetRow(target: CampaignTargetRow, zone: ZoneId?, onClick: (() -> 
                     textAlign = TextAlign.End,
                 )
             }
+        }
+        if (row != null && onAdd != null) AddOrAdded(row.name, added = target.inPhotometry, onAdd = onAdd)
+    }
+}
+
+/**
+ * A result's Add button, or a tick once it is in the Photometry tab. Removing stays on the details screen,
+ * so a tap on the tick can't take a target away.
+ */
+@Composable
+internal fun AddOrAdded(name: String, added: Boolean, onAdd: () -> Unit) {
+    if (added) {
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.photometry_in_photometry), tint = MaterialTheme.colorScheme.primary)
+        }
+    } else {
+        IconButton(onClick = onAdd) {
+            Icon(Icons.Outlined.AddCircle, contentDescription = stringResource(R.string.photometry_add_one, name), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

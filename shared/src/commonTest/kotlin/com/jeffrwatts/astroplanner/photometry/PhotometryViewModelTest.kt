@@ -5,8 +5,6 @@ import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.campaigns.data.FakeCampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.model.Campaign
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
-import com.jeffrwatts.astroplanner.core.data.RefreshError
-import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.EventKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
@@ -92,42 +90,11 @@ class PhotometryViewModelTest {
     }
 
     @Test
-    fun campaignsAreTheThirdWayToFindAStar() = runTest {
-        val vm = newViewModel()
-        assertFalse(vm.uiState.value.showsCampaigns)
-
-        vm.showCampaigns()
-        assertTrue(vm.uiState.value.showsCampaigns)
-
-        vm.searchKind(PhotometryKind.STANDARD_FIELD)
-        assertFalse(vm.uiState.value.showsCampaigns, "choosing fields leaves the campaigns")
-        assertEquals(PhotometryKind.STANDARD_FIELD, vm.uiState.value.searchKind)
-    }
-
-    @Test
     fun nothingAddedIsAnEmptyTab() = runTest {
         photometry.targets.value = emptyList()
         val vm = newViewModel()
 
         assertTrue(vm.uiState.value.isEmpty)
-    }
-
-    @Test
-    fun browsingFieldsListsEveryFieldUpFirstWithBlankSearch() = runTest {
-        selectMaunaKea()
-        val sa110 = PhotometryTarget("sa110", "SA 110", PhotometryKind.STANDARD_FIELD, 18.711, 0.18, 90, chartId = "")
-        photometry.index.value = listOf(sa110)
-        val vm = newViewModel()
-
-        vm.searchKind(PhotometryKind.STANDARD_FIELD)
-
-        val matches = vm.uiState.value.matches
-        assertEquals(listOf("sa98", "sa110"), matches.map { it.id }, "SA 98 is up at 20:00 HST, SA 110 has set")
-        assertTrue(matches[0].inPhotometry)
-        assertTrue(matches[0].summary.startsWith("30′ field · up "))
-        assertEquals("90′ field · below the horizon", matches[1].summary)
-        vm.search("110")
-        assertEquals(listOf("sa110"), vm.uiState.value.matches.map { it.id })
     }
 
     @Test
@@ -173,47 +140,5 @@ class PhotometryViewModelTest {
         planning.plan(later)
 
         assertEquals(later, vm.uiState.value.nightView?.time)
-    }
-
-    private val dyPeg = PhotometryTarget(
-        "vsx7", "DY Peg", PhotometryKind.VARIABLE, 23.1421, 17.2122, 30,
-        variableType = "SXPHE", magnitudeBright = 9.95, magnitudeFaint = 10.62, magnitudeBand = "V",
-        ephemeris = Ephemeris(2447681.7623, 0.072926, 5e-7), eventKind = EventKind.MAXIMUM, chartId = "",
-    )
-
-    @Test
-    fun searchingFindsVariablesAndAddingOnePutsItWithTheTargets() = runTest {
-        photometry.index.value = listOf(dyPeg)
-        val vm = newViewModel()
-        assertEquals(VariableListStatus.READY, vm.uiState.value.listStatus)
-
-        vm.search("dy peg")
-        val match = vm.uiState.value.matches.single()
-        assertEquals("DY Peg", match.name)
-        assertEquals(false, match.inPhotometry)
-
-        photometry.add("vsx7")
-        assertTrue(vm.uiState.value.matches.single().inPhotometry, "the result shows it was added")
-        vm.search("")
-        assertTrue(vm.uiState.value.matches.isEmpty())
-        assertTrue(vm.uiState.value.rows!!.any { it.name == "DY Peg" }, "an added star is a row like the others")
-    }
-
-    @Test
-    fun withoutAConnectionOrACachedListSearchIsUnavailable() = runTest {
-        photometry.targets.value = emptyList()
-        photometry.refreshResult = RefreshResult.Failure(RefreshError.NETWORK)
-        val vm = newViewModel()
-
-        assertEquals(VariableListStatus.UNAVAILABLE, vm.uiState.value.listStatus)
-    }
-
-    @Test
-    fun aListCachedEarlierStillSearchesOffline() = runTest {
-        photometry.index.value = listOf(dyPeg)
-        photometry.refreshResult = RefreshResult.Failure(RefreshError.NETWORK)
-        val vm = newViewModel()
-
-        assertEquals(VariableListStatus.READY, vm.uiState.value.listStatus)
     }
 }

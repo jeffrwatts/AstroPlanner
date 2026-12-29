@@ -55,10 +55,7 @@ final class AppJourneysUITests: XCTestCase {
 
     func testPhotometrySearchFindsAVariableStar() {
         app.tabBars.buttons["Photometry"].tap()
-        // The button on an empty tab, or the search icon once targets are added.
-        let find = app.buttons["Find a variable star"].firstMatch
-        XCTAssertTrue(find.waitForExistence(timeout: 10))
-        find.tap()
+        openAddScreen(emptyTabButton: "Find a variable star", choice: "Variable star")
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("MP UMa")
@@ -66,14 +63,27 @@ final class AppJourneysUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["MP UMa"].waitForExistence(timeout: 120))
     }
 
-    func testPhotometrySearchOffersCampaigns() {
+    func testPhotometryAddOffersCampaigns() {
         app.tabBars.buttons["Photometry"].tap()
-        // The button on an empty tab, or the search icon once targets are added.
-        let find = app.buttons["Find a variable star"].firstMatch
-        XCTAssertTrue(find.waitForExistence(timeout: 10))
-        find.tap()
-        app.buttons["Campaigns"].tap()
-        XCTAssertTrue(app.textFields["Campaign or star name"].waitForExistence(timeout: 5))
+        openAddScreen(emptyTabButton: "AAVSO campaigns", choice: "AAVSO campaign")
+        XCTAssertTrue(app.navigationBars["AAVSO campaigns"].waitForExistence(timeout: 10))
+    }
+
+    /// One of the ways to add: the empty tab's own button, or the + menu's choice once targets are added.
+    private func openAddScreen(emptyTabButton: String, choice: String) {
+        let onEmptyTab = app.buttons[emptyTabButton].firstMatch
+        let add = app.buttons["Add target"].firstMatch
+        let deadline = Date().addingTimeInterval(10)
+        while !onEmptyTab.exists && !add.exists && Date() < deadline { _ = onEmptyTab.waitForExistence(timeout: 1) }
+        if onEmptyTab.exists {
+            onEmptyTab.tap()
+        } else {
+            XCTAssertTrue(add.exists)
+            add.tap()
+            let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", choice)).firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            item.tap()
+        }
     }
 
     func testBackupOpensTheSystemSaveSheet() {
