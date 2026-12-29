@@ -1,7 +1,13 @@
 # 0029. My list: saved objects and framings
 
 - **Status:** Accepted
-- **Date:** 2026-12-24 (amended 2026-12-25: one entry per object; amended 2026-12-27: object plans; notes 2026-12-28: group targets, hiding removed)
+- **Date:** 2026-12-24 (amended 2026-12-25: one entry per object; amended 2026-12-27: object plans; notes 2026-12-28: group targets, hiding removed, the tab is Plan)
+
+## Note 2026-12-28: the tab is called Plan
+
+My list is shown as **Plan** (ADR 0028, second amendment): the objects and stars bookmarked from Sky
+and Photometry. The bookmark adds to and removes from it; the rules below are unchanged. Code names
+(`MyListViewModel`, `MyListKey`) are kept.
 
 ## Note 2026-12-28: hiding removed
 

@@ -36,7 +36,7 @@ next free number, and link it from the PR that implements it.
 | [0025](0025-app-check-for-backend-calls.md) | App Check tokens on calls to AstroPlanner's backend | Proposed |
 | [0026](0026-offline-images.md) | Offline images in app storage | Proposed |
 | [0027](0027-hiding-objects.md) | Hiding objects instead of a target list | Superseded (removed 2026-12-28) |
-| [0028](0028-tabs-with-a-stack-per-tab.md) | Tabs, each with its own back stack (amended: Tools tab, no Settings) | Proposed |
+| [0028](0028-tabs-with-a-stack-per-tab.md) | Tabs, each with its own back stack (amended: Tools tab, no Settings; Sky, Photometry, Plan, Tools, site in the date header) | Proposed |
 | [0029](0029-my-list.md) | My list: saved objects and framings (amended: object plans) | Accepted |
 | [0030](0030-testflight-release.md) | Release pipeline to TestFlight | Proposed |
 | [0031](0031-photometry-targets.md) | Photometry targets in the app | Proposed |
@@ -46,4 +46,4 @@ next free number, and link it from the PR that implements it.
 | [0035](0035-add-site-from-a-map.md) | Add a site from a map | Proposed |
 | [0036](0036-device-tests-on-firebase-test-lab.md) | Device tests on Firebase Test Lab | Superseded by 0037 |
 | [0037](0037-device-tests-on-github-hosted-runners.md) | Device tests on GitHub-hosted runners | Proposed |
-| [0038](0038-aavso-campaigns-in-the-photometry-tab.md) | AAVSO campaigns in the Photometry tab | Proposed |
+| [0038](0038-aavso-campaigns-in-the-photometry-tab.md) | AAVSO campaigns in the Photometry tab (amended: found from Photometry's search) | Proposed |

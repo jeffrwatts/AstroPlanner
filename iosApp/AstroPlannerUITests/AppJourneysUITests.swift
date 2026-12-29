@@ -20,17 +20,26 @@ final class AppJourneysUITests: XCTestCase {
         let restore = XCUIApplication()
         restore.launchArguments = ["-uiTestRestore"]
         restore.launch()
-        _ = restore.navigationBars[testSite].waitForNonExistence(timeout: 10)
+        _ = restore.buttons["Next night"].waitForExistence(timeout: 60)
+        _ = restore.buttons["Change observing site: \(testSite)"].waitForNonExistence(timeout: 10)
         restore.terminate()
     }
 
-    func testTonightShowsTheNightAtTheChosenSite() {
-        XCTAssertTrue(app.navigationBars[testSite].waitForExistence(timeout: 10))
-        // The night header, with its arrows to other nights, appears once the catalog is loaded.
+    func testSkyShowsTheNightAtTheChosenSite() {
+        // The date header, with its arrows to other nights, appears once the catalog is loaded,
+        // with the site on its first line.
         XCTAssertTrue(app.buttons["Next night"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["Change observing site: \(testSite)"].waitForExistence(timeout: 10))
     }
 
-    func testSearchingTonightOpensAnObjectsDetails() {
+    func testTheSiteLineOpensTheSiteSheet() {
+        XCTAssertTrue(app.buttons["Next night"].waitForExistence(timeout: 60))
+        app.buttons["Change observing site: \(testSite)"].tap()
+        XCTAssertTrue(app.navigationBars["Observing site"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Add or edit sites"].waitForExistence(timeout: 10))
+    }
+
+    func testSearchingSkyOpensAnObjectsDetails() {
         XCTAssertTrue(app.buttons["Next night"].waitForExistence(timeout: 60))
         app.buttons["Search"].tap()
         let field = app.textFields.firstMatch
@@ -55,6 +64,16 @@ final class AppJourneysUITests: XCTestCase {
         field.typeText("MP UMa")
         // The first launch downloads the index (about 0.7 MB) before it can search.
         XCTAssertTrue(app.staticTexts["MP UMa"].waitForExistence(timeout: 120))
+    }
+
+    func testPhotometrySearchOffersCampaigns() {
+        app.tabBars.buttons["Photometry"].tap()
+        // The button on an empty tab, or the search icon once targets are added.
+        let find = app.buttons["Find a variable star"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 10))
+        find.tap()
+        app.buttons["Campaigns"].tap()
+        XCTAssertTrue(app.textFields["Campaign or star name"].waitForExistence(timeout: 5))
     }
 
     func testAddSiteOpensTheMapAndCancels() {

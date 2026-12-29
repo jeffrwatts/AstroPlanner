@@ -2,6 +2,9 @@ package com.jeffrwatts.astroplanner.photometry
 
 import com.jeffrwatts.astroplanner.astro.Ephemeris
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.campaigns.data.FakeCampaignRepository
+import com.jeffrwatts.astroplanner.campaigns.model.Campaign
+import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
@@ -21,6 +24,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -47,6 +51,7 @@ class PhotometryViewModelTest {
     private val photometry = FakePhotometryRepository(listOf(ato, mp, sa98))
     private val sites = FakeSiteRepository()
     private val planning = InMemoryPlanningTimeRepository()
+    private val campaigns = FakeCampaignRepository()
     private val ticks = MutableSharedFlow<Unit>()
     // 20:00 HST on 2027-01-10: ATO J103 is up in the east, MP UMa not yet risen.
     private val now = Instant.parse("2027-01-11T06:00:00Z")
@@ -59,7 +64,7 @@ class PhotometryViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.newViewModel() = PhotometryViewModel(
-        photometry, sites, planning, ComputeSkyTonightUseCase(), clock = clock, ticks = ticks,
+        photometry, campaigns, sites, planning, ComputeSkyTonightUseCase(), clock = clock, ticks = ticks,
         computeDispatcher = UnconfinedTestDispatcher(testScheduler),
     ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
@@ -73,6 +78,30 @@ class PhotometryViewModelTest {
 
         assertEquals(setOf("atoj1030204082002", "mpuma", "sa98"), vm.uiState.value.rows!!.map { it.id }.toSet())
         assertFalse(vm.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun aStarACampaignAsksForIsTagged() = runTest {
+        campaigns.campaigns.value = listOf(
+            Campaign(938, "Phase-step δ Scuti", "", LocalDate(2026, 7, 14), null, "Photometry", null, listOf(CampaignTarget("MP UMa", mp))),
+        )
+        val vm = newViewModel()
+
+        val tagged = vm.uiState.value.rows!!.filter { it.inCampaign }.map { it.id }
+        assertEquals(listOf("mpuma"), tagged)
+    }
+
+    @Test
+    fun campaignsAreTheThirdWayToFindAStar() = runTest {
+        val vm = newViewModel()
+        assertFalse(vm.uiState.value.showsCampaigns)
+
+        vm.showCampaigns()
+        assertTrue(vm.uiState.value.showsCampaigns)
+
+        vm.searchKind(PhotometryKind.STANDARD_FIELD)
+        assertFalse(vm.uiState.value.showsCampaigns, "choosing fields leaves the campaigns")
+        assertEquals(PhotometryKind.STANDARD_FIELD, vm.uiState.value.searchKind)
     }
 
     @Test

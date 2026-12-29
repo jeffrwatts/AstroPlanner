@@ -1,7 +1,25 @@
 # 0028. Tabs, each with its own back stack
 
 - **Status:** Proposed
-- **Date:** 2026-12-24 (amended 2026-12-28: Tools tab, no Settings)
+- **Date:** 2026-12-24 (amended 2026-12-28: Tools tab, no Settings; then Sky, Photometry, Plan, Tools with the site in the date header)
+
+## Amendment 2026-12-28 (second): Sky, Photometry, Plan, Tools; the site in the date header
+
+The app is a planner: two tabs find targets, and a third gathers the ones chosen. The tabs say so.
+
+- **Names and order:** Sky (was Tonight), Photometry, Plan (was My list), Tools. The two places to
+  find targets sit side by side, then the plan they feed, then Tools. Sky opens at launch and Back
+  from another tab's first screen returns to it, as Tonight did. "Tonight" was misleading for a
+  screen mostly used to plan other nights; the header's Tonight button keeps the word where it is
+  true. Code names (`SkyTonightViewModel`, `MyListViewModel`, `MyListKey`) are unchanged.
+- **The site is the first line of the date header,** on Sky, Photometry and Plan alike: a pin, the
+  site name in body type and a chevron, opening the same sheet as before. The site and the time
+  shown are app-wide, so one header on every planning tab states where and when without being a
+  copy that could disagree. The site name no longer fills the top bar, which shows the tab name.
+- **`SiteChoiceViewModel`** holds the site line and its sheet: the site in use, the saved sites,
+  switching. Each tab's header uses it, in place of `SkyTonightViewModel` exposing the sites.
+- **AAVSO campaigns are found from Photometry's search,** as its third choice beside variable stars
+  and standard fields (ADR 0038, amended), not from a top-bar button and a screen of their own.
 
 ## Amendment 2026-12-28: a Tools tab, and no Settings
 
@@ -15,7 +33,8 @@ pushes its screen on the Tools stack.
 - **The site is switched from Tonight.** Tonight's title is the site name as a button; it opens a
   bottom sheet with the device location and the saved sites, the one in use checked, and an "Add or
   edit sites" link that pushes Sites on Tonight's stack. `SkyTonightViewModel` exposes the saved
-  sites and the selection for it.
+  sites and the selection for it. (Replaced by the second amendment above: the site is in the date
+  header of every planning tab.)
 - **Sites still opens on other tabs' stacks** when a screen there needs a position (Tonight's
   message without one, Polar alignment's), as Settings did.
 

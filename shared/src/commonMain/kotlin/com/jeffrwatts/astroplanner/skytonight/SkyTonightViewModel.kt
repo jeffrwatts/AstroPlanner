@@ -11,7 +11,6 @@ import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.skyimage.data.thumbnailsWithSurveyPictures
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
-import com.jeffrwatts.astroplanner.site.model.ObservingSite
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -30,12 +29,6 @@ import kotlin.time.Instant
 
 /** Everything the Sky Tonight screen renders. */
 data class SkyTonightUiState(
-    /** The site name, or null for the device location. */
-    val siteName: String? = null,
-    /** The saved sites, offered with the device location when the user taps the site name. */
-    val savedSites: List<ObservingSite> = emptyList(),
-    /** The saved site in use, or null for the device location. */
-    val activeSiteId: Long? = null,
     /** IANA id the screen shows times in: the site's, not the phone's. Null until known. */
     val timeZoneId: String? = null,
     /** True when the device location is selected and there is no fix yet. */
@@ -102,14 +95,10 @@ class SkyTonightViewModel(
     private val thumbnails: Flow<Map<String, String>> =
         combine(deepSkyObjects.observeDeepSkyObjects(), images.observeThumbnailUrls(), ::thumbnailsWithSurveyPictures)
 
-    private val skyAndThumbnails = combine(sky, thumbnails, sites.observeSavedSites(), ::SkyAndThumbnails)
+    private val skyAndThumbnails = combine(sky, thumbnails, ::SkyAndThumbnails)
 
-    val uiState: StateFlow<SkyTonightUiState> = combine(skyAndThumbnails, planningTime, searchQuery, isRefreshing, refreshError) { (result, thumbnails, savedSites), planned, query, refreshing, error ->
-        val saved = (result.site as? ActiveSite.Saved)?.site
+    val uiState: StateFlow<SkyTonightUiState> = combine(skyAndThumbnails, planningTime, searchQuery, isRefreshing, refreshError) { (result, thumbnails), planned, query, refreshing, error ->
         SkyTonightUiState(
-            siteName = saved?.name,
-            savedSites = savedSites,
-            activeSiteId = saved?.id,
             timeZoneId = result.site.timeZoneId,
             needsLocation = result.site.location == null,
             time = result.at,
@@ -175,29 +164,13 @@ class SkyTonightViewModel(
 
     fun returnToNow() = controls.returnToNow()
 
-    /** Switches to a saved site; the sky recomputes for it. */
-    fun selectSite(siteId: Long) {
-        viewModelScope.launch { sites.selectSavedSite(siteId) }
-    }
-
-    /**
-     * Switches to the device location and asks for a fresh position. Without the permission or a
-     * fix, the screen shows [SkyTonightUiState.needsLocation], which leads to the Sites screen.
-     */
-    fun selectDeviceLocation() {
-        viewModelScope.launch {
-            sites.selectDeviceLocation()
-            sites.refreshDeviceLocation()
-        }
-    }
-
     private fun filterObjects(objects: List<SkyObject>, query: String): List<SkyObject> {
         val q = query.trim()
         if (q.isEmpty()) return objects.filter { it.position.altitudeDegrees > 0 }
         return objects.filter { it.name.contains(q, ignoreCase = true) || it.id.contains(q, ignoreCase = true) }
     }
 
-    private data class SkyAndThumbnails(val result: SkyResult, val thumbnails: Map<String, String>, val savedSites: List<ObservingSite>)
+    private data class SkyAndThumbnails(val result: SkyResult, val thumbnails: Map<String, String>)
 
     private data class SkyResult(val site: ActiveSite, val at: Instant, val sky: SkyTonight?)
 }

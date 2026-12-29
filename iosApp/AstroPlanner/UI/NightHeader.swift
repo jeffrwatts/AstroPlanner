@@ -1,7 +1,7 @@
 import Shared
 import SwiftUI
 
-/// The events the date, time and Moon header sends up; the same on Tonight and My list.
+/// The events the date, time and Moon header sends up; the same on Sky, Photometry and Plan.
 struct NightHeaderActions {
     let shiftNights: (Int32) -> Void
     let scrubNight: (Float) -> Void
@@ -9,19 +9,23 @@ struct NightHeaderActions {
     let returnToNow: () -> Void
 }
 
-/// ◀ date ▶ with a Tonight / Live / Now button, the Moon for the night, and at night or while
-/// planning, the dusk-to-dawn slider with the time shown.
+/// Where and when, the same on every planning tab: the observing site ([SiteLine]), ◀ date ▶ with a
+/// Tonight / Live / Now button, the Moon for the night, and at night or while planning, the
+/// dusk-to-dawn slider with the time shown. Site and time are app-wide.
 struct NightHeader: View {
     let view: NightView
     let zoneId: String
     let actions: NightHeaderActions
     let onPickDate: () -> Void
+    /// Opens Tools › Sites from the site sheet; nil leaves the site line out.
+    var openSites: (() -> Void)? = nil
 
     private var clock: SkyClock { SkyClock(zoneId: zoneId) }
 
     var body: some View {
         let time = view.time
         VStack(alignment: .leading, spacing: 6) {
+            if let openSites { SiteLine(openSites: openSites) }
             HStack {
                 Button { actions.shiftNights(-1) } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Previous night")

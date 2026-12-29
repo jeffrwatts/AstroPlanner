@@ -1,7 +1,18 @@
 # 0038. AAVSO campaigns in the Photometry tab
 
 - **Status:** Proposed
-- **Date:** 2026-12-28
+- **Date:** 2026-12-28 (amended 2026-12-28: the list is in Photometry's search)
+
+## Amendment 2026-12-28: campaigns in Photometry's search
+
+The campaign list is no longer a screen behind a top-bar button. It is the third choice of
+Photometry's search, beside variable stars and standard fields, since a campaign is one more way to
+find a star to add. Each campaign shows how many of its stars are above the horizon at the site and
+time in the date header, or when the first rises before dawn; those with a star up come first. The
+search text filters by campaign title or star name. Stars a campaign asks for carry an "In an AAVSO
+campaign" line on the tab. `CampaignRepository.observeCampaignTargets` gives every campaign's
+targets for this, from the existing tables. A campaign's page shows its stars at the time in the
+date header too, not always now.
 
 ## Context
 

@@ -2,6 +2,7 @@ package com.jeffrwatts.astroplanner.campaigns.data
 
 import com.jeffrwatts.astroplanner.campaigns.model.Campaign
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignSummary
+import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,9 @@ class FakeCampaignRepository(campaigns: List<Campaign> = emptyList()) : Campaign
         list.flatMap { c -> c.targets.mapNotNull { t -> t.target?.id?.let { it to c.id } } }
             .groupBy({ it.first }, { it.second })
     }
+
+    override fun observeCampaignTargets(): Flow<Map<Int, List<CampaignTarget>>> =
+        campaigns.map { list -> list.associate { it.id to it.targets } }
 
     override suspend fun refresh(maxAge: Duration): RefreshResult {
         refreshes++

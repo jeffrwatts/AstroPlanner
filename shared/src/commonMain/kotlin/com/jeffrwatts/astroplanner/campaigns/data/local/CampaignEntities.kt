@@ -97,6 +97,9 @@ internal interface CampaignDao {
     fun observeTargets(campaignId: Int): Flow<List<CampaignTargetEntity>>
 
     /** Every resolved target with its campaign, to say which campaigns ask for a star. */
+    @Query("SELECT * FROM campaign_targets ORDER BY campaignId, position")
+    fun observeAllTargets(): Flow<List<CampaignTargetEntity>>
+
     @Query("SELECT * FROM campaign_targets WHERE targetId IS NOT NULL ORDER BY campaignId")
     fun observeResolvedTargets(): Flow<List<CampaignTargetEntity>>
 

@@ -93,7 +93,6 @@ class SkyTonightViewModelTest {
 
         val state = vm.uiState.value
         assertEquals(0, sites.refreshCount, "no device fix needed for a saved site")
-        assertEquals("Mauna Kea", state.siteName)
         assertEquals("Pacific/Honolulu", state.timeZoneId)
         assertEquals(now, state.time)
         assertTrue(state.isLive)
@@ -101,24 +100,6 @@ class SkyTonightViewModelTest {
         assertTrue(state.objects.any { it.id == "m42" })
         assertFalse(state.objects.any { it.id == "south" })
 
-    }
-
-    @Test
-    fun theSiteCanBeSwitchedFromTonight() = runTest {
-        val id = sites.addSite(maunaKea)
-        val vm = newViewModel()
-        assertEquals(listOf("Mauna Kea"), vm.uiState.value.savedSites.map { it.name })
-        assertNull(vm.uiState.value.activeSiteId, "the device location is in use")
-
-        vm.selectSite(id)
-        assertEquals(id, vm.uiState.value.activeSiteId)
-        assertEquals("Mauna Kea", vm.uiState.value.siteName)
-        assertEquals("Pacific/Honolulu", vm.uiState.value.timeZoneId)
-
-        val before = sites.refreshCount
-        vm.selectDeviceLocation()
-        assertNull(vm.uiState.value.activeSiteId)
-        assertEquals(before + 1, sites.refreshCount, "the device location asks for a fresh position")
     }
 
     @Test

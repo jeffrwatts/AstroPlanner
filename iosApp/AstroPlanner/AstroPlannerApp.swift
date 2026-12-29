@@ -43,10 +43,11 @@ private func prepareForUITests() async {
     #endif
 }
 
-/// The tabs, in bar order (ADR 0028). Each has its own navigation stack. Sites also opens on
-/// another tab's stack when a screen there needs a position (Tonight's site sheet, for one).
+/// The tabs, in bar order (ADR 0028): the two places to find targets, Sky and Photometry, then the
+/// Plan they go into, then Tools. Each has its own navigation stack. Sites also opens on another
+/// tab's stack when a screen there needs it (the date header's site sheet, for one).
 enum AppTab: Hashable {
-    case tonight, myList, photometry, tools
+    case sky, photometry, plan, tools
 }
 
 /// The screens pushed within a tab (ADR 0020: navigation is SwiftUI's NavigationStack).
@@ -64,18 +65,17 @@ enum Route: Hashable {
     /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
     case addObject(query: String, openedAtMillis: Int64)
     case jupiter(openedAtMillis: Int64)
-    /// AAVSO's current photometry campaigns (ADR 0038), and one by its number.
-    case campaigns
+    /// One AAVSO campaign by its number (ADR 0038); the list is in Photometry's search.
     case campaign(campaignId: Int32)
 }
 
 /// The tab bar and a navigation stack per tab. A tab keeps its place while another is shown;
 /// selecting the tab already shown returns it to its first screen.
 struct RootView: View {
-    @State private var selected: AppTab = .tonight
-    @State private var tonightPath: [Route] = []
-    @State private var myListPath: [Route] = []
+    @State private var selected: AppTab = .sky
+    @State private var skyPath: [Route] = []
     @State private var photometryPath: [Route] = []
+    @State private var planPath: [Route] = []
     @State private var toolsPath: [Route] = []
 
     var body: some View {
@@ -86,19 +86,12 @@ struct RootView: View {
                 selected = tab
             }
         )) {
-            NavigationStack(path: $tonightPath) {
-                SkyTonightView(open: { tonightPath.append($0) })
-                    .navigationDestination(for: Route.self) { destination($0, path: $tonightPath) }
+            NavigationStack(path: $skyPath) {
+                SkyTonightView(open: { skyPath.append($0) })
+                    .navigationDestination(for: Route.self) { destination($0, path: $skyPath) }
             }
-            .tabItem { Label("Tonight", systemImage: "moon.fill") }
-            .tag(AppTab.tonight)
-
-            NavigationStack(path: $myListPath) {
-                MyListView(open: { myListPath.append($0) })
-                    .navigationDestination(for: Route.self) { destination($0, path: $myListPath) }
-            }
-            .tabItem { Label("My list", systemImage: "list.bullet") }
-            .tag(AppTab.myList)
+            .tabItem { Label("Sky", systemImage: "moon.fill") }
+            .tag(AppTab.sky)
 
             NavigationStack(path: $photometryPath) {
                 PhotometryView(open: { photometryPath.append($0) })
@@ -106,6 +99,13 @@ struct RootView: View {
             }
             .tabItem { Label("Photometry", systemImage: "chart.xyaxis.line") }
             .tag(AppTab.photometry)
+
+            NavigationStack(path: $planPath) {
+                MyListView(open: { planPath.append($0) })
+                    .navigationDestination(for: Route.self) { destination($0, path: $planPath) }
+            }
+            .tabItem { Label("Plan", systemImage: "list.bullet") }
+            .tag(AppTab.plan)
 
             NavigationStack(path: $toolsPath) {
                 ToolsView(open: { toolsPath.append($0) })
@@ -121,25 +121,24 @@ struct RootView: View {
         .onAppear {
             let environment = ProcessInfo.processInfo.environment
             let now = Int64(Date().timeIntervalSince1970 * 1000)
-            if let id = environment["AP_OPEN_OBJECT"], tonightPath.isEmpty {
-                tonightPath.append(.objectDetails(objectId: id, openedAtMillis: now))
-                if environment["AP_OPEN_FIELD_OF_VIEW"] != nil { tonightPath.append(.fieldOfView(objectId: id)) }
-                if environment["AP_OPEN_JUPITER"] != nil { tonightPath.append(.jupiter(openedAtMillis: now)) }
+            if let id = environment["AP_OPEN_OBJECT"], skyPath.isEmpty {
+                skyPath.append(.objectDetails(objectId: id, openedAtMillis: now))
+                if environment["AP_OPEN_FIELD_OF_VIEW"] != nil { skyPath.append(.fieldOfView(objectId: id)) }
+                if environment["AP_OPEN_JUPITER"] != nil { skyPath.append(.jupiter(openedAtMillis: now)) }
             }
             if environment["AP_OPEN_TOOLS"] != nil { selected = .tools }
             if environment["AP_OPEN_SITES"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.sites) }
             if environment["AP_OPEN_EQUIPMENT"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.equipment) }
             if environment["AP_OPEN_ALIGNMENT"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.polarAlignment) }
-            if environment["AP_OPEN_MY_LIST"] != nil { selected = .myList }
+            if environment["AP_OPEN_MY_LIST"] != nil { selected = .plan }
             if environment["AP_OPEN_PHOTOMETRY"] != nil { selected = .photometry }
-            // `AP_OPEN_CAMPAIGN=926` opens the campaign list, then that campaign; `0` the list alone.
-            if let campaign = environment["AP_OPEN_CAMPAIGN"].flatMap(Int32.init), photometryPath.isEmpty {
+            // `AP_OPEN_CAMPAIGN=926` opens that campaign on the Photometry tab.
+            if let campaign = environment["AP_OPEN_CAMPAIGN"].flatMap(Int32.init), campaign > 0, photometryPath.isEmpty {
                 selected = .photometry
-                photometryPath.append(.campaigns)
-                if campaign > 0 { photometryPath.append(.campaign(campaignId: campaign)) }
+                photometryPath.append(.campaign(campaignId: campaign))
             }
-            if let query = environment["AP_OPEN_ADD_OBJECT"], tonightPath.isEmpty {
-                tonightPath.append(.addObject(query: query, openedAtMillis: now))
+            if let query = environment["AP_OPEN_ADD_OBJECT"], skyPath.isEmpty {
+                skyPath.append(.addObject(query: query, openedAtMillis: now))
             }
         }
         #endif
@@ -147,9 +146,9 @@ struct RootView: View {
 
     private func path(_ tab: AppTab) -> Binding<[Route]> {
         switch tab {
-        case .tonight: $tonightPath
-        case .myList: $myListPath
+        case .sky: $skyPath
         case .photometry: $photometryPath
+        case .plan: $planPath
         case .tools: $toolsPath
         }
     }
@@ -177,8 +176,6 @@ struct RootView: View {
             CreditsView()
         case let .jupiter(openedAtMillis):
             JupiterView(openedAtMillis: openedAtMillis)
-        case .campaigns:
-            CampaignsView(open: { path.wrappedValue.append($0) })
         case let .campaign(campaignId):
             CampaignView(campaignId: campaignId, open: { path.wrappedValue.append($0) })
         case let .addObject(query, openedAtMillis):

@@ -38,6 +38,9 @@ interface CampaignRepository {
     /** The campaigns asking for each star, by the star's id: for a "Campaign 938" tag on the tab. */
     fun observeCampaignsByTarget(): Flow<Map<String, List<Int>>>
 
+    /** Every campaign's targets, by campaign number, in the campaign's order: for the list's search and when they are up. */
+    fun observeCampaignTargets(): Flow<Map<Int, List<CampaignTarget>>>
+
     /** Downloads the file when none is cached or the cached one is older than [maxAge]. Cached data is kept on failure. */
     suspend fun refresh(maxAge: Duration = CAMPAIGNS_MAX_AGE): RefreshResult
 }
@@ -69,6 +72,13 @@ internal class OfflineFirstCampaignRepository(
 
     override fun observeCampaignsByTarget(): Flow<Map<String, List<Int>>> =
         dao.observeResolvedTargets().map { rows -> rows.groupBy({ it.targetId!! }, { it.campaignId }).mapValues { it.value.distinct() } }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeCampaignTargets(): Flow<Map<Int, List<CampaignTarget>>> =
+        dao.observeAllTargets().mapLatest { targets ->
+            val entries = dao.entries(targets.mapNotNull { it.targetId }.distinct()).associateBy { it.targetId }
+            targets.groupBy({ it.campaignId }, { t -> CampaignTarget(t.name, t.targetId?.let { entries[it] }?.toDomain()) })
+        }
 
     override suspend fun refresh(maxAge: Duration): RefreshResult = try {
         val info = dao.info()

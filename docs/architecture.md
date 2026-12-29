@@ -26,15 +26,16 @@ follows one feature down through its tables, domain logic and backend, with a fl
 
 ### Navigator
 
-`AstroPlannerNavigation` (Navigation 3, ADR 0014) owns four tabs, Tonight, My list, Photometry
-and Tools, each with its own back stack: a list of `@Serializable` keys saved across process
+`AstroPlannerNavigation` (Navigation 3, ADR 0014) owns four tabs, Sky, Photometry, Plan and Tools
+(ADR 0028, amended), each with its own back stack: a list of `@Serializable` keys saved across process
 death. Tapping the selected tab again pops its stack to the first screen.
 
 | Key | Screen |
 |-----|--------|
-| `SkyTonightKey` | Tonight tab: the catalog's objects up tonight |
-| `MyListKey` | My list tab: the bookmarked objects (ADR 0029) |
-| `PhotometryKey` | Photometry tab: variable stars and standard fields the user added (ADR 0032) |
+| `SkyTonightKey` | Sky tab: the catalog's objects up at the time shown |
+| `MyListKey` | Plan tab: the bookmarked objects (ADR 0029) |
+| `PhotometryKey` | Photometry tab: variable stars and standard fields the user added (ADR 0032); its search finds stars, fields and AAVSO campaigns |
+| `CampaignKey(campaignId)` | One AAVSO campaign and its stars (from Photometry's search or a star's details, ADR 0038) |
 | `ToolsKey` | Tools tab: tiles for polar alignment, sites and equipment, and About (ADR 0028, amended) |
 | `PolarAlignmentKey` | Rough polar alignment and the Polaris clock (from Tools) |
 | `ObjectDetailsKey(objectId, timeEpochMillis)` | Details of one object, for the time the list showed |
@@ -58,9 +59,11 @@ previewed and tested with any state.
 
 | Screen (`:androidApp`) | ViewModel (`:shared`) | Reads from | What the screen shows |
 |---|---|---|---|
-| Tonight | `SkyTonightViewModel` | DeepSkyObject, ObjectImage, Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers; date steps, Tonight/Live chip, the Moon, the dusk-to-dawn slider; pull to refresh; the site name opens a sheet to switch sites |
-| My list | `MyListViewModel` | ObjectPlan, ObjectImage, Equipment, Site and PlanningTime repositories; `ObserveObjectsUseCase`, `ComputeSkyTonightUseCase` | The bookmarked objects with their pictures and setups, where they are at the time shown, the same header as Tonight; swipe to remove with Undo (ADR 0029) |
-| Photometry | `PhotometryViewModel` | Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | The variable stars and standard fields the user added, where they are at the time shown; a search of the index to add stars; the standard-fields browser; stars still being prepared (ADR 0031, 0032, 0033) |
+| Date header (on Sky, Photometry and Plan) | `SiteChoiceViewModel`, plus the tab's own for the time | Site repository | The site line, opening a sheet to switch sites, above the date steps, Tonight/Live chip, the Moon and the dusk-to-dawn slider (ADR 0028, amended) |
+| Sky | `SkyTonightViewModel` | DeepSkyObject, ObjectImage, Photometry, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | Objects above the horizon (or every search match) with thumbnails, Alt/Az, transit and rising/setting markers, under the date header; pull to refresh |
+| Photometry | `PhotometryViewModel`, `CampaignsViewModel` | Photometry, Campaign, Site and PlanningTime repositories; `ComputeSkyTonightUseCase` | The variable stars and standard fields the user added, where they are at the time shown, those a campaign asks for marked; a search with three choices: the index's variable stars, the standard fields, and AAVSO's campaigns with when their stars are up; stars still being prepared (ADR 0031, 0032, 0033, 0038) |
+| Plan | `MyListViewModel` | ObjectPlan, ObjectImage, Equipment, Site and PlanningTime repositories; `ObserveObjectsUseCase`, `ComputeSkyTonightUseCase` | The objects and stars bookmarked from Sky and Photometry with their pictures and setups, where they are at the time shown, under the date header; swipe to remove with Undo (ADR 0029) |
+| Campaign | `CampaignViewModel` | Campaign, Photometry, Site and PlanningTime repositories | One campaign's abstract, dates, forum link and stars, where they are at the time shown (ADR 0038) |
 | Object Details | `ObjectDetailsViewModel` | DeepSkyObject, ObjectImage, Site, ObservingPreferences, ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`, `ComputeObjectNightUseCase` | Photo (or a survey picture, or a drawn picture by type), coordinates, the night, the Moon, the transit, the altitude chart, bookmark and setup; a photometry target's predicted events, chart and comparison stars (ADR 0031); `FullscreenChart` in landscape marks the meridian and minimum-altitude crossings |
 | Field of View | `FieldOfViewViewModel` | ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`; `SkyImageSource` | A survey image under the object's setup's camera frame, with pan, pinch, twist and contrast, comparison-star labels for photometry targets, and Save and Reset for the object's framing (ADR 0018, ADR 0029) |
 | Jupiter | `JupiterViewModel` | Site, ObservingPreferences and RedSpot repositories; `ComputeJupiterNightUseCase` | Jupiter drawn north up, east left, with moons, shadows and the Red Spot at the time shown; dusk-to-dawn slider; the night's events, tap to jump to one (ADR 0022) |
@@ -176,11 +179,11 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 | `SiteRepository` | `observing_sites` and `site_settings` tables | `FusedDeviceLocationDataSource` | The active site is a saved site or the device location; the last fix is stored with the device's time zone (ADR 0013) |
 | `PlaceLookupRepository` | none (asks each time) | `AndroidGeocoderDataSource` / `AppleGeocoderDataSource` (platform geocoders); `OpenMeteoPointDetailsNetworkDataSource` → Open-Meteo | Places by name for the add-site search, and the name, elevation and time zone of a map point. Nothing stored; a failed lookup leaves the field for the user to type (ADR 0035) |
 | `EquipmentRepository` | `equipment_setups` and `equipment_settings` tables | none | Preset setups inserted on install; the active setup is the selected one, else the first (ADR 0017) |
-| `ObjectPlanRepository` | `object_plans` table | none | Per object, independently: a bookmark (My list), an equipment setup and a saved framing (centre and camera angle); a row goes when all three are empty (ADR 0029) |
+| `ObjectPlanRepository` | `object_plans` table | none | Per object, independently: a bookmark (Plan), an equipment setup and a saved framing (centre and camera angle); a row goes when all three are empty (ADR 0029) |
 | `EquipmentCatalogRepository` | memory, starting from the bundled list | `KtorEquipmentListNetworkDataSource` → `equipment/v1/equipment.json` in the bucket | The telescopes, cameras and smart telescopes the setup picker offers; fetched once per launch when the picker opens, a newer release replacing the bundled copy (ADR 0034) |
 | `ObservingPreferencesRepository` | `observing_preferences` table | none | The minimum imaging altitude, 30° until changed, kept within 0–80° |
 | `PointingRepository` | none (a live stream) | `AndroidDeviceOrientationDataSource`, `AndroidMagneticDeclinationDataSource` | Rotation matrix → camera direction → smoothing → true azimuth via the site's magnetic declination (ADR 0019) |
-| `PlanningTimeRepository` | memory | none | The date and time the lists show, shared by Tonight, My list and Photometry; not kept across launches |
+| `PlanningTimeRepository` | memory | none | The date and time the lists show, shared by Sky, Photometry and Plan; not kept across launches |
 | `SkyImageSource` | none | none | Builds the URL of the precomputed survey image around a position in the sky image bucket, 5° for long focal lengths or 10° for short ones (`fieldDegreesFor`); Coil fetches it (ADR 0018) |
 
 Models are mapped at each boundary (`NetworkDeepSkyObject → DeepSkyObjectEntity →
@@ -226,7 +229,7 @@ the client: the user retries with pull to refresh, and a pending star is fetched
 screen shows. The repositories map failures to `RefreshError.NETWORK` or `INVALID_DATA` (and
 lookups to a `LookupResult`), and the screens show them as state.
 
-The app refreshes when Tonight opens and on pull to refresh. There is no background sync.
+The app refreshes when Sky opens and on pull to refresh. There is no background sync.
 
 ### Device data sources
 

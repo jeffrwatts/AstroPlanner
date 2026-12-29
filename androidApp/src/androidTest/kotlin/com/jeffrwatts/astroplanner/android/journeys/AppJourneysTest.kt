@@ -32,14 +32,23 @@ class AppJourneysTest {
     val rules: RuleChain = RuleChain.outerRule(TestSiteRule()).around(compose)
 
     @Test
-    fun tonightShowsTheNightAtTheChosenSite() {
-        compose.waitUntilAtLeastOneExists(hasText(TEST_SITE_NAME), TIMEOUT)
-        // The night header (with its arrows to other nights) appears once the catalog is loaded.
+    fun skyShowsTheNightAtTheChosenSite() {
+        // The date header (with its arrows to other nights) appears once the catalog is loaded,
+        // with the site on its first line.
         compose.waitUntilAtLeastOneExists(hasContentDescription("Next night"), CATALOG_TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasText(TEST_SITE_NAME), TIMEOUT)
     }
 
     @Test
-    fun searchingTonightOpensAnObjectsDetails() {
+    fun theSiteLineOpensTheSiteSheet() {
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Next night"), CATALOG_TIMEOUT)
+        compose.onNode(hasContentDescription("Change observing site", substring = true)).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Observing site"), TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasText("Add or edit sites"), TIMEOUT)
+    }
+
+    @Test
+    fun searchingSkyOpensAnObjectsDetails() {
         compose.waitUntilAtLeastOneExists(hasContentDescription("Next night"), CATALOG_TIMEOUT)
         compose.onNode(hasContentDescription("Search")).performClick()
         compose.onNode(hasSetTextAction()).performTextInput("Andromeda")
@@ -59,6 +68,15 @@ class AppJourneysTest {
         compose.onNode(hasSetTextAction()).performTextInput("MP UMa")
         // The first launch downloads the index (about 0.7 MB) before it can search.
         compose.waitUntilAtLeastOneExists(hasText("MP UMa") and !hasSetTextAction(), INDEX_TIMEOUT)
+    }
+
+    @Test
+    fun photometrySearchOffersCampaigns() {
+        compose.onNode(hasText("Photometry") and hasClickAction()).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("AAVSO campaigns") or hasContentDescription("Find a variable star"), TIMEOUT)
+        compose.onAllNodes(hasText("AAVSO campaigns") or hasContentDescription("Find a variable star")).onFirst().performClick()
+        compose.onNode(hasText("Campaigns") and hasClickAction()).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Campaign or star name"), TIMEOUT)
     }
 
     @Test
