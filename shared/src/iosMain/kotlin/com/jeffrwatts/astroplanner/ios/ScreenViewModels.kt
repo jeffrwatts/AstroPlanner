@@ -1,9 +1,11 @@
 package com.jeffrwatts.astroplanner.ios
 
-import com.jeffrwatts.astroplanner.backup.BackupViewModel
 import com.jeffrwatts.astroplanner.addsite.AddSiteViewModel
+import com.jeffrwatts.astroplanner.backup.BackupViewModel
 import com.jeffrwatts.astroplanner.campaigns.CampaignViewModel
 import com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel
+import com.jeffrwatts.astroplanner.feedback.FeedbackTopic
+import com.jeffrwatts.astroplanner.feedback.FeedbackViewModel
 import com.jeffrwatts.astroplanner.photometry.AddPhotometryTargetsViewModel
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
@@ -19,10 +21,10 @@ import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
 import com.jeffrwatts.astroplanner.mylist.MyListViewModel
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
-import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
-import com.jeffrwatts.astroplanner.tools.SitesViewModel
 import com.jeffrwatts.astroplanner.site.SiteChoiceViewModel
 import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
+import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
+import com.jeffrwatts.astroplanner.tools.SitesViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -64,6 +66,13 @@ class ScreenViewModels : KoinComponent {
     fun addPhotometryTargets(kind: PhotometryKind): AddPhotometryTargetsViewModel = provide { get { parametersOf(kind) } }
 
     fun campaigns(): CampaignsViewModel = provide { get() }
+
+    /** Tools › Send feedback. */
+    fun feedback(): FeedbackViewModel = provide { get { parametersOf(FeedbackTopic()) } }
+
+    /** Report a problem from a photometry target's details; [openedAtEpochMillis]: the time that screen showed. */
+    fun starFeedback(objectId: String, openedAtEpochMillis: Long): FeedbackViewModel =
+        provide { get { parametersOf(FeedbackTopic(objectId, openedAtEpochMillis)) } }
 
     fun campaign(campaignId: Int): CampaignViewModel = provide { get { parametersOf(campaignId) } }
 

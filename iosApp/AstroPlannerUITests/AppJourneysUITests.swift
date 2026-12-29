@@ -86,6 +86,23 @@ final class AppJourneysUITests: XCTestCase {
         }
     }
 
+    func testFeedbackIsTypedAndSent() {
+        app.tabBars.buttons["Tools"].tap()
+        let feedback = app.buttons["Send feedback"]
+        XCTAssertTrue(feedback.waitForExistence(timeout: 10))
+        for _ in 0..<5 where !feedback.isHittable { app.swipeUp() }
+        feedback.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        editor.typeText("A test from the UI tests.")
+        app.buttons["Send"].tap()
+        // Debug builds have no crash-reporting DSN, so nothing leaves the phone.
+        XCTAssertTrue(app.staticTexts["Development builds don't send feedback."].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Send feedback"].waitForExistence(timeout: 10))
+    }
+
     func testBackupOpensTheSystemSaveSheet() {
         app.tabBars.buttons["Tools"].tap()
         let backup = app.buttons["Back up and restore"]

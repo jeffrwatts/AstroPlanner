@@ -122,6 +122,7 @@ fun ObjectDetailsRoute(
     onOpenFieldOfView: () -> Unit,
     onOpenJupiter: (time: Instant) -> Unit,
     onOpenCampaign: (campaignId: Int) -> Unit,
+    onReportProblem: () -> Unit = {},
     viewModel: ObjectDetailsViewModel = koinViewModel { parametersOf(objectId, time) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -147,6 +148,7 @@ fun ObjectDetailsRoute(
         onChooseSetup = viewModel::setEquipment,
         onAddToPhotometry = viewModel::addToPhotometry,
         onRemoveFromPhotometry = viewModel::removeFromPhotometry,
+        onReportProblem = onReportProblem,
     )
 }
 
@@ -166,6 +168,7 @@ fun ObjectDetailsScreen(
     onChooseSetup: (setupId: String?) -> Unit = {},
     onAddToPhotometry: () -> Unit = {},
     onRemoveFromPhotometry: () -> Unit = {},
+    onReportProblem: () -> Unit = {},
 ) {
     var confirmingRemove by rememberSaveable { mutableStateOf(false) }
     val zone = uiState.timeZoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
@@ -224,7 +227,7 @@ fun ObjectDetailsScreen(
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         Picture(uiState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                         Header(uiState, tools, DetailsPadding)
-                        About(uiState, onOpenCampaign, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                        About(uiState, onOpenCampaign, onReportProblem, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     }
                     VerticalDivider()
                     // The night scrolls on its own, so a short landscape screen can't squeeze the chart flat.
@@ -246,7 +249,7 @@ fun ObjectDetailsScreen(
                         if (uiState.night != null) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                         Night(uiState, zone, onExpandChart, PaddingValues(horizontal = 16.dp))
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                        About(uiState, onOpenCampaign, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                        About(uiState, onOpenCampaign, onReportProblem, PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     }
                 }
             }
@@ -427,7 +430,7 @@ private fun ToolRow(uiState: ObjectDetailsUiState, tools: DetailsTools) {
 
 /** The rest of what is known about the object: its other names, size, campaigns and position. */
 @Composable
-private fun About(uiState: ObjectDetailsUiState, onOpenCampaign: (campaignId: Int) -> Unit, padding: PaddingValues) {
+private fun About(uiState: ObjectDetailsUiState, onOpenCampaign: (campaignId: Int) -> Unit, onReportProblem: () -> Unit, padding: PaddingValues) {
     Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.details_about), style = MaterialTheme.typography.titleMedium)
         if (uiState.otherNames.isNotEmpty()) {
@@ -484,6 +487,14 @@ private fun About(uiState: ObjectDetailsUiState, onOpenCampaign: (campaignId: In
                     formatDeclination(c.declinationDegrees),
                 ),
             )
+        }
+        // For a photometry target, a problem an expert spots (a comparison star, a predicted time) goes
+        // to triage with what this screen shows.
+        uiState.photometry?.let { p ->
+            val label = if (p.kind == PhotometryKind.STANDARD_FIELD) R.string.feedback_report_field else R.string.feedback_report_star
+            TextButton(onClick = onReportProblem, contentPadding = PaddingValues(vertical = 4.dp)) {
+                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }

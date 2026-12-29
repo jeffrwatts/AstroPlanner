@@ -27,6 +27,8 @@ fun initCrashReporting(dsn: String, environment: String, release: String) {
             val feature = event.getTag(TAG_FEATURE)
             val reason = event.getTag(TAG_REASON)
             if (feature != null && reason != null) event.fingerprint = mutableListOf("handled-failure", feature, reason)
+            // Every piece of feedback is an issue of its own, however alike two messages are.
+            if (event.getTag(TAG_FEEDBACK) != null) event.fingerprint = mutableListOf("feedback", event.eventId.toString())
             event
         }
     }

@@ -72,6 +72,10 @@ enum Route: Hashable {
     case campaigns
     /// One AAVSO campaign by its number (ADR 0038).
     case campaign(campaignId: Int32)
+    /// Tools › Send feedback.
+    case feedback
+    /// Report a problem from a photometry target's details, at the time they showed.
+    case starFeedback(objectId: String, openedAtMillis: Int64)
 }
 
 extension Route {
@@ -92,6 +96,8 @@ extension Route {
         case .standardFields: "Photometry/AddField"
         case .campaigns: "Photometry/Campaigns"
         case let .campaign(campaignId): "Photometry/Campaign \(campaignId)"
+        case .feedback: "Tools/Feedback"
+        case let .starFeedback(objectId, _): "Feedback \(objectId)"
         }
     }
 }
@@ -226,6 +232,10 @@ struct RootView: View {
             CampaignsView(open: { path.wrappedValue.append($0) })
         case let .campaign(campaignId):
             CampaignView(campaignId: campaignId, open: { path.wrappedValue.append($0) })
+        case .feedback:
+            FeedbackView(objectId: nil, openedAtMillis: nil, close: { path.wrappedValue.removeLast() })
+        case let .starFeedback(objectId, openedAtMillis):
+            FeedbackView(objectId: objectId, openedAtMillis: openedAtMillis, close: { path.wrappedValue.removeLast() })
         case let .addObject(query, openedAtMillis):
             AddObjectView(
                 query: query,

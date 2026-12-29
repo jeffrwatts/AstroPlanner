@@ -104,6 +104,20 @@ class AppJourneysTest {
     }
 
     @Test
+    fun feedbackIsTypedAndSent() {
+        compose.onNode(hasText("Tools") and hasClickAction()).performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Send feedback"))
+        compose.onNode(hasText("Send feedback") and hasClickAction()).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Sent with it"), TIMEOUT)
+        compose.onNode(hasSetTextAction()).performTextInput("A test from the device tests.")
+        compose.onNode(hasText("Send") and hasClickAction()).performClick()
+        // Debug builds have no crash-reporting DSN, so nothing leaves the phone.
+        compose.waitUntilAtLeastOneExists(hasText("Development builds don't send feedback."), TIMEOUT)
+        compose.onNode(hasText("Done") and hasClickAction()).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Credits"), TIMEOUT)
+    }
+
+    @Test
     fun addSiteOpensTheMapAndCancels() {
         compose.onNode(hasText("Tools") and hasClickAction()).performClick()
         compose.onNode(hasText("Sites") and hasClickAction()).performClick()
