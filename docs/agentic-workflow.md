@@ -58,8 +58,10 @@ flowchart TD
     RESEARCH --> YOU_DECIDE{{"You: discuss and decide"}}
     YOU_DECIDE -->|"new bug or feature issue,<br/>or no change"| QUEUE
 
-    QUEUE -->|"crash"| TRIAGE["Crash triage agent<br/>Sentry event, release, suspect PR"]
-    TRIAGE --> BUILDER
+    QUEUE -->|"crash, field-error,<br/>feedback"| TRIAGE["Crash triage agent<br/>Sentry event, release, suspect PR"]
+    TRIAGE -->|"crash, field-error"| BUILDER
+    TRIAGE -->|"feedback"| YOU_FEEDBACK{{"You: read the triage,<br/>add agent:build or not"}}
+    YOU_FEEDBACK --> BUILDER
     QUEUE -->|"bug, chore,<br/>once you add agent:build"| BUILDER["Builder agent<br/>failing test first, then code"]
 
     CHAT -->|"small fix"| PR
@@ -104,6 +106,8 @@ both alike.
 | `feature` | New behavior | Planner |
 | `bug` | Wrong behavior, not a crash | Builder, once the owner adds `agent:build` |
 | `crash` | Created by Sentry | Crash triage, then Builder (fix mode) |
+| `field-error` | Created by Sentry: a failure the app recovered from ([Monitoring](monitoring.md)) | Crash triage, then Builder (fix mode) |
+| `feedback` | Created by Sentry: text a person sent from the app | Crash triage explains it; Builder only once the owner adds `agent:build` |
 | `research` | A question to investigate; may end in no change | Planner (research mode), or a conversation |
 | `chore` | Dependencies, docs, cleanup | Builder, once the owner adds `agent:build` |
 | `agent:build` | The owner's go-ahead for the Builder on any issue | Builder |
@@ -125,7 +129,7 @@ request cannot rewrite the instructions of the agent reviewing it.
 | **Planner** | Issue labeled `feature` or `research` | Restates the request, asks questions in comments, writes a plan and classifies it as iteration or architecture. In research mode, reports ranked hypotheses with evidence and options. | Comment, add labels | Write code |
 | **Builder** | The owner adds `agent:build` to an issue; the owner comments `@agent …` on a PR; Crash triage hands off a crash; the Reviewer requests changes on an agent PR | Branches, writes a failing test first for fixes, implements, runs `./gradlew check`, opens a PR that closes the issue, answers review rounds | Push `agent/*` branches, open PRs, enable auto-merge | Push to `main`, approve, see signing or Play secrets |
 | **Reviewer** | CI finishes on a pull request (any author) | Reviews the diff against `CLAUDE.md`, the ADRs and the PR template: correctness, tests, layering, best-practice mapping, and whether a new architectural element appears. Posts comments; the workflow turns its verdict into the `agent-review` status. | Read code, comment | Push, edit code, set the status itself |
-| **Crash triage** | Issue labeled `crash` | Reads the Sentry event (read-only token), identifies the release and the change that likely caused it, writes the reproduction notes, hands off to the Builder | Read Sentry, comment | Change Sentry, push |
+| **Crash triage** | Issue labeled `crash`, `field-error` or `feedback` | Reads the Sentry event (read-only token), identifies the release and the change that likely caused it, writes the reproduction notes, hands crashes and field errors to the Builder; feedback waits for the owner | Read Sentry, comment | Change Sentry, push, start the Builder on feedback |
 | **Release** | Merge to `main` (CI green) | Signs the bundle, uploads mapping files, publishes to the internal track. Not an AI agent. | Upload to testing tracks | Promote to production (a human action) |
 
 The Reviewer is a separate agent with a fresh context: it never reviews code that it wrote in the
@@ -338,7 +342,7 @@ One-time steps, done by the owner:
      with **Event: Read**, **Project: Read** and **Organization: Read** and nothing else. An
      organization token will not work: those are limited to CI tasks and cannot read events. Only
      needed for crash triage.
-3. **Labels:** `feature`, `bug`, `research`, `crash`, `chore`, `agent:build`, `needs-human`.
+3. **Labels:** `feature`, `bug`, `research`, `crash`, `field-error`, `feedback`, `chore`, `agent:build`, `needs-human`.
 4. **Sentry crash intake** (in Sentry):
    - **GitHub integration** (Settings → Integrations → GitHub), installed on this repository only.
      Its settings: *Sync GitHub Status to Sentry* on, with *Resolve* set to **Resolve in Next
@@ -350,12 +354,17 @@ One-time steps, done by the owner:
      `com/jeffrwatts/astroplanner/android/` → `androidApp/src/main/kotlin/com/jeffrwatts/astroplanner/android/`,
      and `com/jeffrwatts/astroplanner/` → `shared/src/commonMain/kotlin/com/jeffrwatts/astroplanner/`.
      Stack traces use the Kotlin package, not the application id.
-   - **Alert rule** (Monitors → Alerts → Create Alert) for project `astroplanner`: *when* a new
-     issue is created or a resolved issue regresses, *if* the event's `environment` tag equals
-     `release`, *then* create a GitHub issue in this repository with the label `crash`. (A tag
-     filter rather than the environment selector, which lists an environment only after its
-     first event.) Never use *Send Test Notification*: it files a real `crash` issue and starts
-     triage.
+   - **Alert rules** (Monitors → Alerts → Create Alert) for project `astroplanner`, three of them,
+     each *when* a new issue is created or a resolved issue regresses, *if* the event's
+     `environment` tag equals `release` and:
+     - the tags `failure.feature` and `feedback.about` are both *not set*: *then* create a GitHub
+       issue in this repository with the label `crash`;
+     - the tag `failure.feature` *is set*: label `field-error`;
+     - the tag `feedback.about` *is set*: label `feedback` (each message is its own Sentry issue, so
+       each opens one GitHub issue).
+
+     (Tag filters rather than the environment selector, which lists an environment only after its
+     first event.) Never use *Send Test Notification*: it files a real issue and starts triage.
    - The integration acts as `sentry[bot]`; the triage workflow accepts issues only from that
      login (`allowed_bots`, overridable with the repository variable `CRASH_REPORTER_BOT`).
    - **Dry run:** send a test event with an environment other than `release`, create a GitHub

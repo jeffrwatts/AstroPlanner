@@ -3,8 +3,10 @@
 Most things that go wrong for someone using the app don't crash it. A published file that no longer
 parses, a service that refuses the app's App Check token, or a site saved without a time zone leaves
 the app running on old or missing data, and nobody hears about it. These failures are reported to
-Sentry alongside crashes, so they can be found and handed to an agent in the same way (see
-[Crash loop](crash-loop.md)).
+Sentry alongside crashes, so they can be found and handed to an agent in the same way: Sentry's alert
+rules open a GitHub issue labelled `field-error` (or `feedback`), and Crash triage explains it (see
+[Agentic workflow](agentic-workflow.md)). Feedback is never handed to the Builder without the owner
+adding `agent:build`, since anyone with the app can write it.
 
 ## How a failure is reported
 
@@ -35,7 +37,7 @@ Sentry alongside crashes, so they can be found and handed to an agent in the sam
 | `appcheck.token` | Android: the root exception's class; iOS: the error's domain and code | Play Integrity or App Attest gave no token. Android adds the Google Play services version and state. |
 | `appcheck.refused` | `http_401`, `http_403` | The lookup service refused a lookup or a preparation request. |
 | `lookup.service` | `http_<status>`, `unreadable` | The lookup service failed in some other way. |
-| `site.location` | `timeout`, `play_services_<code>`, `core_location_<code>` | No device position. A refused permission isn't reported. |
+| `site.location` | `play_services_<code>`, `core_location_<code>` | No device position because location services failed. No fix in time (indoors, location off) and a refused permission aren't reported. |
 | `site.place_search`, `site.place_name`, `site.point_details` | `http_<status>`, `unreadable`, `unexpected`, `unknown_time_zone` | A lookup for adding a site failed, or the time zone service named a zone this phone doesn't know, which would put every time at that site off. |
 | `backup.read` | `unreadable`, `malformed`, `too_new` | A file that says it is an AstroPlanner backup couldn't be used. Any other file is the person's choice, not a fault. |
 | `backup.export`, `backup.restore` | `write_failed`, `database` | Saving or restoring a backup failed. |
