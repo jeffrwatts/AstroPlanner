@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.photometry.data
 
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.local.AddedFetchDate
@@ -120,7 +121,8 @@ class OfflineFirstPhotometryRepositoryTest {
     private val dao = InMemoryDao()
     private val clock = FixedClock(Instant.parse("2027-01-20T08:00:00Z"))
     private val preparation = FakePreparation()
-    private val repository = OfflineFirstPhotometryRepository(network, dao, preparation, clock)
+    private val reported = mutableListOf<String>()
+    private val repository = OfflineFirstPhotometryRepository(network, dao, preparation, clock, errors = { reported += (it as HandledFailure).key })
 
     @Test
     fun theTabStartsEmptyAndTheIndexHoldsBothKinds() = runTest {
@@ -191,10 +193,15 @@ class OfflineFirstPhotometryRepositoryTest {
         repository.refresh()
         repository.add("vsx136545")
 
+        repository.fetchPending()
+        assertEquals(emptyList(), reported, "a minute or two is normal")
+
         clock.now += 5.minutes
         repository.fetchPending()
 
         assertEquals(PendingState.TAKING_LONGER, repository.observePending().first()["vsx136545"])
+        // Reported so a failed step on the backend is noticed; the star's id says which.
+        assertEquals(listOf("photometry.preparation/slow/vsx136545"), reported)
     }
 
     @Test

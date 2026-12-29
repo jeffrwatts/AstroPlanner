@@ -7,6 +7,7 @@ import com.jeffrwatts.astroplanner.backup.data.BackupReadResult
 import com.jeffrwatts.astroplanner.backup.data.ReadBackup
 import com.jeffrwatts.astroplanner.backup.data.RestoreMode
 import com.jeffrwatts.astroplanner.backup.data.UserDataRepository
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -53,6 +54,17 @@ class BackupViewModelTest {
         vm.export()
         vm.exportFinished(ExportOutcome.FAILED)
         assertEquals(BackupMessage.ExportFailed, vm.uiState.value.message)
+    }
+
+    @Test
+    fun aFailedSaveIsReportedButACancelledOneIsNot() {
+        val reported = mutableListOf<String>()
+        val vm = BackupViewModel(repository, errors = { reported += (it as HandledFailure).key })
+        vm.export()
+        vm.exportFinished(ExportOutcome.CANCELLED)
+        vm.export()
+        vm.exportFinished(ExportOutcome.FAILED)
+        assertEquals(listOf("backup.export/write_failed"), reported)
     }
 
     @Test

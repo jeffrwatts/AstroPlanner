@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.deepsky.data
 
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectDao
@@ -29,6 +31,7 @@ internal class OfflineFirstDeepSkyObjectRepository(
     private val dao: DeepSkyObjectDao,
     private val customDao: CustomObjectDao,
     private val clock: Clock = Clock.System,
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : DeepSkyObjectRepository {
 
     override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> =
@@ -68,10 +71,13 @@ internal class OfflineFirstDeepSkyObjectRepository(
         } catch (e: IOException) {
             return RefreshResult.Failure(RefreshError.NETWORK)
         } catch (e: ResponseException) {
+            errors.reportDownloadFailure("feed.catalog", e)
             return RefreshResult.Failure(RefreshError.NETWORK)
         } catch (e: ContentConvertException) {
+            errors.reportDownloadFailure("feed.catalog", e)
             return RefreshResult.Failure(RefreshError.INVALID_DATA)
         } catch (e: SerializationException) {
+            errors.reportDownloadFailure("feed.catalog", e)
             return RefreshResult.Failure(RefreshError.INVALID_DATA)
         }
         dao.replaceAll(objects.map { it.toEntity() })

@@ -11,5 +11,6 @@ internal sealed interface DeviceLocationResult {
     /** [accuracyMeters]: estimated error radius, null if the platform gives none. */
     data class Fix(val location: GeoLocation, val accuracyMeters: Double?) : DeviceLocationResult
     data object PermissionDenied : DeviceLocationResult
-    data object Unavailable : DeviceLocationResult
+    /** No position: [reason] is a short code such as `timeout` or the platform's error code, for crash reporting. */
+    data class Unavailable(val reason: String) : DeviceLocationResult
 }

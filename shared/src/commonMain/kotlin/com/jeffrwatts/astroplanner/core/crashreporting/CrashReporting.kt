@@ -1,10 +1,12 @@
 package com.jeffrwatts.astroplanner.core.crashreporting
 
 import io.sentry.kotlin.multiplatform.Sentry
+import io.sentry.kotlin.multiplatform.protocol.Breadcrumb
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Starts crash reporting (Sentry). Called once at app launch, before anything else runs, by
- * each platform's entry point. The rest of the app never references Sentry directly.
+ * each platform's entry point. The rest of the app reaches Sentry only through this package.
  *
  * A blank [dsn] turns reporting off; debug builds pass a blank DSN so development crashes
  * stay local.
@@ -20,17 +22,82 @@ fun initCrashReporting(dsn: String, environment: String, release: String) {
         options.release = release
         // No personal data: the app has no accounts, and device IPs are not needed for crash triage.
         options.sendDefaultPii = false
+        // Handled failures group by what failed, not by the call stack that reported them.
+        options.beforeSend = { event ->
+            val feature = event.getTag(TAG_FEATURE)
+            val reason = event.getTag(TAG_REASON)
+            if (feature != null && reason != null) event.fingerprint = mutableListOf("handled-failure", feature, reason)
+            event
+        }
     }
 }
+
+/**
+ * Notes that a screen was shown, so a report sent later lists the screens that led up to it.
+ * Called by each platform's navigation with a stable screen name such as `Photometry`.
+ */
+fun recordScreen(name: String) {
+    val from = lastScreen
+    if (name == from) return
+    lastScreen = name
+    Sentry.addBreadcrumb(Breadcrumb.navigation(from = from ?: "launch", to = name))
+}
+
+private var lastScreen: String? = null
 
 /** Reports a failure the app handled, so its cause can be seen in crash reporting. */
 fun interface ErrorReporter {
     fun report(error: Throwable)
 }
 
-/** Sends handled failures to Sentry; does nothing when reporting is off (debug builds). */
-internal object SentryErrorReporter : ErrorReporter {
+/**
+ * Sends handled failures to Sentry; does nothing when reporting is off (debug builds). A
+ * [HandledFailure] goes out once per launch for each [HandledFailure.key] and is tagged with its
+ * feature and reason; a repeat only leaves a breadcrumb, which later reports show.
+ */
+internal object SentryErrorReporter : ErrorReporter by OncePerLaunch(
+    send = { error ->
+        if (error is HandledFailure) {
+            Sentry.captureException(error) { scope ->
+                scope.setTag(TAG_FEATURE, error.feature)
+                scope.setTag(TAG_REASON, error.reason)
+                error.subject?.let { scope.setTag(TAG_SUBJECT, it) }
+                error.details.forEach { (key, value) -> scope.setExtra(key, value) }
+            }
+        } else {
+            Sentry.captureException(error)
+        }
+    },
+    repeated = { failure ->
+        Sentry.addBreadcrumb(Breadcrumb.error("${failure.key} again"))
+    },
+)
+
+/** Passes every error to [send], except a [HandledFailure] already sent this launch, which goes to [repeated]. */
+internal class OncePerLaunch(
+    private val send: (Throwable) -> Unit,
+    private val repeated: (HandledFailure) -> Unit = {},
+) : ErrorReporter {
+    /** Keys sent this launch; a state flow for its atomic compare-and-set, as reports come from any thread. */
+    private val sent = MutableStateFlow(emptySet<String>())
+
     override fun report(error: Throwable) {
-        Sentry.captureException(error)
+        if (error is HandledFailure && !firstTime(error.key)) {
+            repeated(error)
+            return
+        }
+        send(error)
+    }
+
+    private fun firstTime(key: String): Boolean {
+        while (true) {
+            val current = sent.value
+            if (key in current) return false
+            if (sent.compareAndSet(current, current + key)) return true
+        }
     }
 }
+
+internal const val TAG_FEATURE = "failure.feature"
+internal const val TAG_REASON = "failure.reason"
+internal const val TAG_SUBJECT = "failure.subject"

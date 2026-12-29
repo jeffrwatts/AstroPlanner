@@ -2,6 +2,7 @@ package com.jeffrwatts.astroplanner.backup.data
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.database.PreloadDefaults
 import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
@@ -147,5 +148,20 @@ class UserDataRepositoryTest {
             ),
             "the same id twice",
         )
+    }
+
+    @Test
+    fun onlyFilesThatSayTheyAreBackupsAreReportedWhenRefused() {
+        val reported = mutableListOf<String>()
+        val repository = DefaultUserDataRepository(newPhone().userDataDao(), clock, timeZone = { TimeZone.UTC }, errors = {
+            reported += (it as HandledFailure).key
+        })
+        repository.read("not json")
+        repository.read("""{"format": "something-else", "version": 1, "exportedAtEpochMillis": 1}""")
+        assertEquals(emptyList(), reported, "someone else's file is no fault")
+
+        repository.read("""{"format": "astroplanner-backup", "version": 1, "exportedAtEpochMillis": "yesterday"}""")
+        repository.read("""{"format": "astroplanner-backup", "version": 2, "exportedAtEpochMillis": 1}""")
+        assertEquals(listOf("backup.read/unreadable", "backup.read/too_new"), reported)
     }
 }

@@ -44,10 +44,12 @@
 <p>When the app crashes or hits an error, it sends a report to <strong>Sentry</strong> (sentry.io) so the problem can be found and fixed. A report contains:</p>
 <ul>
   <li>the error and where in the app it happened;</li>
+  <li>the screens you opened just before it, such as Photometry or an object's details;</li>
   <li>the app version;</li>
-  <li>the phone model and operating system version;</li>
+  <li>the phone model and operating system version, and on Android the version of Google Play services;</li>
   <li>a random installation identifier.</li>
 </ul>
+<p>Errors the app recovers from are reported too, such as a download it couldn't read or an integrity check that failed, at most once each time the app is opened.</p>
 <p>AstroPlanner turns off Sentry's collection of personal data: reports don't include your name, your location or your network address. Development builds send no reports.</p>
 
 <h2>App integrity checks</h2>

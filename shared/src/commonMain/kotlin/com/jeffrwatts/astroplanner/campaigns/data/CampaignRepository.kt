@@ -6,6 +6,8 @@ import com.jeffrwatts.astroplanner.campaigns.data.network.CampaignNetworkDataSou
 import com.jeffrwatts.astroplanner.campaigns.model.Campaign
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignSummary
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.toDomain
@@ -52,6 +54,7 @@ internal class OfflineFirstCampaignRepository(
     private val network: CampaignNetworkDataSource,
     private val dao: CampaignDao,
     private val clock: Clock = Clock.System,
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : CampaignRepository {
 
     override fun observeCampaigns(): Flow<List<CampaignSummary>> = dao.observeCampaigns().map { rows -> rows.map { it.toDomain() } }
@@ -97,7 +100,9 @@ internal class OfflineFirstCampaignRepository(
             RefreshResult.Success(file.campaigns.size)
         }
     } catch (e: Exception) {
-        failureOf(e) ?: throw e
+        val failure = failureOf(e) ?: throw e
+        errors.reportDownloadFailure("feed.campaigns", e)
+        failure
     }
 
     /** The expected failures, as the error the UI shows; null for anything else, which is a bug and rethrown. */

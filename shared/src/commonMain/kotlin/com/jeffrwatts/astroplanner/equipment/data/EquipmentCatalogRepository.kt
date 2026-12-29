@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.equipment.data
 
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
+import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.equipment.data.local.BUNDLED_EQUIPMENT_LIST
@@ -38,6 +41,7 @@ interface EquipmentCatalogRepository {
 internal class DefaultEquipmentCatalogRepository(
     private val network: EquipmentListNetworkDataSource,
     bundledJson: String = BUNDLED_EQUIPMENT_LIST,
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : EquipmentCatalogRepository {
 
     private val catalog = MutableStateFlow(parse(bundledJson))
@@ -59,13 +63,19 @@ internal class DefaultEquipmentCatalogRepository(
         } catch (e: IOException) {
             return RefreshResult.Failure(RefreshError.NETWORK)
         } catch (e: ResponseException) {
+            errors.reportDownloadFailure("feed.equipment", e)
             return RefreshResult.Failure(RefreshError.NETWORK)
         } catch (e: ContentConvertException) {
+            errors.reportDownloadFailure("feed.equipment", e)
             return RefreshResult.Failure(RefreshError.INVALID_DATA)
         } catch (e: SerializationException) {
+            errors.reportDownloadFailure("feed.equipment", e)
             return RefreshResult.Failure(RefreshError.INVALID_DATA)
         }
-        if (list.version != 1) return RefreshResult.Failure(RefreshError.INVALID_DATA)
+        if (list.version != 1) {
+            errors.report(HandledFailure("feed.equipment", "unknown_version", details = mapOf("version" to list.version.toString())))
+            return RefreshResult.Failure(RefreshError.INVALID_DATA)
+        }
         val published = list.toDomain()
         // ISO dates compare as text; an older published copy never replaces a newer bundled one.
         if (published.released >= catalog.value.released) catalog.value = published

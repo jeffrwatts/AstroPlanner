@@ -74,6 +74,28 @@ enum Route: Hashable {
     case campaign(campaignId: Int32)
 }
 
+extension Route {
+    /// A stable name for reports, matching Android's. Catalog ids are kept (they name no one);
+    /// times and search text are not.
+    var screenName: String {
+        switch self {
+        case let .objectDetails(objectId, _): "ObjectDetails \(objectId)"
+        case let .fieldOfView(objectId): "FieldOfView \(objectId)"
+        case .polarAlignment: "Tools/PolarAlignment"
+        case .sites: "Tools/Sites"
+        case .equipment: "Tools/Equipment"
+        case .backup: "Tools/Backup"
+        case .credits: "Tools/Credits"
+        case .addObject: "AddObject"
+        case .jupiter: "Jupiter"
+        case .variableSearch: "Photometry/AddVariable"
+        case .standardFields: "Photometry/AddField"
+        case .campaigns: "Photometry/Campaigns"
+        case let .campaign(campaignId): "Photometry/Campaign \(campaignId)"
+        }
+    }
+}
+
 /// The tab bar and a navigation stack per tab. A tab keeps its place while another is shown;
 /// selecting the tab already shown returns it to its first screen.
 struct RootView: View {
@@ -119,6 +141,8 @@ struct RootView: View {
             .tabItem { Label("Tools", systemImage: "square.grid.2x2.fill") }
             .tag(AppTab.tools)
         }
+        // The screen on top, for the trail of screens that crash and failure reports carry.
+        .onChange(of: topScreen, initial: true) { _, name in CrashReportingKt.recordScreen(name: name) }
         #if DEBUG
         // Debug builds only: `AP_OPEN_OBJECT=m63` in the launch environment opens that object's
         // details (and `AP_OPEN_FIELD_OF_VIEW=1` its field of view), so a screen can be checked
@@ -147,6 +171,17 @@ struct RootView: View {
             }
         }
         #endif
+    }
+
+    /// The shown screen's name in reports, as on Android: the tab's own screen, or the last pushed on it.
+    private var topScreen: String {
+        if let route = path(selected).wrappedValue.last { return route.screenName }
+        switch selected {
+        case .sky: return "Sky"
+        case .photometry: return "Photometry"
+        case .plan: return "Plan"
+        case .tools: return "Tools"
+        }
     }
 
     private func path(_ tab: AppTab) -> Binding<[Route]> {

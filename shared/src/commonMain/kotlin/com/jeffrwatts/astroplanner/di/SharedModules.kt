@@ -1,78 +1,79 @@
 package com.jeffrwatts.astroplanner.di
 
 import com.jeffrwatts.astroplanner.addsite.AddSiteViewModel
-import com.jeffrwatts.astroplanner.site.data.DefaultPlaceLookupRepository
-import com.jeffrwatts.astroplanner.site.data.PlaceLookupRepository
-import com.jeffrwatts.astroplanner.site.data.network.OpenMeteoPointDetailsNetworkDataSource
-import com.jeffrwatts.astroplanner.site.data.network.PointDetailsNetworkDataSource
 import com.jeffrwatts.astroplanner.campaigns.CampaignViewModel
 import com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel
 import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.data.OfflineFirstCampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.data.network.CampaignNetworkDataSource
 import com.jeffrwatts.astroplanner.campaigns.data.network.KtorCampaignNetworkDataSource
+import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.AddPhotometryTargetsViewModel
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
-import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
-import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.OfflineFirstPhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.data.local.PhotometryDao
 import com.jeffrwatts.astroplanner.photometry.data.network.KtorPhotometryNetworkDataSource
-import com.jeffrwatts.astroplanner.photometry.data.network.PhotometryNetworkDataSource
 import com.jeffrwatts.astroplanner.photometry.data.network.KtorPreparationNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.data.network.PhotometryNetworkDataSource
 import com.jeffrwatts.astroplanner.photometry.data.network.PreparationNetworkDataSource
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
+import com.jeffrwatts.astroplanner.site.data.DefaultPlaceLookupRepository
+import com.jeffrwatts.astroplanner.site.data.PlaceLookupRepository
+import com.jeffrwatts.astroplanner.site.data.network.OpenMeteoPointDetailsNetworkDataSource
+import com.jeffrwatts.astroplanner.site.data.network.PointDetailsNetworkDataSource
 import androidx.room.RoomDatabase
-import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
-import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
-import com.jeffrwatts.astroplanner.backup.BackupViewModel
-import com.jeffrwatts.astroplanner.backup.data.DefaultUserDataRepository
-import com.jeffrwatts.astroplanner.backup.data.UserDataRepository
-import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
-import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
-import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentCatalogRepository
-import com.jeffrwatts.astroplanner.equipment.data.EquipmentCatalogRepository
-import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
-import com.jeffrwatts.astroplanner.equipment.data.network.EquipmentListNetworkDataSource
-import com.jeffrwatts.astroplanner.equipment.data.network.KtorEquipmentListNetworkDataSource
-import com.jeffrwatts.astroplanner.plans.data.DefaultObjectPlanRepository
-import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
-import com.jeffrwatts.astroplanner.preferences.data.DefaultObservingPreferencesRepository
-import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
+import com.jeffrwatts.astroplanner.addobject.AddObjectViewModel
 import com.jeffrwatts.astroplanner.alignment.PolarAlignmentViewModel
 import com.jeffrwatts.astroplanner.alignment.data.DefaultPointingRepository
 import com.jeffrwatts.astroplanner.alignment.data.PointingRepository
-import com.jeffrwatts.astroplanner.addobject.AddObjectViewModel
-import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
-import com.jeffrwatts.astroplanner.lookup.data.DefaultObjectLookupRepository
-import com.jeffrwatts.astroplanner.lookup.data.ObjectLookupRepository
-import com.jeffrwatts.astroplanner.lookup.data.network.KtorObjectLookupNetworkDataSource
-import com.jeffrwatts.astroplanner.lookup.data.network.ObjectLookupNetworkDataSource
-import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
-import com.jeffrwatts.astroplanner.skyimage.data.CdnSkyImageSource
+import com.jeffrwatts.astroplanner.backup.BackupViewModel
+import com.jeffrwatts.astroplanner.backup.data.DefaultUserDataRepository
+import com.jeffrwatts.astroplanner.backup.data.UserDataRepository
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
+import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
+import com.jeffrwatts.astroplanner.core.database.buildAstroPlannerDatabase
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import com.jeffrwatts.astroplanner.deepsky.data.DeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.OfflineFirstDeepSkyObjectRepository
 import com.jeffrwatts.astroplanner.deepsky.data.network.DeepSkyObjectNetworkDataSource
 import com.jeffrwatts.astroplanner.deepsky.data.network.KtorDeepSkyObjectNetworkDataSource
+import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentCatalogRepository
+import com.jeffrwatts.astroplanner.equipment.data.DefaultEquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.data.EquipmentCatalogRepository
+import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
+import com.jeffrwatts.astroplanner.equipment.data.network.EquipmentListNetworkDataSource
+import com.jeffrwatts.astroplanner.equipment.data.network.KtorEquipmentListNetworkDataSource
+import com.jeffrwatts.astroplanner.fieldofview.FieldOfViewViewModel
 import com.jeffrwatts.astroplanner.image.data.ObjectImageRepository
 import com.jeffrwatts.astroplanner.image.data.OfflineFirstObjectImageRepository
 import com.jeffrwatts.astroplanner.image.data.network.ImageManifestNetworkDataSource
 import com.jeffrwatts.astroplanner.image.data.network.KtorImageManifestNetworkDataSource
 import com.jeffrwatts.astroplanner.jupiter.ComputeJupiterNightUseCase
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
+import com.jeffrwatts.astroplanner.lookup.data.DefaultObjectLookupRepository
+import com.jeffrwatts.astroplanner.lookup.data.ObjectLookupRepository
+import com.jeffrwatts.astroplanner.lookup.data.network.KtorObjectLookupNetworkDataSource
+import com.jeffrwatts.astroplanner.lookup.data.network.ObjectLookupNetworkDataSource
+import com.jeffrwatts.astroplanner.mylist.MyListViewModel
 import com.jeffrwatts.astroplanner.objectdetails.ComputeObjectNightUseCase
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
-import com.jeffrwatts.astroplanner.mylist.MyListViewModel
 import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
-import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
-import com.jeffrwatts.astroplanner.tools.SitesViewModel
+import com.jeffrwatts.astroplanner.plans.data.DefaultObjectPlanRepository
+import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
+import com.jeffrwatts.astroplanner.preferences.data.DefaultObservingPreferencesRepository
+import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.site.SiteChoiceViewModel
-import com.jeffrwatts.astroplanner.skytonight.ComputeSkyTonightUseCase
-import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
 import com.jeffrwatts.astroplanner.site.data.DefaultSiteRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
+import com.jeffrwatts.astroplanner.skyimage.data.CdnSkyImageSource
+import com.jeffrwatts.astroplanner.skyimage.data.SkyImageSource
+import com.jeffrwatts.astroplanner.skytonight.ComputeSkyTonightUseCase
+import com.jeffrwatts.astroplanner.skytonight.SkyTonightViewModel
+import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
+import com.jeffrwatts.astroplanner.tools.SitesViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -86,6 +87,7 @@ internal expect val platformModule: Module
 
 internal val coreModule = module {
     single { createHttpClient(engine = get()) }
+    single<ErrorReporter> { SentryErrorReporter }
     single<AstroPlannerDatabase> { get<RoomDatabase.Builder<AstroPlannerDatabase>>().buildAstroPlannerDatabase() }
 }
 
@@ -93,18 +95,18 @@ internal val deepSkyModule = module {
     single<DeepSkyObjectNetworkDataSource> { KtorDeepSkyObjectNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().deepSkyObjectDao() }
     single { get<AstroPlannerDatabase>().customObjectDao() }
-    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get(), customDao = get()) }
+    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get(), customDao = get(), errors = get()) }
 }
 
 internal val lookupModule = module {
     single<ObjectLookupNetworkDataSource> { KtorObjectLookupNetworkDataSource(client = get(), appCheck = get()) }
-    single<ObjectLookupRepository> { DefaultObjectLookupRepository(network = get(), errors = SentryErrorReporter) }
+    single<ObjectLookupRepository> { DefaultObjectLookupRepository(network = get(), errors = get()) }
 }
 
 internal val imageModule = module {
     single<ImageManifestNetworkDataSource> { KtorImageManifestNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().objectImageDao() }
-    single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get()) }
+    single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get(), errors = get()) }
 }
 
 internal val jupiterModule = module {
@@ -113,16 +115,16 @@ internal val jupiterModule = module {
 
 internal val siteModule = module {
     single { get<AstroPlannerDatabase>().siteDao() }
-    single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get()) }
+    single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get(), errors = get()) }
     single<PointDetailsNetworkDataSource> { OpenMeteoPointDetailsNetworkDataSource(client = get()) }
-    single<PlaceLookupRepository> { DefaultPlaceLookupRepository(geocoder = get(), network = get()) }
+    single<PlaceLookupRepository> { DefaultPlaceLookupRepository(geocoder = get(), network = get(), errors = get()) }
 }
 
 internal val equipmentModule = module {
     single { get<AstroPlannerDatabase>().equipmentDao() }
     single<EquipmentRepository> { DefaultEquipmentRepository(dao = get()) }
     single<EquipmentListNetworkDataSource> { KtorEquipmentListNetworkDataSource(client = get()) }
-    single<EquipmentCatalogRepository> { DefaultEquipmentCatalogRepository(network = get()) }
+    single<EquipmentCatalogRepository> { DefaultEquipmentCatalogRepository(network = get(), errors = get()) }
 }
 
 internal val preferencesModule = module {
@@ -137,17 +139,17 @@ internal val plansModule = module {
 
 internal val backupModule = module {
     single { get<AstroPlannerDatabase>().userDataDao() }
-    single<UserDataRepository> { DefaultUserDataRepository(dao = get()) }
+    single<UserDataRepository> { DefaultUserDataRepository(dao = get(), errors = get()) }
 }
 
 internal val photometryModule = module {
     single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
     single<PreparationNetworkDataSource> { KtorPreparationNetworkDataSource(client = get(), appCheck = get()) }
-    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get()) }
+    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get(), errors = get()) }
     single<CampaignNetworkDataSource> { KtorCampaignNetworkDataSource(client = get()) }
     single { get<AstroPlannerDatabase>().campaignDao() }
-    single<CampaignRepository> { OfflineFirstCampaignRepository(network = get(), dao = get()) }
+    single<CampaignRepository> { OfflineFirstCampaignRepository(network = get(), dao = get(), errors = get()) }
     factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }
 }
 
@@ -170,7 +172,7 @@ internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
     viewModel { SitesViewModel(sites = get(), preferences = get()) }
     viewModel { SiteChoiceViewModel(sites = get()) }
-    viewModel { BackupViewModel(data = get()) }
+    viewModel { BackupViewModel(data = get(), errors = get()) }
     viewModel { EquipmentViewModel(equipment = get(), catalog = get()) }
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }

@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.site.data
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationResult
 import com.jeffrwatts.astroplanner.site.data.local.ObservingSiteEntity
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -26,11 +29,13 @@ class DefaultSiteRepositoryTest {
     private val dao = FakeSiteDao()
     private val device = FakeDeviceLocation()
     private var now = Instant.parse("2026-12-18T20:00:00Z")
+    private val reported = mutableListOf<Throwable>()
     private val repository = DefaultSiteRepository(
         dao = dao,
         deviceLocation = device,
         clock = object : Clock { override fun now() = now },
         deviceTimeZoneId = { "America/Los_Angeles" },
+        errors = { reported += it },
     )
 
     private val seattle = GeoLocation(47.61, -122.33, 50.0)
@@ -61,6 +66,18 @@ class DefaultSiteRepositoryTest {
 
         assertEquals(LocationRefreshResult.PermissionDenied, repository.refreshDeviceLocation())
         assertEquals(seattle, repository.observeActiveSite().first().location)
+        // Declining is the person's choice, not a fault.
+        assertTrue(reported.isEmpty())
+    }
+
+    @Test
+    fun noPositionIsReportedWithThePlatformsReasonAndNoCoordinates() = runTest {
+        device.result = DeviceLocationResult.Unavailable("play_services_8")
+
+        assertEquals(LocationRefreshResult.Unavailable, repository.refreshDeviceLocation())
+        val failure = assertIs<HandledFailure>(reported.single())
+        assertEquals("site.location/play_services_8", failure.key)
+        assertTrue(failure.details.isEmpty())
     }
 
     @Test
@@ -138,7 +155,7 @@ class DefaultSiteRepositoryTest {
 }
 
 private class FakeDeviceLocation : DeviceLocationDataSource {
-    var result: DeviceLocationResult = DeviceLocationResult.Unavailable
+    var result: DeviceLocationResult = DeviceLocationResult.Unavailable("timeout")
     override suspend fun currentLocation() = result
 }
 

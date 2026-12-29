@@ -1,5 +1,9 @@
 package com.jeffrwatts.astroplanner.photometry.data
 
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
+import com.jeffrwatts.astroplanner.core.crashreporting.downloadFailureReason
+import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.local.AddedTargetEntity
@@ -109,6 +113,7 @@ internal class OfflineFirstPhotometryRepository(
     private val dao: PhotometryDao,
     private val preparation: PreparationNetworkDataSource,
     private val clock: Clock = Clock.System,
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : PhotometryRepository {
 
     private val pending = MutableStateFlow<Map<String, PendingState>>(emptyMap())
@@ -180,8 +185,15 @@ internal class OfflineFirstPhotometryRepository(
             val state = try {
                 if (fetchFile(id, target.kind)) null else afterMissing(id, target.kind)
             } catch (e: Exception) {
-                when (failureOf(e)?.error) {
-                    null -> throw e
+                val error = failureOf(e)?.error ?: throw e
+                downloadFailureReason(e)?.let { reason ->
+                    // A refused preparation request (401 or 403) is App Check turning the phone away.
+                    val refused = e is ResponseException && e.response.status.value in setOf(401, 403) &&
+                        "/v1/prepare/" in e.response.call.request.url.encodedPath
+                    val feature = if (refused) "appcheck.refused" else "photometry.download"
+                    errors.report(HandledFailure(feature, reason, subject = id, cause = e))
+                }
+                when (error) {
                     // Offline or a timeout. A refusal or a bad answer from the service is no lack of
                     // a connection: it stays "being prepared", and an unsent request is sent again.
                     RefreshError.NETWORK -> if (e is IOException) PendingState.WAITING_FOR_CONNECTION else PendingState.PREPARING
@@ -196,8 +208,11 @@ internal class OfflineFirstPhotometryRepository(
 
     /** The bucket has no file for [id] yet: ask once for a variable to be prepared, and say how long it has been. */
     private suspend fun afterMissing(id: String, kind: String): PendingState {
-        // Standard fields are all built ahead of time; there is nothing to ask for.
-        if (kind != KIND_VARIABLE) return PendingState.PREPARING
+        // Standard fields are all built ahead of time; there is nothing to ask for, and a missing one is a fault.
+        if (kind != KIND_VARIABLE) {
+            errors.report(HandledFailure("photometry.field", "file_missing", subject = id))
+            return PendingState.PREPARING
+        }
         if (id in refusedToday) return PendingState.PREPARED_TOMORROW
         if (id !in preparationAskedAt) {
             when (preparation.requestPreparation(id)) {
@@ -209,7 +224,10 @@ internal class OfflineFirstPhotometryRepository(
             }
         }
         val waited = clock.now() - preparationAskedAt.getValue(id)
-        return if (waited >= TAKING_LONGER_AFTER) PendingState.TAKING_LONGER else PendingState.PREPARING
+        if (waited < TAKING_LONGER_AFTER) return PendingState.PREPARING
+        // The backend usually prepares a star in a minute or two; this long suggests a step failed there.
+        errors.report(HandledFailure("photometry.preparation", "slow", subject = id, details = mapOf("waited" to waited.toString())))
+        return PendingState.TAKING_LONGER
     }
 
     override suspend fun remove(id: String) {
@@ -220,12 +238,12 @@ internal class OfflineFirstPhotometryRepository(
         val index = try {
             refreshIndex(maxIndexAge)
         } catch (e: Exception) {
-            failureOf(e) ?: throw e
+            (failureOf(e) ?: throw e).also { errors.reportDownloadFailure("feed.photometry_index", e) }
         }
         val files = try {
             fetchDueFiles()
         } catch (e: Exception) {
-            failureOf(e) ?: throw e
+            (failureOf(e) ?: throw e).also { errors.reportDownloadFailure("feed.photometry_star", e) }
         }
         return index as? RefreshResult.Failure ?: files
     }

@@ -1,0 +1,50 @@
+# Monitoring failures that aren't crashes
+
+Most things that go wrong for someone using the app don't crash it. A published file that no longer
+parses, a service that refuses the app's App Check token, or a site saved without a time zone leaves
+the app running on old or missing data, and nobody hears about it. These failures are reported to
+Sentry alongside crashes, so they can be found and handed to an agent in the same way (see
+[Crash loop](crash-loop.md)).
+
+## How a failure is reported
+
+- A repository that recovers from a failure reports a `HandledFailure` to the `ErrorReporter` it was
+  given (`core/crashreporting`). The failure has a **feature** and a **reason**, both short, stable codes;
+  a **subject** when several things can fail separately (a star's id); and **details** for whoever looks
+  into it.
+- Sentry groups reports by feature and reason, not by stack trace, and tags each with
+  `failure.feature`, `failure.reason` and `failure.subject`. Sentry adds the phone model, OS version and
+  app release itself.
+- Each failure is sent **once per launch**; a repeat only leaves a breadcrumb, which later reports show.
+- **A lost connection is never reported.** Being offline at a dark site is expected; an error status, a
+  file that can't be read or a refused request is not.
+- **No personal data:** no coordinates, site names, search text or file contents. Screen names keep
+  catalog ids (`ObjectDetails m31`), which name no one.
+- Each report also carries the **screens shown before it**: both platforms' navigation calls
+  `recordScreen` with the same names (`Sky`, `Photometry/AddVariable`, `Tools/Backup`).
+- Debug builds have no Sentry DSN, so nothing is sent from them.
+
+## What is reported
+
+| Feature | Reasons | Means |
+|---|---|---|
+| `feed.catalog`, `feed.images`, `feed.equipment`, `feed.campaigns`, `feed.photometry_index`, `feed.photometry_star` | `http_<status>`, `unreadable`, `unknown_version` | A published file is missing or no longer matches what the app reads. Phones keep their cached or built-in copy. |
+| `photometry.download` | `http_<status>`, `unreadable` | A star's file failed to download (subject: the star). |
+| `photometry.preparation` | `slow` | A star still isn't prepared after five minutes, which suggests a backend step failed (subject: the star). |
+| `photometry.field` | `file_missing` | A standard field has no file; fields are all built ahead of time. |
+| `appcheck.token` | Android: the root exception's class; iOS: the error's domain and code | Play Integrity or App Attest gave no token. Android adds the Google Play services version and state. |
+| `appcheck.refused` | `http_401`, `http_403` | The lookup service refused a lookup or a preparation request. |
+| `lookup.service` | `http_<status>`, `unreadable` | The lookup service failed in some other way. |
+| `site.location` | `timeout`, `play_services_<code>`, `core_location_<code>` | No device position. A refused permission isn't reported. |
+| `site.place_search`, `site.place_name`, `site.point_details` | `http_<status>`, `unreadable`, `unexpected`, `unknown_time_zone` | A lookup for adding a site failed, or the time zone service named a zone this phone doesn't know, which would put every time at that site off. |
+| `backup.read` | `unreadable`, `malformed`, `too_new` | A file that says it is an AstroPlanner backup couldn't be used. Any other file is the person's choice, not a fault. |
+| `backup.export`, `backup.restore` | `write_failed`, `database` | Saving or restoring a backup failed. |
+
+Freezes are reported by Sentry itself: Android's "app not responding" and iOS app hangs are on by default.
+
+## Finding them in Sentry
+
+- **Issues**, searched by tag: `failure.feature:appcheck.token`, or `failure.feature:feed.*` for every feed.
+- An issue's **Tags** panel breaks it down by device, OS and release, which shows whether a failure
+  belongs to one kind of phone.
+- An event's **Breadcrumbs** list the screens shown before it.

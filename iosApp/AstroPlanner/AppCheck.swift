@@ -23,10 +23,16 @@ final class FirebaseAppCheckTokens: IosAppCheckTokens {
         return FirebaseAppCheckTokens()
     }
 
-    func fetchToken(onResult: @escaping (String?) -> Void) {
+    func fetchToken(onResult: @escaping (String?, String?, String?) -> Void) {
         // Firebase caches the token until shortly before it expires, so most calls return at once.
-        AppCheck.appCheck().token(forcingRefresh: false) { token, _ in
-            onResult(token?.token)
+        AppCheck.appCheck().token(forcingRefresh: false) { token, error in
+            if let token {
+                onResult(token.token, nil, nil)
+            } else {
+                // The domain and code say which step failed (App Attest, or Firebase's exchange).
+                let nsError = error.map { $0 as NSError }
+                onResult(nil, nsError.map { "\($0.domain) \($0.code)" }, nsError?.localizedDescription)
+            }
         }
     }
 }
