@@ -48,6 +48,7 @@ data class ToolsActions(
     val onOpenEquipment: () -> Unit = {},
     val onOpenCredits: () -> Unit = {},
     val onOpenBackup: () -> Unit = {},
+    val onSendFeedback: () -> Unit = {},
 )
 
 @Composable
@@ -108,6 +109,8 @@ fun ToolsScreen(actions: ToolsActions, appVersion: String) {
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(top = 12.dp),
             )
+            NavigationRow(stringResource(R.string.feedback_title), actions.onSendFeedback)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             NavigationRow(stringResource(R.string.credits_title), actions.onOpenCredits)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val uriHandler = LocalUriHandler.current

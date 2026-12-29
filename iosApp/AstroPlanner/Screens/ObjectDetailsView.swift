@@ -118,7 +118,7 @@ struct ObjectDetailsView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             picture(state)
                             Header(state: state, open: open, onChooseSetup: { viewModel.setEquipment(setupId: $0) }, onPhotometry: setInPhotometry).padding(.horizontal, 16).padding(.vertical, 10)
-                            AboutSection(state: state, open: open).padding(.horizontal, 16).padding(.bottom, 16)
+                            AboutSection(state: state, open: open, reportProblem: { open(.starFeedback(objectId: objectId, openedAtMillis: openedAtMillis)) }).padding(.horizontal, 16).padding(.bottom, 16)
                         }
                     }
                     .frame(width: size.width / 2)
@@ -140,7 +140,7 @@ struct ObjectDetailsView: View {
                         }
                         night(state, chartHeight: 280).padding(.horizontal, 16)
                         Divider().padding(.horizontal, 16).padding(.vertical, 8)
-                        AboutSection(state: state, open: open).padding(.horizontal, 16).padding(.bottom, 16)
+                        AboutSection(state: state, open: open, reportProblem: { open(.starFeedback(objectId: objectId, openedAtMillis: openedAtMillis)) }).padding(.horizontal, 16).padding(.bottom, 16)
                     }
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
@@ -290,6 +290,7 @@ private struct SetupChooser: View {
 private struct AboutSection: View {
     let state: ObjectDetailsUiState
     let open: (Route) -> Void
+    let reportProblem: () -> Void
 
     private func comparisonNote(_ p: PhotometryDetails) -> String? {
         switch p.pending {
@@ -340,6 +341,13 @@ private struct AboutSection: View {
                 let ra = CoordinatesKt.formatRightAscension(hours: c.rightAscensionHours)
                 let dec = CoordinatesKt.formatDeclination(degrees: c.declinationDegrees)
                 fact("Position", "RA \(ra) · Dec \(dec)\(c.isJ2000 ? "" : " (now)")")
+            }
+            // For a photometry target, a problem an expert spots (a comparison star, a predicted time)
+            // goes to triage with what this screen shows.
+            if let p = state.photometry {
+                Button(p.kind == .standardField ? "Report a problem with this field" : "Report a problem with this star", action: reportProblem)
+                    .font(.body)
+                    .frame(minHeight: 44)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

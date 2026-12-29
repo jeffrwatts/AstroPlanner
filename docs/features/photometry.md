@@ -81,6 +81,11 @@ Screens retry only while they show, with `retryWithBackoff` (5 s, 15 s, 30 s, th
 Nothing runs in the background, and one `Mutex` makes passes from the tab and from Object Details
 take turns.
 
+**Reporting a problem.** A target's details end with Report a problem with this star (or field). The
+report goes to Sentry with what the details showed: the chart, its stars, the predicted maxima or
+minima recomputed for the same site and time, and the field of view of the setup chosen for it, so a
+wrong comparison star or prediction can be checked against AAVSO's data (see [Monitoring](../monitoring.md)).
+
 ## On the backend
 
 ![Photometry on the backend](../images/photometry-backend.svg)

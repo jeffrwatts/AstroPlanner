@@ -42,9 +42,28 @@ Sentry alongside crashes, so they can be found and handed to an agent in the sam
 
 Freezes are reported by Sentry itself: Android's "app not responding" and iOS app hangs are on by default.
 
+## Feedback
+
+People can also tell us what looks wrong: **Tools › Send feedback**, or **Report a problem with this
+star** (or field) on a photometry target's details. `FeedbackViewModel` sends the text through
+`FeedbackRepository` (`SentryFeedbackRepository`) as a Sentry event of its own:
+
+- tagged `feedback.about` (`general` or `photometry_star`) and `feedback.subject` (the target's id);
+- with the text as the `message` extra and as Sentry user feedback, and the title
+  `Feedback (mpuma): <first line>`;
+- grouped one issue per message, so each can open its own GitHub issue;
+- with context extras: `shownTime`, `site.kind` and `site.timeZone`, never the site's position or name;
+  for a photometry target also `star.*` (AUID, type, range, period, ephemeris, chart, comparison stars,
+  state), `night` and `star.events` (the predicted maxima or minima shown, recomputed for the same site
+  and time), and `setup.fieldOfView` when a setup is chosen for it;
+- with the screens shown before, like every report.
+
+The screen lists what is sent before the person sends it. Development builds send nothing and say so.
+
 ## Finding them in Sentry
 
-- **Issues**, searched by tag: `failure.feature:appcheck.token`, or `failure.feature:feed.*` for every feed.
+- **Issues**, searched by tag: `failure.feature:appcheck.token`, `failure.feature:feed.*` for every feed,
+  or `feedback.about:*` for feedback.
 - An issue's **Tags** panel breaks it down by device, OS and release, which shows whether a failure
   belongs to one kind of phone.
 - An event's **Breadcrumbs** list the screens shown before it.
