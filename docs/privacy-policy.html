@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AstroPlanner privacy policy</title>
+<style>
+  body { font: 18px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 42rem; margin: 0 auto; padding: 1.5rem; color: #111; background: #fff; }
+  h1 { font-size: 1.8rem; line-height: 1.25; }
+  h2 { font-size: 1.3rem; margin-top: 2rem; }
+  a { color: #0645ad; }
+  .updated { color: #444; }
+  @media (prefers-color-scheme: dark) { body { color: #eee; background: #111; } a { color: #8ab4f8; } .updated { color: #bbb; } }
+</style>
+</head>
+<body>
+<h1>AstroPlanner privacy policy</h1>
+<p class="updated"><em>Last updated: 28 December 2026</em></p>
+
+<p>AstroPlanner is a free astronomy planning app for Android and iOS. It has no accounts, no ads and no analytics, and it doesn't sell or share personal data. This page explains what leaves your phone, and why.</p>
+
+<h2>Your location</h2>
+<p>AstroPlanner uses your location to work out where objects are in your sky: their altitude, direction, and rise and set times. <strong>These calculations happen on your phone.</strong> Your location is not sent to AstroPlanner's servers.</p>
+<p>Location access is optional: you can instead choose or add an observing site by hand.</p>
+<p>When you <strong>add a site from the map</strong>, the point you pick is sent to:</p>
+<ul>
+  <li><strong>Open-Meteo</strong> (<a href="https://open-meteo.com/en/terms">open-meteo.com</a>), once, to look up its elevation and time zone. Open-Meteo says it keeps web-server logs, which can contain the coordinates, for up to 90 days, for troubleshooting, and shares them with no one.</li>
+  <li>your phone's map and place-search service, which shows the map and suggests a place name: <strong>Google Maps</strong> on Android, <strong>Apple Maps</strong> on iOS.</li>
+</ul>
+<p>These requests are made only while you add a site, and each service handles them under its own privacy policy.</p>
+
+<h2>What you look up</h2>
+<ul>
+  <li><strong>Object lookups.</strong> When you search for an object that isn't in the built-in catalog, the name you typed is sent to AstroPlanner's lookup service, which finds the object in public astronomy catalogs (OpenNGC, SIMBAD, NED).</li>
+  <li><strong>Variable stars.</strong> When you add a variable star that no one has added before, its catalog number is sent to the same service, which prepares the star's chart.</li>
+</ul>
+<p>These requests contain the object's name or number, not your identity or location. The service keeps standard request logs (including the network address the request came from) for up to 30 days, to keep it running and to stop abuse.</p>
+
+<h2>Pictures and catalogs</h2>
+<p>The app downloads sky survey images, catalogs, the variable star list and AAVSO campaign information from AstroPlanner's public storage, and object photographs from Cloudinary (an image host). These are plain file downloads, with nothing about you added to them.</p>
+<p>Links to AstroBin, AAVSO and the sources listed under Credits open in your browser, under those sites' own policies.</p>
+
+<h2>Crash reports</h2>
+<p>When the app crashes or hits an error, it sends a report to <strong>Sentry</strong> (sentry.io) so the problem can be found and fixed. A report contains:</p>
+<ul>
+  <li>the error and where in the app it happened;</li>
+  <li>the app version;</li>
+  <li>the phone model and operating system version;</li>
+  <li>a random installation identifier.</li>
+</ul>
+<p>AstroPlanner turns off Sentry's collection of personal data: reports don't include your name, your location or your network address. Development builds send no reports.</p>
+
+<h2>App integrity checks</h2>
+<p>To make sure requests to its lookup service come from the real app, AstroPlanner uses <strong>Firebase App Check</strong>: on Android with Google Play Integrity, on iOS with Apple App Attest. These send a check of the app and device to Google or Apple. They don't identify you.</p>
+
+<h2>What stays on your phone</h2>
+<p>All of this is kept only in the app's storage on your phone: your observing sites, your equipment, your Plan with its framings, the objects you saved, your photometry targets and your preferences. It isn't sent to AstroPlanner's servers, and it's deleted when you uninstall the app.</p>
+
+<h2>Backups</h2>
+<p><strong>Tools › Back up and restore</strong> saves that data as a file, through your phone's own save dialog. The file goes only where you choose to save it, such as your phone's storage, Google Drive or iCloud Drive; AstroPlanner never sends it anywhere. Restoring reads a file you pick.</p>
+
+<h2>Children</h2>
+<p>AstroPlanner is not directed at children under 13 and doesn't knowingly collect their personal data.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be published here with a new date.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy: <a href="mailto:islandskiesappstore@gmail.com">islandskiesappstore@gmail.com</a>, or open an issue at <a href="https://github.com/jeffrwatts/AstroPlanner/issues">github.com/jeffrwatts/AstroPlanner/issues</a>.</p>
+</body>
+</html>

@@ -1,24 +1,56 @@
+import Shared
 import SwiftUI
 
-/// Where the app's data and pictures come from, with the credit each source asks for.
+/// Where the app's data, pictures and code come from, with the credit each source asks for (#156).
+/// The list itself is shared with Android (`CREDITS` in the shared module).
 struct CreditsView: View {
+    private let sections: [CreditSection] = CreditsKt.CREDITS
+
     var body: some View {
         List {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Places").font(.headline)
-                Text("Site elevation and time zone: Open-Meteo.com (CC BY 4.0). Place names and search: Apple Maps.")
-                    .font(.body).foregroundStyle(.secondary)
+            ForEach(sections, id: \.title) { section in
+                Section(section.title) {
+                    ForEach(section.credits, id: \.name) { credit in
+                        CreditRow(credit: credit)
+                    }
+                }
             }
-            .padding(.vertical, 4)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Sky images").font(.headline)
-                Text(skyImagesCredit).font(.body).foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 4)
         }
         .navigationTitle("Credits")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-private let skyImagesCredit = "Sky images (the field-of-view preview, and the pictures of objects without a photo) are from the Digitized Sky Survey. The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. The images of these surveys are based on photographic data obtained using the Oschin Schmidt Telescope on Palomar Mountain and the UK Schmidt Telescope. The plates were processed into the present compressed digital form with the permission of these institutions. Plate copyrights: POSS-I © AURA; POSS-II © California Institute of Technology; southern second-epoch survey © Anglo-Australian Observatory Board; UK Schmidt © STFC/ROE. DSS data and derived products are licensed CC BY-NC-SA 4.0; the images shown here are offered under the same licence, for non-commercial use. Cut-outs made with hips2fits, a service provided by CDS, Strasbourg."
+/// A source; with a link, the whole row opens it in the browser.
+private struct CreditRow: View {
+    let credit: Credit
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if let link = credit.url, let url = URL(string: link) {
+            Button { openURL(url) } label: {
+                HStack {
+                    details
+                    Spacer(minLength: 12)
+                    Image(systemName: "arrow.up.right.square").foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the source's page")
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(credit.name).font(.headline)
+            Text(credit.provides).font(.body).foregroundStyle(.secondary)
+            if let licence = credit.licence {
+                Text("Licence: \(licence)").font(.body)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}

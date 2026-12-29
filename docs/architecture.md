@@ -44,7 +44,7 @@ death. Tapping the selected tab again pops its stack to the first screen.
 | `AddObjectKey(query, timeEpochMillis)` | Looking up a name outside the catalog and saving it (ADR 0024) |
 | `SitesKey` | The device location, saved sites and the minimum altitude (from Tools, or from a screen that needs a position) |
 | `EquipmentKey` | Equipment setups (from Tools) |
-| `CreditsKey` | Data and picture credits (from Tools) |
+| `CreditsKey` | Credits for data, pictures, astronomy code and open-source libraries, from the shared `CREDITS` list (from Tools) |
 | `BackupKey` | Back up and restore the user's data (from Tools) |
 
 Each entry gets its own `ViewModelStore`, so a screen's ViewModel is cleared when the screen is

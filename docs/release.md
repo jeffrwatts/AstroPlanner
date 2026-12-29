@@ -95,6 +95,33 @@ Repository **Settings → Environments → New environment** → `play-internal`
 The upload keystore is the one already registered for this Play listing. With Play App Signing,
 it is the upload key; Google holds the app signing key.
 
+## Play Console: app content
+
+Play Console's **App content** pages, needed before a closed testing release. The answers below
+follow what the code does. Keep them in step with [the privacy policy](privacy-policy.html) when a
+feature starts sending something new.
+
+- **Privacy policy:** <https://jeffrwatts.github.io/AstroPlanner/privacy-policy> (`docs/privacy-policy.html`, served by GitHub Pages from `docs/` on `main`; `docs/.nojekyll` serves the files as they are). The same link is under Tools › About in the app.
+- **App access:** all functionality is available without special access (no login).
+- **Ads:** no ads.
+- **Content rating:** a reference app (astronomy); no violence, sexuality, gambling or user-generated content.
+- **Target audience:** 18 and over. Not designed for children.
+
+### Data safety
+
+- **Does the app collect or share user data?** Yes, collected. None of it is shared: every recipient below is a service provider acting for the app.
+- **Encrypted in transit?** Yes: every request uses HTTPS.
+- **Can users request deletion?** No account exists, so nothing is linked to a person. Uninstalling removes the data on the phone.
+
+| Data type | Collected | Why | Optional | Notes |
+|---|---|---|---|---|
+| Location → Precise location | Yes (not ephemeral: Open-Meteo keeps request logs up to 90 days) | App functionality | Yes | Only a point picked on the map when adding a site, sent once to Open-Meteo for elevation and time zone. The device location used for altitudes never leaves the phone. |
+| App activity → In-app search history | Yes | App functionality | Yes | Object names typed into an online lookup, and star numbers asked to be prepared, sent to the lookup service. |
+| App info and performance → Crash logs, Diagnostics | Yes | App functionality (crash fixing) | No | Sentry, with `sendDefaultPii = false`. |
+| Device or other IDs | Yes | App functionality, fraud prevention | No | Sentry's random installation ID; Firebase App Check attestation (Play Integrity). |
+
+Not collected: the backup file (Tools › Back up and restore) is written only where the user saves it through the system dialog, and the app never sends it anywhere, so it is not user data leaving the app under Play's definition.
+
 ## Building a release locally
 
 Release builds read signing settings from environment variables and are unsigned when those are
