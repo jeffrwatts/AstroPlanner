@@ -41,9 +41,10 @@ internal class FusedDeviceLocationDataSource(private val context: Context) : Dev
         } catch (e: SecurityException) {
             return DeviceLocationResult.PermissionDenied
         } catch (e: ApiException) {
-            return DeviceLocationResult.Unavailable
+            return DeviceLocationResult.Unavailable("play_services_${e.statusCode}")
         }
-        location ?: return DeviceLocationResult.Unavailable
+        // No fix within the request's duration.
+        location ?: return DeviceLocationResult.Unavailable("timeout")
         val elevation = if (location.hasAltitude()) location.altitude else 0.0
         val accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else null
         return DeviceLocationResult.Fix(GeoLocation(location.latitude, location.longitude, elevation), accuracy)

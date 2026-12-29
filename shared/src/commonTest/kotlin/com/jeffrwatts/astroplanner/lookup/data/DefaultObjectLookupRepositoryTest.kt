@@ -2,6 +2,8 @@ package com.jeffrwatts.astroplanner.lookup.data
 
 import com.jeffrwatts.astroplanner.core.appcheck.AppCheckTokenSource
 import com.jeffrwatts.astroplanner.core.appcheck.NoAppCheckTokenSource
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.lookup.data.network.KtorObjectLookupNetworkDataSource
@@ -32,6 +34,7 @@ class DefaultObjectLookupRepositoryTest {
         status: HttpStatusCode = HttpStatusCode.OK,
         body: String = FOUND,
         appCheck: AppCheckTokenSource = NoAppCheckTokenSource,
+        errors: ErrorReporter = ErrorReporter { },
     ) = DefaultObjectLookupRepository(
         KtorObjectLookupNetworkDataSource(
             createHttpClient(
@@ -47,6 +50,7 @@ class DefaultObjectLookupRepositoryTest {
             baseUrl = "https://lookup.test",
             installId = "3f1c2a9e-8b7d-4c6a-9e2f-1a2b3c4d5e6f",
         ),
+        errors = errors,
     )
 
     @Test
@@ -96,6 +100,17 @@ class DefaultObjectLookupRepositoryTest {
         assertEquals(LookupResult.Unavailable, repository(HttpStatusCode.ServiceUnavailable, """{"status":"unavailable"}""").lookUp("x"))
         assertEquals(LookupResult.Unavailable, repository(HttpStatusCode.Forbidden, "<html/>").lookUp("x"))
         assertEquals(LookupResult.Unavailable, repository(body = "not json").lookUp("x"))
+    }
+
+    @Test
+    fun refusalsAreReportedAsAppCheckAndOtherServiceFailuresAsTheService() = runTest {
+        val reported = mutableListOf<String>()
+        val errors = ErrorReporter { reported += (it as HandledFailure).key }
+        repository(HttpStatusCode.Unauthorized, "", errors = errors).lookUp("x")
+        repository(HttpStatusCode.ServiceUnavailable, """{"status":"unavailable"}""", errors = errors).lookUp("x")
+        repository(body = "not json", errors = errors).lookUp("x")
+        repository(HttpStatusCode.NotFound, """{"status":"not_found"}""", errors = errors).lookUp("x")
+        assertEquals(listOf("appcheck.refused/http_401", "lookup.service/http_503", "lookup.service/unreadable"), reported)
     }
 
     @Test

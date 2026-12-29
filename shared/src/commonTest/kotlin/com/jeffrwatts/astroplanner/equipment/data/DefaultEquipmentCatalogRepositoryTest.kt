@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.equipment.data
 
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.equipment.data.local.BUNDLED_EQUIPMENT_LIST
@@ -9,6 +10,7 @@ import com.jeffrwatts.astroplanner.equipment.data.network.NetworkTelescope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
+import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -110,5 +112,27 @@ class DefaultEquipmentCatalogRepositoryTest {
 
         assertEquals(RefreshResult.Failure(RefreshError.INVALID_DATA), repository.refresh())
         assertEquals("Celestron C8", repository.observeCatalog().first().telescopes.single().name)
+    }
+
+    @Test
+    fun anUnreadableListIsReportedButBeingOfflineIsNot() = runTest {
+        val reported = mutableListOf<Throwable>()
+        val offline = DefaultEquipmentCatalogRepository(FakeNetwork { throw IOException("offline") }, bundled, errors = { reported += it })
+        offline.refresh()
+        assertTrue(reported.isEmpty())
+
+        val broken = DefaultEquipmentCatalogRepository(FakeNetwork { throw SerializationException("bad") }, bundled, errors = { reported += it })
+        assertEquals(RefreshResult.Failure(RefreshError.INVALID_DATA), broken.refresh())
+        val failure = assertIs<HandledFailure>(reported.single())
+        assertEquals("feed.equipment/unreadable", failure.key)
+    }
+
+    @Test
+    fun anUnknownFormatVersionIsReported() = runTest {
+        val reported = mutableListOf<Throwable>()
+        DefaultEquipmentCatalogRepository(FakeNetwork { published("2027-01-01", version = 2) }, bundled, errors = { reported += it }).refresh()
+        val failure = assertIs<HandledFailure>(reported.single())
+        assertEquals("feed.equipment/unknown_version", failure.key)
+        assertEquals("2", failure.details["version"])
     }
 }

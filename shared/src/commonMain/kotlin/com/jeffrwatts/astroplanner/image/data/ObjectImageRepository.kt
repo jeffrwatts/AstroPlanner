@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.image.data
 
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageDao
@@ -33,6 +35,7 @@ interface ObjectImageRepository {
 internal class OfflineFirstObjectImageRepository(
     private val network: ImageManifestNetworkDataSource,
     private val dao: ObjectImageDao,
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : ObjectImageRepository {
 
     override fun observeImageUrls(): Flow<Map<String, String>> =
@@ -47,10 +50,13 @@ internal class OfflineFirstObjectImageRepository(
         } catch (e: IOException) {
             return RefreshResult.Failure(RefreshError.NETWORK)
         } catch (e: ResponseException) {
+            errors.reportDownloadFailure("feed.images", e)
             return RefreshResult.Failure(RefreshError.NETWORK)
         } catch (e: ContentConvertException) {
+            errors.reportDownloadFailure("feed.images", e)
             return RefreshResult.Failure(RefreshError.INVALID_DATA)
         } catch (e: SerializationException) {
+            errors.reportDownloadFailure("feed.images", e)
             return RefreshResult.Failure(RefreshError.INVALID_DATA)
         }
         val entities = choosePhotos(images).map { (id, photo) ->

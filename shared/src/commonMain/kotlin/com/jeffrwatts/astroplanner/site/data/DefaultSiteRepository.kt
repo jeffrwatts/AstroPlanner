@@ -1,9 +1,11 @@
 package com.jeffrwatts.astroplanner.site.data
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
+import com.jeffrwatts.astroplanner.core.database.newRecordId
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationResult
-import com.jeffrwatts.astroplanner.core.database.newRecordId
 import com.jeffrwatts.astroplanner.site.data.local.ObservingSiteEntity
 import com.jeffrwatts.astroplanner.site.data.local.SiteDao
 import com.jeffrwatts.astroplanner.site.data.local.SiteSettingsEntity
@@ -36,6 +38,7 @@ internal class DefaultSiteRepository(
     private val deviceLocation: DeviceLocationDataSource,
     private val clock: Clock = Clock.System,
     private val deviceTimeZoneId: () -> String = { TimeZone.currentSystemDefault().id },
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : SiteRepository {
 
     override fun observeSavedSites(): Flow<List<ObservingSite>> =
@@ -93,7 +96,10 @@ internal class DefaultSiteRepository(
                 }
             }
             DeviceLocationResult.PermissionDenied -> LocationRefreshResult.PermissionDenied
-            DeviceLocationResult.Unavailable -> LocationRefreshResult.Unavailable
+            is DeviceLocationResult.Unavailable -> {
+                errors.report(HandledFailure("site.location", result.reason))
+                LocationRefreshResult.Unavailable
+            }
         }
 }
 

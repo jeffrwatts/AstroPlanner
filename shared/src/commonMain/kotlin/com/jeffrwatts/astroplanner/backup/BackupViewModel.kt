@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.backup
 
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.sqlite.SQLiteException
@@ -41,7 +43,10 @@ sealed interface BackupMessage {
 
 enum class ExportOutcome { SAVED, CANCELLED, FAILED }
 
-class BackupViewModel internal constructor(private val data: UserDataRepository) : ViewModel() {
+class BackupViewModel internal constructor(
+    private val data: UserDataRepository,
+    private val errors: ErrorReporter = ErrorReporter { },
+) : ViewModel() {
 
     private val state = MutableStateFlow(BackupUiState())
     val uiState: StateFlow<BackupUiState> = state.asStateFlow()
@@ -58,6 +63,7 @@ class BackupViewModel internal constructor(private val data: UserDataRepository)
     /** Ignored when no export is waiting, so a platform that reports twice cannot undo the first report. */
     fun exportFinished(outcome: ExportOutcome) {
         val counts = state.value.export?.counts ?: return
+        if (outcome == ExportOutcome.FAILED) errors.report(HandledFailure("backup.export", "write_failed"))
         state.update {
             it.copy(
                 export = null,
@@ -90,6 +96,7 @@ class BackupViewModel internal constructor(private val data: UserDataRepository)
             val message = try {
                 BackupMessage.Restored(data.restore(backup, mode), mode)
             } catch (e: SQLiteException) {
+                errors.report(HandledFailure("backup.restore", "database", details = mapOf("mode" to mode.name), cause = e))
                 BackupMessage.RestoreFailed
             }
             state.update { it.copy(working = false, message = message) }

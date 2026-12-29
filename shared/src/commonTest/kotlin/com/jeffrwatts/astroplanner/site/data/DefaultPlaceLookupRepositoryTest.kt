@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.site.data
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import com.jeffrwatts.astroplanner.site.data.device.GeocoderDataSource
 import com.jeffrwatts.astroplanner.site.data.network.OpenMeteoPointDetailsNetworkDataSource
@@ -76,5 +77,24 @@ class DefaultPlaceLookupRepositoryTest {
         val place = PlaceSuggestion("Mauna Kea", "Hawaii, United States", maunaKea)
         assertEquals(listOf(place), DefaultPlaceLookupRepository(FakeGeocoder(results = listOf(place)), network("{}")).search(" mauna ", null))
         assertEquals(emptyList(), DefaultPlaceLookupRepository(FakeGeocoder(fail = true), network("{}")).search("mauna", null))
+    }
+
+    @Test
+    fun serviceFailuresAndUnknownTimeZonesAreReportedButBeingOfflineIsNot() = runTest {
+        val reported = mutableListOf<Throwable>()
+        DefaultPlaceLookupRepository(FakeGeocoder(fail = true), network("", HttpStatusCode.ServiceUnavailable), errors = { reported += it })
+            .describe(maunaKea)
+        assertEquals(listOf("site.point_details/http_503"), reported.map { (it as HandledFailure).key })
+
+        reported.clear()
+        val newZone = DefaultPlaceLookupRepository(
+            FakeGeocoder(),
+            network("""{"timezone":"Mars/Olympus_Mons","elevation":4196.0}"""),
+            errors = { reported += it },
+        ).describe(maunaKea)
+        assertEquals(null, newZone.timeZoneId)
+        val failure = reported.single() as HandledFailure
+        assertEquals("site.point_details/unknown_time_zone", failure.key)
+        assertEquals("Mars/Olympus_Mons", failure.details["timeZone"])
     }
 }

@@ -1,6 +1,9 @@
 package com.jeffrwatts.astroplanner.site.data
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
+import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.site.data.device.GeocoderDataSource
 import com.jeffrwatts.astroplanner.site.data.network.PointDetailsNetworkDataSource
 import com.jeffrwatts.astroplanner.site.model.PlaceSuggestion
@@ -24,27 +27,35 @@ interface PlaceLookupRepository {
 internal class DefaultPlaceLookupRepository(
     private val geocoder: GeocoderDataSource,
     private val network: PointDetailsNetworkDataSource,
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : PlaceLookupRepository {
 
     override suspend fun search(query: String, near: GeoLocation?): List<PlaceSuggestion> =
-        orNull { geocoder.search(query.trim(), near) }.orEmpty()
+        orNull("site.place_search") { geocoder.search(query.trim(), near) }.orEmpty()
 
     override suspend fun describe(location: GeoLocation): PointDetails = coroutineScope {
-        val name = async { orNull { geocoder.placeName(location) }?.trim()?.ifEmpty { null } }
-        val details = async { orNull { network.fetchDetails(location.latitudeDegrees, location.longitudeDegrees) } }
+        val name = async { orNull("site.place_name") { geocoder.placeName(location) }?.trim()?.ifEmpty { null } }
+        val details = async { orNull("site.point_details") { network.fetchDetails(location.latitudeDegrees, location.longitudeDegrees) } }
+        val timeZone = details.await()?.timezone
+        // A zone this phone doesn't know (older time zone data than the service's) leaves every time on the site wrong.
+        if (timeZone != null && !isValidTimeZoneId(timeZone)) {
+            errors.report(HandledFailure("site.point_details", "unknown_time_zone", details = mapOf("timeZone" to timeZone)))
+        }
         PointDetails(
             name = name.await(),
             elevationMeters = details.await()?.elevation?.takeIf { it.isFinite() },
-            timeZoneId = details.await()?.timezone?.takeIf { isValidTimeZoneId(it) },
+            timeZoneId = timeZone?.takeIf { isValidTimeZoneId(it) },
         )
     }
 
-    // Any failure (offline, service refused, bad data) leaves the value for the user to type.
-    private inline fun <T> orNull(block: () -> T): T? = try {
+    // Any failure (offline, service refused, bad data) leaves the value for the user to type. All
+    // but a lost connection are reported: the coordinates are not, only what went wrong.
+    private inline fun <T> orNull(feature: String, block: () -> T): T? = try {
         block()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        errors.reportDownloadFailure(feature, e)
         null
     }
 }

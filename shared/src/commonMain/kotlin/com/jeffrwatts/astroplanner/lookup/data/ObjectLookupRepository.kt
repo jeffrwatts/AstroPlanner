@@ -1,9 +1,10 @@
 package com.jeffrwatts.astroplanner.lookup.data
 
 import com.jeffrwatts.astroplanner.astro.Constellations
-import com.jeffrwatts.astroplanner.deepsky.model.IauConstellations
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.deepsky.data.objectTypeOf
+import com.jeffrwatts.astroplanner.deepsky.model.IauConstellations
 import com.jeffrwatts.astroplanner.lookup.data.network.NetworkResolvedObject
 import com.jeffrwatts.astroplanner.lookup.data.network.ObjectLookupNetworkDataSource
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
@@ -47,7 +48,12 @@ internal class DefaultObjectLookupRepository(
                 HttpStatusCode.NotFound -> LookupResult.NotFound
                 HttpStatusCode.BadRequest -> LookupResult.InvalidName
                 HttpStatusCode.TooManyRequests -> LookupResult.TooManyLookups
-                else -> LookupResult.Unavailable
+                else -> {
+                    // 401 or 403: the service refused the app's App Check token, or got none.
+                    val feature = if (e.response.status.value in REFUSED) "appcheck.refused" else "lookup.service"
+                    errors.report(HandledFailure(feature, "http_${e.response.status.value}", details = mapOf("service" to "lookup"), cause = e))
+                    LookupResult.Unavailable
+                }
             }
         } catch (e: HttpRequestTimeoutException) {
             errors.report(e)
@@ -59,8 +65,10 @@ internal class DefaultObjectLookupRepository(
             errors.report(e)
             LookupResult.Offline
         } catch (e: ContentConvertException) {
+            errors.report(HandledFailure("lookup.service", "unreadable", cause = e))
             LookupResult.Unavailable
         } catch (e: SerializationException) {
+            errors.report(HandledFailure("lookup.service", "unreadable", cause = e))
             LookupResult.Unavailable
         }
     }
@@ -79,6 +87,9 @@ internal class DefaultObjectLookupRepository(
     private companion object {
         /** The service's limit (AstroPlannerBackend ADR 0003). */
         const val MAX_NAME_LENGTH = 64
+
+        /** What the service answers when App Check turns a request away. */
+        val REFUSED = setOf(401, 403)
     }
 }
 

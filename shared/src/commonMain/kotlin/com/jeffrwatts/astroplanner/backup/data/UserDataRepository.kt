@@ -3,6 +3,8 @@ package com.jeffrwatts.astroplanner.backup.data
 import com.jeffrwatts.astroplanner.backup.data.local.SelectionRow
 import com.jeffrwatts.astroplanner.backup.data.local.UserDataDao
 import com.jeffrwatts.astroplanner.backup.data.local.UserDataRows
+import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
+import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSetupEntity
 import com.jeffrwatts.astroplanner.photometry.data.local.AddedTargetEntity
@@ -73,6 +75,7 @@ internal class DefaultUserDataRepository(
     private val dao: UserDataDao,
     private val clock: Clock = Clock.System,
     private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
+    private val errors: ErrorReporter = ErrorReporter { },
 ) : UserDataRepository {
 
     private val json = Json {
@@ -90,17 +93,27 @@ internal class DefaultUserDataRepository(
     }
 
     override fun read(text: String): BackupReadResult {
+        // Picking some other file is no fault; one that says it is a backup and can't be read is.
+        val claimsToBeBackup = BackupFile.FORMAT in text
         val file = try {
             json.decodeFromString(BackupFile.serializer(), text)
         } catch (e: SerializationException) {
+            if (claimsToBeBackup) errors.report(HandledFailure("backup.read", "unreadable", cause = e))
             return BackupReadResult.NotABackup
         } catch (e: IllegalArgumentException) {
+            if (claimsToBeBackup) errors.report(HandledFailure("backup.read", "unreadable", cause = e))
             return BackupReadResult.NotABackup
         }
         return when {
             file.format != BackupFile.FORMAT -> BackupReadResult.NotABackup
-            file.version > BackupFile.VERSION -> BackupReadResult.TooNew
-            !file.isWellFormed() -> BackupReadResult.NotABackup
+            file.version > BackupFile.VERSION -> {
+                errors.report(HandledFailure("backup.read", "too_new", details = mapOf("version" to file.version.toString())))
+                BackupReadResult.TooNew
+            }
+            !file.isWellFormed() -> {
+                errors.report(HandledFailure("backup.read", "malformed"))
+                BackupReadResult.NotABackup
+            }
             else -> BackupReadResult.Valid(ReadBackup(file))
         }
     }

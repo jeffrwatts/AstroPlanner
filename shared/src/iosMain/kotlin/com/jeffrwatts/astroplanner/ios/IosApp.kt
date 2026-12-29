@@ -22,7 +22,7 @@ fun startAstroPlanner(sentryDsn: String, environment: String, release: String, a
         // the platform module's NoAppCheckTokenSource stays: requests go out without a token.
         appCheckTokens?.let { tokens ->
             allowOverride(true)
-            modules(module { single<AppCheckTokenSource> { IosAppCheckTokenSource(tokens) } })
+            modules(module { single<AppCheckTokenSource> { IosAppCheckTokenSource(tokens, errors = get()) } })
         }
     }
 }

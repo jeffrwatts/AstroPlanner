@@ -4,8 +4,8 @@ import com.jeffrwatts.astroplanner.android.photometry.AddFrom
 import com.jeffrwatts.astroplanner.android.photometry.AddPhotometryTargetsRoute
 import com.jeffrwatts.astroplanner.android.photometry.CampaignRoute
 import com.jeffrwatts.astroplanner.android.photometry.CampaignsRoute
-import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.android.photometry.PhotometryRoute
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import kotlin.time.Clock
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +40,7 @@ import com.jeffrwatts.astroplanner.android.fieldofview.FieldOfViewRoute
 import com.jeffrwatts.astroplanner.android.jupiter.JupiterRoute
 import com.jeffrwatts.astroplanner.android.mylist.MyListRoute
 import com.jeffrwatts.astroplanner.android.objectdetails.ObjectDetailsRoute
+import com.jeffrwatts.astroplanner.android.skytonight.SkyTonightRoute
 import com.jeffrwatts.astroplanner.android.tools.BackupRoute
 import com.jeffrwatts.astroplanner.android.tools.CreditsScreen
 import com.jeffrwatts.astroplanner.android.tools.EquipmentRoute
@@ -46,7 +48,7 @@ import com.jeffrwatts.astroplanner.android.tools.SitesRoute
 import com.jeffrwatts.astroplanner.android.tools.ToolsActions
 import com.jeffrwatts.astroplanner.android.tools.ToolsIcon
 import com.jeffrwatts.astroplanner.android.tools.ToolsRoute
-import com.jeffrwatts.astroplanner.android.skytonight.SkyTonightRoute
+import com.jeffrwatts.astroplanner.core.crashreporting.recordScreen
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -169,6 +171,10 @@ fun AstroPlannerNavigation() {
     val shown = entries.getValue(TopLevel.SKY) +
         if (selected == TopLevel.SKY) emptyList() else entries.getValue(selected)
 
+    // The screen on top, for the trail of screens that crash and failure reports carry.
+    val top = stacks.getValue(selected).lastOrNull()
+    LaunchedEffect(top) { top?.let { recordScreen(screenName(it)) } }
+
     // A side rail once the window is wide, as in a phone's landscape, where a bottom bar would take a
     // quarter of the height; the bar otherwise.
     val wide = LocalConfiguration.current.screenWidthDp >= RAIL_MIN_WIDTH_DP
@@ -198,6 +204,32 @@ fun AstroPlannerNavigation() {
 }
 
 private const val RAIL_MIN_WIDTH_DP = 600
+
+/**
+ * A stable name for each screen in reports. Spelled out, since release builds shorten class names.
+ * Catalog ids are kept (they name no one); times and search text are not.
+ */
+internal fun screenName(key: NavKey): String = when (key) {
+    SkyTonightKey -> "Sky"
+    MyListKey -> "Plan"
+    PhotometryKey -> "Photometry"
+    VariableSearchKey -> "Photometry/AddVariable"
+    StandardFieldsKey -> "Photometry/AddField"
+    CampaignsKey -> "Photometry/Campaigns"
+    is CampaignKey -> "Photometry/Campaign ${key.campaignId}"
+    ToolsKey -> "Tools"
+    SitesKey -> "Tools/Sites"
+    EquipmentKey -> "Tools/Equipment"
+    CreditsKey -> "Tools/Credits"
+    BackupKey -> "Tools/Backup"
+    AddSiteKey -> "AddSite"
+    PolarAlignmentKey -> "Tools/PolarAlignment"
+    is ObjectDetailsKey -> "ObjectDetails ${key.objectId}"
+    is AddObjectKey -> "AddObject"
+    is FieldOfViewKey -> "FieldOfView ${key.objectId}"
+    is JupiterKey -> "Jupiter"
+    else -> "Other"
+}
 
 private val TopLevel.icon: ImageVector
     get() = when (this) {

@@ -40,7 +40,7 @@ internal class CoreLocationDeviceLocationDataSource : DeviceLocationDataSource {
         manager.requestLocation()
         val location = withTimeoutOrNull(30.seconds) { delegate.location.await() }
         manager.delegate = null
-        location?.toFix() ?: DeviceLocationResult.Unavailable
+        location?.toFix() ?: DeviceLocationResult.Unavailable(delegate.errorCode?.let { "core_location_$it" } ?: "timeout")
     }
 
     private fun CLLocationManager.isAuthorized() =
@@ -61,6 +61,9 @@ internal class CoreLocationDeviceLocationDataSource : DeviceLocationDataSource {
         /** Null when Core Location reports an error (no fix available). */
         val location = CompletableDeferred<CLLocation?>()
 
+        /** Core Location's error code, when it reported one. */
+        var errorCode: Long? = null
+
         override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {
             if (manager.authorizationStatus != kCLAuthorizationStatusNotDetermined) authorizationDecided.complete(Unit)
         }
@@ -70,6 +73,7 @@ internal class CoreLocationDeviceLocationDataSource : DeviceLocationDataSource {
         }
 
         override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
+            errorCode = didFailWithError.code
             location.complete(null)
         }
     }
