@@ -67,7 +67,7 @@ previewed and tested with any state.
 | Campaign | `CampaignViewModel` | Campaign, Photometry, Site and PlanningTime repositories | One campaign's abstract, dates, forum link and stars, where they are at the time shown (ADR 0038) |
 | Object Details | `ObjectDetailsViewModel` | DeepSkyObject, ObjectImage, Site, ObservingPreferences, ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`, `ComputeObjectNightUseCase` | Photo (or a survey picture, or a drawn picture by type), coordinates, the night, the Moon, the transit, the altitude chart, bookmark and setup; a photometry target's predicted events, chart and comparison stars (ADR 0031); `FullscreenChart` in landscape marks the meridian and minimum-altitude crossings |
 | Field of View | `FieldOfViewViewModel` | ObjectPlan, Equipment and Photometry repositories; `ObserveObjectsUseCase`; `SkyImageSource` | A survey image under the object's setup's camera frame, with pan, pinch, twist and contrast, comparison-star labels for photometry targets, and Save and Reset for the object's framing (ADR 0018, ADR 0029) |
-| Jupiter | `JupiterViewModel` | Site, ObservingPreferences and RedSpot repositories; `ComputeJupiterNightUseCase` | Jupiter drawn north up, east left, with moons, shadows and the Red Spot at the time shown; dusk-to-dawn slider; the night's events, tap to jump to one (ADR 0022) |
+| Jupiter | `JupiterViewModel` | Site and ObservingPreferences repositories; `ComputeJupiterNightUseCase`; the built-in `RedSpot.Current` | Jupiter drawn north up, east left, with moons, shadows and the Red Spot at the time shown; dusk-to-dawn slider; the night's events, tap to jump to one (ADR 0022) |
 | Polar Alignment | `PolarAlignmentViewModel` | Site and Pointing repositories | Point north: camera preview, pole and Polaris markers, turn/raise guidance. Polaris clock: Polaris's position on a 12-hour dial (ADR 0019) |
 | Add Object | `AddObjectViewModel` | ObjectLookup and DeepSkyObject repositories | A lookup by name outside the catalog, run on a button, never per keystroke; Save adds the object to the catalog's saved objects (ADR 0024) |
 | Add Site | `AddSiteViewModel` | Site and PlaceLookup repositories | A map with a fixed centre pin (Google Maps / MapKit): search by place, the pin's coordinates, name, elevation and time zone filled in and editable, saved sites shown as markers, Save (ADR 0035) |
@@ -177,7 +177,6 @@ truth, so a screen updates by itself when the data changes, whoever changed it.
 | `ObjectLookupRepository` | none (asks each time) | `KtorObjectLookupNetworkDataSource` → lookup service, with a token from `AppCheckTokenSource` | Looks up a name outside the catalog; maps every reply and failure to a `LookupResult`. The service caches for everyone, so the phone doesn't (ADR 0024). Each request carries an App Check token when one can be had (ADR 0025) |
 | `PhotometryRepository` (`OfflineFirst…`) | photometry tables (index, added targets, comparison stars) | `KtorPhotometryNetworkDataSource` → `photometry/v1/` in the bucket; `KtorPreparationNetworkDataSource` → lookup service | The searchable index, refreshed weekly; a target's chart and comparison stars fetched when it is added. A star not prepared yet is asked for with `POST /v1/prepare/{id}` and fetched again while it is pending (ADR 0032, ADR 0033) |
 | `ObjectImageRepository` (`OfflineFirst…`) | `object_images` table | `KtorImageManifestNetworkDataSource` → `images.json` | Picks one photo per object; stores photo and thumbnail URLs only. Objects without a photo get a survey picture framed to their size instead (`thumbnailsWithSurveyPictures`, `framedPictureUrl`), built from the catalog's `frameArcmin` with no extra table |
-| `RedSpotRepository` (`OfflineFirst…`) | `red_spot` table (one row) | `KtorJupiterFeedNetworkDataSource` → `jupiter.json` | The Great Red Spot's System II longitude, epoch and drift; the built-in default until the first fetch, the stored value kept on a failed one (ADR 0022) |
 | `SiteRepository` | `observing_sites` and `site_settings` tables | `FusedDeviceLocationDataSource` | The active site is a saved site or the device location; the last fix is stored with the device's time zone (ADR 0013) |
 | `PlaceLookupRepository` | none (asks each time) | `AndroidGeocoderDataSource` / `AppleGeocoderDataSource` (platform geocoders); `OpenMeteoPointDetailsNetworkDataSource` → Open-Meteo | Places by name for the add-site search, and the name, elevation and time zone of a map point. Nothing stored; a failed lookup leaves the field for the user to type (ADR 0035) |
 | `EquipmentRepository` | `equipment_setups` and `equipment_settings` tables | none | Preset setups inserted on install; the active setup is the selected one, else the first (ADR 0017) |
@@ -201,6 +200,7 @@ observe the database, so the app works offline with whatever it last fetched.
 | Version | Change |
 |---|---|
 | 1 | Reset (ADR 0039): the tables as they stood after 18 earlier versions, with text ids for sites and setups and a last-changed time on user data. A file from the earlier history is wiped and starts fresh |
+| 2 | `red_spot` dropped (auto-migration): the Great Red Spot's position is built in, not fetched (ADR 0022 amendment, #167) |
 
 The schema is exported to `shared/schemas`; every change from version 1 needs a migration and a
 test that upgrades a real file. User records that can come from another device (sites, setups)
@@ -210,7 +210,7 @@ storage mechanism. Images are cached by Coil on disk, never in the database.
 
 ### Remote data sources
 
-Every network data source (catalog, photo manifest, Jupiter feed, photometry files, equipment list,
+Every network data source (catalog, photo manifest, photometry files, equipment list,
 Open-Meteo point details, lookups and preparation requests) shares one Ktor `HttpClient` (`createHttpClient`, ADR 0004), on the OkHttp
 engine on Android and Darwin on iOS: JSON via kotlinx.serialization, `expectSuccess`, and a
 30-second request timeout. The static files are public, so they need no authentication; calls to
@@ -240,9 +240,9 @@ Bound per platform in `platformModule`.
 | Cloudinary | The photo manifest `images.json`, and the photos and thumbnails themselves (served by its CDN) |
 | Sky image bucket (Google Cloud Storage) | Precomputed DSS survey images, made by AstroPlannerBackend's image job: 5° and 10° fields for the field-of-view preview, and 16:9 heroes and square thumbnails framed to each object, shown where there is no photo; paths specified there in `specs/sky-images.md` |
 | Lookup service (Cloud Run) | Asking for a variable star to be prepared (`POST /v1/prepare/{id}`, ADR 0033), and finding objects outside the catalog by name: AstroPlannerBackend's `GET /v1/objects/resolve`, which asks the catalog, its cache, OpenNGC, SIMBAD (on whichever mirror answers), then NED; API in its `specs/openapi.yaml` (ADR 0024) |
-| GitHub Pages (AstroPlannerData) | `mobile/jupiter.json`: the Great Red Spot's longitude and drift (ADR 0022) |
 | Firebase App Check | Tokens that prove a lookup comes from a genuine copy of the app: Play Integrity in release builds, debug tokens in debug builds; project `astroplanner-backend` (ADR 0025) |
 | Sentry | Crash reports. `initCrashReporting` starts the SDK first in `AstroPlannerApplication`; debug builds pass a blank DSN, which turns reporting off; release builds upload their R8 mapping file from CI (ADR 0010) |
+| AstroPlannerData (GitHub) | Nothing at run time. The earlier data notebooks and `mobile/dso.json`, kept for reference; ids and type fixes in the backend's catalog follow them |
 | Google Play | Delivery. CI signs release bundles and uploads them to the internal testing track (ADR 0009, [release.md](release.md)) |
 
 ## Key flows

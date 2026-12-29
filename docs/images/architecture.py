@@ -104,14 +104,13 @@ lanes = [
     (["ObjectImageDao"], ["!ObjectImage", "Repository"], ["ImageManifest", "NetworkDataSource"]),
     (["PhotometryDao"], ["!Photometry", "Repository"], ["Photometry + Preparation", "NetworkDataSources"]),
     (None, ["!ObjectLookup", "Repository"], ["ObjectLookup", "NetworkDataSource"]),
-    (["RedSpotDao"], ["!RedSpot", "Repository"], ["JupiterFeed", "NetworkDataSource"]),
     (["BundledEquipmentList", "~built into the app"], ["!EquipmentCatalog", "Repository"], ["EquipmentList", "NetworkDataSource"]),
     (None, ["!PlaceLookup", "Repository"], ["PointDetails (Open-Meteo)", "+ Geocoder (platform)"]),
     (["SiteDao"], ["!Site", "Repository"], ["DeviceLocation", "DataSource"]),
     (["EquipmentDao"], ["!Equipment", "Repository"], None),
     (["ObjectPlanDao"], ["!ObjectPlan", "Repository"], None),
-    (["HiddenObjectDao"], ["!HiddenObject", "Repository"], None),
     (["ObservingPreferencesDao"], ["!ObservingPreferences", "Repository"], None),
+    (["UserDataDao"], ["!UserData", "Repository", "~backup file"], None),
     (["MagneticDeclination", "DataSource (WMM)"], ["!Pointing", "Repository"], ["DeviceOrientation", "DataSource"]),
     (None, ["!SkyImageSource", "~builds bucket image URLs"], None),
     (None, ["!PlanningTime", "Repository", "~in memory, shared time"], None),
@@ -138,15 +137,15 @@ for i, (local, repo, ds) in enumerate(lanes):
         box(630, y, 220, BH, ds, size=12)
         arrow([(630, mid(i)), (602, mid(i))])
 # Room database, shared by the DAOs.
-top, bottom = LANE0 + 8, LANE0 + 8 + 11 * PITCH + BH
+top, bottom = LANE0 + 8, LANE0 + 8 + 10 * PITCH + BH
 out.append(f'<path d="M60,{top + 12} a50,12 0 0,1 100,0 V{bottom - 12} a50,12 0 0,1 -100,0 Z" fill="#ffffff" stroke="#222" stroke-width="1.4"/>')
 out.append(f'<path d="M60,{top + 12} a50,12 0 0,0 100,0" fill="none" stroke="#222" stroke-width="1.4"/>')
-for i, t in enumerate(["AstroPlanner", "DB", "", "Room", "(SQLite)", "schema 16"]):
+for i, t in enumerate(["AstroPlanner", "DB", "", "Room", "(SQLite)", "schema 2"]):
     label(110, (top + bottom) / 2 - 40 + i * 18, t, size=13, bold=(i < 2), anchor="middle")
-# Shared HTTP client, carrying the seven network data sources' requests.
-http_top, http_bottom = LANE0 + 8, LANE0 + 8 + 6 * PITCH + BH
+# Shared HTTP client, carrying the six network data sources' requests.
+http_top, http_bottom = LANE0 + 8, LANE0 + 8 + 5 * PITCH + BH
 box(880, http_top, 190, http_bottom - http_top, ["!HttpClient", "Ktor", "~OkHttp / Darwin engine", "~JSON, 30 s timeout", "", "~App Check token on", "~lookup service calls"], size=13)
-for i in range(7):
+for i in range(6):
     arrow([(880, mid(i)), (852, mid(i))])
 
 # ---- Outside the app ------------------------------------------------------
@@ -158,7 +157,6 @@ services = [
     ["!Sky-image bucket", "~Cloud Storage: catalog, photometry,", "~equipment list, DSS survey images"],
     ["!Cloudinary", "~images.json manifest", "~+ object photos (CDN)"],
     ["!Lookup service", "~Cloud Run: resolve names,", "~prepare variable stars"],
-    ["!GitHub Pages", "~AstroPlannerData jupiter.json"],
     ["!Firebase App Check", "~Play Integrity / debug tokens"],
     ["!Open-Meteo", "~time zone and elevation", "~for a map point"],
 ]
@@ -172,15 +170,15 @@ arrow([(SX + SW, http_top + SP / 2 - 12), (SX + SW + 20, http_top + SP / 2 - 12)
 arrow([(SX + SW, http_top + SP * 1.5 - 12), (SX + SW + 34, http_top + SP * 1.5 - 12), (SX + SW + 34, 322), (1252, 322)])
 label(1300, 316, "images (https)", size=13, bold=False)
 
-hw_top = LANE0 + 8 + 7 * PITCH - 10
+hw_top = LANE0 + 8 + 6 * PITCH - 10
 region(SX - 10, hw_top, SW + 20, 3 * 72 + 50, "")
 label(SX + 6, hw_top + 24, "Phone hardware", size=14)
 hw = [["!Location", "~fused location / Core Location"], ["!Motion sensors", "~rotation vector / Core Motion"], ["!Camera", "~back camera"]]
 for i, h in enumerate(hw):
     box(SX + 10, hw_top + 36 + i * 72, SW - 20, 56, h, size=13)
-# Location -> DeviceLocation (lane 7); motion -> DeviceOrientation (lane 12); camera -> the preview.
-arrow([(SX + 10, hw_top + 64), (1110, hw_top + 64), (1110, mid(7)), (852, mid(7))])
-arrow([(SX + 10, hw_top + 136), (1124, hw_top + 136), (1124, mid(12)), (852, mid(12))])
+# Location -> DeviceLocation (lane 6); motion -> DeviceOrientation (lane 11); camera -> the preview.
+arrow([(SX + 10, hw_top + 64), (1110, hw_top + 64), (1110, mid(6)), (852, mid(6))])
+arrow([(SX + 10, hw_top + 136), (1124, hw_top + 136), (1124, mid(11)), (852, mid(11))])
 arrow([(SX + SW - 10, hw_top + 208), (SX + SW + 48, hw_top + 208), (SX + SW + 48, 213), (1252, 213)])
 
 out.append("</svg>")

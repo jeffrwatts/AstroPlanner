@@ -9,7 +9,6 @@ import com.jeffrwatts.astroplanner.astro.Night
 import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
-import com.jeffrwatts.astroplanner.jupiter.data.RedSpotRepository
 import com.jeffrwatts.astroplanner.jupiter.model.RedSpot
 import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
@@ -70,15 +69,15 @@ data class JupiterUiState(
  * night's events. Opens at [initialTime] (the time the details screen was showing); [returnToNow]
  * switches to the live clock.
  *
- * The night's events are found once per night (or when the site, Red Spot or minimum altitude
- * change), not on every move of the time slider.
+ * The night's events are found once per night (or when the site or minimum altitude change), not
+ * on every move of the time slider. The Red Spot's position is the built-in [RedSpot.Current].
  */
 class JupiterViewModel(
     initialTime: Instant,
     private val sites: SiteRepository,
-    private val redSpot: RedSpotRepository,
     preferences: ObservingPreferencesRepository,
     private val computeNight: ComputeJupiterNightUseCase,
+    private val redSpot: RedSpot = RedSpot.Current,
     private val clock: Clock = Clock.System,
     ticks: Flow<Unit> = everyMinute(),
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -91,16 +90,11 @@ class JupiterViewModel(
     private var cachedEvents: CachedEvents? = null
 
     val uiState: StateFlow<JupiterUiState> = combine(
-        sites.observeActiveSite(), redSpot.observeRedSpot(), preferences.observeMinimumAltitude(), time, planningTime,
-    ) { site, spot, minimumAltitude, at, planned ->
-        compute(site, spot, minimumAltitude, at, isLive = planned == null)
+        sites.observeActiveSite(), preferences.observeMinimumAltitude(), time, planningTime,
+    ) { site, minimumAltitude, at, planned ->
+        compute(site, redSpot, minimumAltitude, at, isLive = planned == null)
     }.flowOn(computeDispatcher).conflate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JupiterUiState())
-
-    init {
-        // The built-in position is shown meanwhile; a failure keeps the stored one.
-        viewModelScope.launch { redSpot.refresh() }
-    }
 
     private fun compute(site: ActiveSite, spot: RedSpot, minimumAltitude: Double, at: Instant, isLive: Boolean): JupiterUiState {
         val siteName = (site as? ActiveSite.Saved)?.site?.name

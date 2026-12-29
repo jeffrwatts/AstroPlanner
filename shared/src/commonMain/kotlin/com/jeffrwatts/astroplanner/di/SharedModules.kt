@@ -59,10 +59,6 @@ import com.jeffrwatts.astroplanner.image.data.network.ImageManifestNetworkDataSo
 import com.jeffrwatts.astroplanner.image.data.network.KtorImageManifestNetworkDataSource
 import com.jeffrwatts.astroplanner.jupiter.ComputeJupiterNightUseCase
 import com.jeffrwatts.astroplanner.jupiter.JupiterViewModel
-import com.jeffrwatts.astroplanner.jupiter.data.OfflineFirstRedSpotRepository
-import com.jeffrwatts.astroplanner.jupiter.data.RedSpotRepository
-import com.jeffrwatts.astroplanner.jupiter.data.network.JupiterFeedNetworkDataSource
-import com.jeffrwatts.astroplanner.jupiter.data.network.KtorJupiterFeedNetworkDataSource
 import com.jeffrwatts.astroplanner.objectdetails.ComputeObjectNightUseCase
 import com.jeffrwatts.astroplanner.objectdetails.ObjectDetailsViewModel
 import com.jeffrwatts.astroplanner.mylist.MyListViewModel
@@ -110,9 +106,6 @@ internal val imageModule = module {
 }
 
 internal val jupiterModule = module {
-    single<JupiterFeedNetworkDataSource> { KtorJupiterFeedNetworkDataSource(client = get()) }
-    single { get<AstroPlannerDatabase>().redSpotDao() }
-    single<RedSpotRepository> { OfflineFirstRedSpotRepository(network = get(), dao = get()) }
     factory { ComputeJupiterNightUseCase() }
 }
 
@@ -189,7 +182,7 @@ internal val viewModelModule = module {
     }
     // Created per visit: the screen passes the time the details screen was showing.
     viewModel { (time: Instant) ->
-        JupiterViewModel(time, sites = get(), redSpot = get(), preferences = get(), computeNight = get())
+        JupiterViewModel(time, sites = get(), preferences = get(), computeNight = get())
     }
     viewModel { (objectId: String, time: Instant) ->
         ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), plans = get(), equipment = get(), computeObjectNight = get(), photometry = get(), campaigns = get())
