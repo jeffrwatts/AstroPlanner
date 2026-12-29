@@ -55,6 +55,10 @@ class DefaultEquipmentCatalogRepositoryTest {
         val catalog = DefaultEquipmentCatalogRepository(FakeNetwork { error("not called") }).observeCatalog().first()
 
         assertTrue(catalog.telescopes.size > 100 && catalog.cameras.size > 40 && catalog.smartTelescopes.isNotEmpty())
+        // Reducers name the telescopes they fit, resolved from the telescope ids.
+        val sctReducer = catalog.reducers.first { it.id == "celestron-reducer-corrector-f6-3" }
+        assertTrue("Celestron C8" in sctReducer.fits && sctReducer.factor == 0.63)
+        assertTrue(catalog.reducers.all { it.factor != 1.0 && it.fits.size == it.fits.distinct().size })
         assertTrue(BUNDLED_EQUIPMENT_LIST.isNotEmpty())
     }
 

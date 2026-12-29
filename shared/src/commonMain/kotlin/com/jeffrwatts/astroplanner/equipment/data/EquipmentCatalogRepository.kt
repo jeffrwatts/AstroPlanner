@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.equipment.data.local.BUNDLED_EQUIPMENT_LIST
 import com.jeffrwatts.astroplanner.equipment.data.network.EquipmentListNetworkDataSource
 import com.jeffrwatts.astroplanner.equipment.data.network.NetworkEquipmentList
 import com.jeffrwatts.astroplanner.equipment.model.CatalogCamera
+import com.jeffrwatts.astroplanner.equipment.model.CatalogReducer
 import com.jeffrwatts.astroplanner.equipment.model.CatalogSmartTelescope
 import com.jeffrwatts.astroplanner.equipment.model.CatalogTelescope
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentCatalog
@@ -68,7 +69,9 @@ internal class DefaultEquipmentCatalogRepository(
         val published = list.toDomain()
         // ISO dates compare as text; an older published copy never replaces a newer bundled one.
         if (published.released >= catalog.value.released) catalog.value = published
-        return RefreshResult.Success(itemCount = published.telescopes.size + published.cameras.size + published.smartTelescopes.size)
+        return RefreshResult.Success(
+            itemCount = published.telescopes.size + published.cameras.size + published.smartTelescopes.size + published.reducers.size,
+        )
     }
 
     private companion object {
@@ -88,5 +91,13 @@ internal fun NetworkEquipmentList.toDomain() = EquipmentCatalog(
     },
     smartTelescopes = smartTelescopes.map {
         CatalogSmartTelescope(it.id, it.brand, it.model, it.aliases, it.focalLengthMm, it.apertureMm, it.sensor, it.pixelSizeUm, it.widthPx, it.heightPx)
+    },
+    // A part rated above 1 is a Barlow or extender whatever the published type; one at exactly 1
+    // changes nothing and is left out.
+    reducers = reducers.filter { it.factor > 0 && it.factor != 1.0 }.map { reducer ->
+        CatalogReducer(
+            reducer.id, reducer.brand, reducer.model, reducer.aliases, reducer.factor,
+            fits = reducer.fits.mapNotNull { id -> telescopes.firstOrNull { it.id == id }?.let { "${it.brand} ${it.model}" } },
+        )
     },
 )

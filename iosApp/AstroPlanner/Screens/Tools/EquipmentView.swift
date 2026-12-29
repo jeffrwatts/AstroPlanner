@@ -62,8 +62,8 @@ private struct EquipmentFormView: View {
     @State private var fields: [String]
     @FocusState private var focused: Int?
 
-    private static let labels = ["Name", "Telescope", "Focal length (mm)", "Reducer or Barlow (1 = none)",
-                                 "Camera", "Pixel size (µm)", "Width (pixels)", "Height (pixels)"]
+    private static let labels = ["Name", "Telescope", "Focal length (mm)", "Factor (1 = none)",
+                                 "Camera", "Pixel size (µm)", "Width (pixels)", "Height (pixels)", "Reducer or Barlow"]
 
     init(form: EquipmentForm, picker: EquipmentPicker?, suggestions: EquipmentSuggestions?, viewModel: EquipmentViewModel) {
         self.form = form
@@ -75,7 +75,7 @@ private struct EquipmentFormView: View {
 
     private static func fields(of form: EquipmentForm) -> [String] {
         [form.name, form.telescope, form.focalLength, form.reducerFactor,
-         form.camera, form.pixelSize, form.widthPixels, form.heightPixels]
+         form.camera, form.pixelSize, form.widthPixels, form.heightPixels, form.reducer]
     }
 
     var body: some View {
@@ -98,7 +98,9 @@ private struct EquipmentFormView: View {
                 }
                 Section {
                     autocompleteField(1, kind: .telescope)
-                    ForEach(2..<4, id: \.self) { field($0) }
+                    field(2)
+                    autocompleteField(8, kind: .reducer)
+                    field(3)
                 } header: {
                     Text("Telescope")
                 } footer: {
@@ -155,7 +157,7 @@ private struct EquipmentFormView: View {
                 Image(systemName: "list.bullet").frame(minWidth: 44, minHeight: 44)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(kind == .camera ? "Choose camera" : "Choose telescope")
+            .accessibilityLabel(chooseTitle(kind))
         }
         if focused == i, let suggestions, suggestions.kind == kind {
             ForEach(suggestions.results, id: \.id) { entry in
@@ -188,7 +190,7 @@ private struct EquipmentFormView: View {
 
     private func send() {
         viewModel.updateEquipmentForm(form: EquipmentForm(
-            name: fields[0], telescope: fields[1], focalLength: fields[2], reducerFactor: fields[3],
+            name: fields[0], telescope: fields[1], focalLength: fields[2], reducer: fields[8], reducerFactor: fields[3],
             camera: fields[4], pixelSize: fields[5], widthPixels: fields[6], heightPixels: fields[7], error: form.error,
             fillCount: form.fillCount))
     }
@@ -228,14 +230,27 @@ private struct EquipmentPickerView: View {
         }
     }
 
-    private var title: String {
-        picker.kind == .camera ? "Choose camera" : "Choose telescope"
+    private var title: String { chooseTitle(picker.kind) }
+}
+
+private func chooseTitle(_ kind: EquipmentKind) -> String {
+    switch kind {
+    case .camera: return "Choose camera"
+    case .reducer: return "Choose reducer or Barlow"
+    default: return "Choose telescope"
     }
 }
 
-/** "2032 mm · Schmidt-Cassegrain · 203.2 mm aperture", "3.76 µm · 6248 × 4176 · IMX571 color". */
+/**
+ * "2032 mm · Schmidt-Cassegrain · 203.2 mm aperture", "3.76 µm · 6248 × 4176 · IMX571 color",
+ * "0.63× reducer · for Celestron C8, Celestron C11".
+ */
 private func pickerDetail(_ entry: CatalogEntry) -> String {
     let n = { (v: Double) in NumbersKt.formatFactor(value: v) }
+    if let r = entry as? CatalogReducer {
+        let kind = "\(n(r.factor))× \(r.isBarlow ? "Barlow" : "reducer")"
+        return r.fits.isEmpty ? kind : "\(kind) · for \(r.fits.joined(separator: ", "))"
+    }
     if let t = entry as? CatalogTelescope {
         let focal = "\(n(t.focalLengthMillimeters)) mm · \(t.designName)"
         guard let aperture = t.apertureMillimeters?.doubleValue else { return focal }

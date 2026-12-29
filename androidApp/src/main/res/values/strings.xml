@@ -172,7 +172,12 @@
     <string name="equipment_form_name">Name</string>
     <string name="equipment_form_telescope">Telescope</string>
     <string name="equipment_form_focal_length">Focal length (mm)</string>
-    <string name="equipment_form_reducer">Reducer or Barlow (1 = none)</string>
+    <string name="equipment_form_reducer_part">Reducer or Barlow</string>
+    <string name="equipment_form_reducer">Factor (1 = none)</string>
+    <string name="equipment_choose_reducer">Choose reducer or Barlow</string>
+    <string name="equipment_picker_reducer">%1$s× reducer</string>
+    <string name="equipment_picker_barlow">%1$s× Barlow</string>
+    <string name="equipment_picker_fits">%1$s · for %2$s</string>
     <string name="equipment_form_camera">Camera</string>
     <string name="equipment_form_pixel_size">Pixel size (µm)</string>
     <string name="equipment_form_width">Width (pixels)</string>
