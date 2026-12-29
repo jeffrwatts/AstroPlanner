@@ -81,6 +81,15 @@ class DefaultSiteRepositoryTest {
     }
 
     @Test
+    fun noFixBeforeTheTimeoutIsExpectedAndNotReported() = runTest {
+        device.result = DeviceLocationResult.Unavailable("timeout")
+
+        assertEquals(LocationRefreshResult.Unavailable, repository.refreshDeviceLocation())
+        // Indoors, airplane mode or location off: normal, not a fault.
+        assertTrue(reported.isEmpty())
+    }
+
+    @Test
     fun imprecisePositionDoesNotReplaceRecentPreciseFix() = runTest {
         device.result = DeviceLocationResult.Fix(seattle, accuracyMeters = 500.0)
         val precise = (repository.refreshDeviceLocation() as LocationRefreshResult.Updated).fix
