@@ -15,6 +15,8 @@ internal data class NetworkEquipmentList(
     val telescopes: List<NetworkTelescope>,
     val cameras: List<NetworkCamera>,
     val smartTelescopes: List<NetworkSmartTelescope>,
+    /** Added within v1 on 2026-12-28; absent from earlier copies. */
+    val reducers: List<NetworkReducer> = emptyList(),
 )
 
 @Serializable
@@ -53,6 +55,17 @@ internal data class NetworkSmartTelescope(
     val pixelSizeUm: Double,
     val widthPx: Int,
     val heightPx: Int,
+)
+
+@Serializable
+internal data class NetworkReducer(
+    val id: String,
+    val brand: String,
+    val model: String,
+    val aliases: List<String> = emptyList(),
+    val factor: Double,
+    val type: String,
+    val fits: List<String> = emptyList(),
 )
 
 /** Reads the published equipment list from the public bucket. */

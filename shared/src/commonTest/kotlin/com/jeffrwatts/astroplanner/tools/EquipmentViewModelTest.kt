@@ -4,6 +4,8 @@ import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepo
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.equipment.data.ASI2600MC
 import com.jeffrwatts.astroplanner.equipment.data.C8
+import com.jeffrwatts.astroplanner.equipment.data.POWERMATE_2X
+import com.jeffrwatts.astroplanner.equipment.data.SCT_REDUCER
 import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentCatalogRepository
 import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.data.SEESTAR_S50
@@ -140,6 +142,37 @@ class EquipmentViewModelTest {
         assertEquals("Celestron C8 + ZWO ASI2600MC", form.name)
         assertEquals(2, form.fillCount)
         assertNotNull(form.fieldOfView)
+    }
+
+    @Test
+    fun choosingAReducerFillsItsFactorAndNamesItInTheSuggestedName() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+
+        vm.chooseEquipment(C8)
+        vm.suggestEquipment(EquipmentKind.REDUCER, "re")
+        assertEquals(SCT_REDUCER, vm.uiState.value.suggestions?.results?.first())
+        vm.chooseEquipment(SCT_REDUCER)
+        vm.chooseEquipment(ASI2600MC)
+
+        val form = assertNotNull(vm.uiState.value.form)
+        assertEquals("Celestron Reducer/Corrector f/6.3", form.reducer)
+        assertEquals("0.63", form.reducerFactor)
+        assertEquals("Celestron C8 + 0.63× + ZWO ASI2600MC", form.name)
+        assertNull(vm.uiState.value.suggestions)
+    }
+
+    @Test
+    fun aSmartTelescopeClearsAReducer() = runTest {
+        val vm = newViewModel()
+        vm.openEquipmentForm()
+
+        vm.chooseEquipment(POWERMATE_2X)
+        vm.chooseEquipment(SEESTAR_S50)
+
+        val form = assertNotNull(vm.uiState.value.form)
+        assertEquals("", form.reducer)
+        assertEquals("1.0", form.reducerFactor)
     }
 
     @Test

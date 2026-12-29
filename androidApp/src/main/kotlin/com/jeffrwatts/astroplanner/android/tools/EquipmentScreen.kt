@@ -57,6 +57,7 @@ import com.jeffrwatts.astroplanner.core.format.formatFieldSize
 import com.jeffrwatts.astroplanner.core.format.formatPixelScale
 import com.jeffrwatts.astroplanner.equipment.model.CatalogCamera
 import com.jeffrwatts.astroplanner.equipment.model.CatalogEntry
+import com.jeffrwatts.astroplanner.equipment.model.CatalogReducer
 import com.jeffrwatts.astroplanner.equipment.model.CatalogSmartTelescope
 import com.jeffrwatts.astroplanner.equipment.model.CatalogTelescope
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentKind
@@ -233,6 +234,9 @@ private fun EquipmentFormDialog(state: EquipmentForm, suggestions: EquipmentSugg
                 FormField(form.focalLength, R.string.equipment_form_focal_length, form.error == EquipmentFormError.FOCAL_LENGTH_INVALID, KeyboardType.Decimal) {
                     update(form.copy(focalLength = it))
                 }
+                AutocompleteField(form.reducer, R.string.equipment_form_reducer_part, EquipmentKind.REDUCER, suggestions, actions) {
+                    update(form.copy(reducer = it))
+                }
                 FormField(form.reducerFactor, R.string.equipment_form_reducer, form.error == EquipmentFormError.REDUCER_INVALID, KeyboardType.Decimal) {
                     update(form.copy(reducerFactor = it))
                 }
@@ -309,9 +313,7 @@ private fun AutocompleteField(
                 IconButton(onClick = { actions.onDismissEquipmentSuggestions(); actions.onOpenEquipmentPicker(kind) }) {
                     Icon(
                         Icons.AutoMirrored.Filled.List,
-                        contentDescription = stringResource(
-                            if (kind == EquipmentKind.CAMERA) R.string.equipment_choose_camera else R.string.equipment_choose_telescope,
-                        ),
+                        contentDescription = stringResource(chooseTitle(kind)),
                     )
                 }
             },
@@ -347,14 +349,7 @@ private fun EquipmentPickerDialog(state: EquipmentPicker, actions: EquipmentActi
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(
-                            stringResource(
-                                when (state.kind) {
-                                    EquipmentKind.TELESCOPE -> R.string.equipment_choose_telescope
-                                    EquipmentKind.CAMERA -> R.string.equipment_choose_camera
-                                },
-                            ),
-                        )
+                        Text(stringResource(chooseTitle(state.kind)))
                     },
                     navigationIcon = {
                         IconButton(onClick = actions.onDismissEquipmentPicker) {
@@ -403,9 +398,25 @@ private fun EquipmentPickerDialog(state: EquipmentPicker, actions: EquipmentActi
     }
 }
 
-/** "2032 mm · Schmidt-Cassegrain · 203.2 mm aperture", "3.76 µm · 6248 × 4176 · IMX571 color". */
+private fun chooseTitle(kind: EquipmentKind): Int = when (kind) {
+    EquipmentKind.TELESCOPE -> R.string.equipment_choose_telescope
+    EquipmentKind.CAMERA -> R.string.equipment_choose_camera
+    EquipmentKind.REDUCER -> R.string.equipment_choose_reducer
+}
+
+/**
+ * "2032 mm · Schmidt-Cassegrain · 203.2 mm aperture", "3.76 µm · 6248 × 4176 · IMX571 color",
+ * "0.63× reducer · for Celestron C8, Celestron C11".
+ */
 @Composable
 private fun pickerDetail(entry: CatalogEntry): String = when (entry) {
+    is CatalogReducer -> {
+        val kind = stringResource(
+            if (entry.isBarlow) R.string.equipment_picker_barlow else R.string.equipment_picker_reducer,
+            formatFactor(entry.factor),
+        )
+        if (entry.fits.isEmpty()) kind else stringResource(R.string.equipment_picker_fits, kind, entry.fits.joinToString(", "))
+    }
     is CatalogTelescope -> entry.apertureMillimeters?.let {
         stringResource(R.string.equipment_picker_telescope_aperture, formatFactor(entry.focalLengthMillimeters), entry.designName, formatFactor(it))
     } ?: stringResource(R.string.equipment_picker_telescope, formatFactor(entry.focalLengthMillimeters), entry.designName)

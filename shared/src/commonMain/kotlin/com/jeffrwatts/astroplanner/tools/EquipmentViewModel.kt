@@ -9,6 +9,7 @@ import com.jeffrwatts.astroplanner.equipment.data.EquipmentCatalogRepository
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.CatalogCamera
 import com.jeffrwatts.astroplanner.equipment.model.CatalogEntry
+import com.jeffrwatts.astroplanner.equipment.model.CatalogReducer
 import com.jeffrwatts.astroplanner.equipment.model.CatalogSmartTelescope
 import com.jeffrwatts.astroplanner.equipment.model.CatalogTelescope
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentKind
@@ -35,12 +36,14 @@ data class EquipmentUiState(
 
 /**
  * The add-equipment form. Fields are the text as typed; [error] is the first problem found on
- * save. The reducer factor starts at 1 (none).
+ * save. The reducer factor starts at 1 (none). [reducer] names the reducer or Barlow picked or typed;
+ * only its factor is saved, and the suggested setup name shows it ("C8 + 0.63× + ASI294MC").
  */
 data class EquipmentForm(
     val name: String = "",
     val telescope: String = "",
     val focalLength: String = "",
+    val reducer: String = "",
     val reducerFactor: String = "1.0",
     val camera: String = "",
     val pixelSize: String = "",
@@ -75,8 +78,8 @@ data class EquipmentPicker(
 )
 
 /**
- * The list entries matching what the user is typing in the telescope or camera field, shown under
- * that field. Empty when nothing matches, so the typed text simply stays as the user's own.
+ * The list entries matching what the user is typing in the telescope, reducer or camera field, shown
+ * under that field. Empty when nothing matches, so the typed text simply stays as the user's own.
  */
 data class EquipmentSuggestions(
     val kind: EquipmentKind,
@@ -103,10 +106,11 @@ class EquipmentViewModel(
     /** The setup name the last pick suggested; a pick replaces the name only while it is still this (or blank). */
     private var suggestedName: String? = null
 
-    private val lists = combine(pickerRequest, suggestionRequest, catalog.observeCatalog()) { request, typed, list ->
-        val picker = request?.copy(results = list.search(request.kind, request.query))
+    private val lists = combine(pickerRequest, suggestionRequest, catalog.observeCatalog(), equipmentForm) { request, typed, list, form ->
+        val telescope = form?.telescope.orEmpty()
+        val picker = request?.copy(results = list.search(request.kind, request.query, telescope))
         val suggestions = typed?.let { (kind, query) ->
-            EquipmentSuggestions(kind, list.search(kind, query).take(MAX_SUGGESTION_COUNT))
+            EquipmentSuggestions(kind, list.search(kind, query, telescope).take(MAX_SUGGESTION_COUNT))
         }
         picker to suggestions
     }
@@ -138,7 +142,7 @@ class EquipmentViewModel(
     }
 
     /**
-     * The user typed [query] in the telescope or camera field: list matching entries under it, from
+     * The user typed [query] in the telescope, reducer or camera field: list matching entries under it, from
      * the second character on. A pick fills the form ([chooseEquipment]); otherwise the text stays.
      */
     fun suggestEquipment(kind: EquipmentKind, query: String) {
@@ -166,8 +170,9 @@ class EquipmentViewModel(
 
     /**
      * Fills the form from [entry] and closes the list: a telescope sets its name and focal length, a
-     * camera its name, pixel size and array, and a smart telescope all of them. The setup name is
-     * suggested from the picks unless the user has typed their own.
+     * reducer or Barlow its name and factor, a camera its name, pixel size and array, and a smart
+     * telescope all of them (with no reducer). The setup name is suggested from the picks unless the
+     * user has typed their own.
      */
     fun chooseEquipment(entry: CatalogEntry) {
         val form = equipmentForm.value ?: return
@@ -181,9 +186,11 @@ class EquipmentViewModel(
                 widthPixels = entry.widthPixels.toString(),
                 heightPixels = entry.heightPixels.toString(),
             )
+            is CatalogReducer -> form.copy(reducer = entry.name, reducerFactor = entry.factor.formField())
             is CatalogSmartTelescope -> form.copy(
                 telescope = entry.name,
                 focalLength = entry.focalLengthMillimeters.formField(),
+                reducer = "",
                 reducerFactor = "1.0",
                 camera = "${entry.sensor} (built in)",
                 pixelSize = entry.pixelSizeMicrometers.formField(),
@@ -191,10 +198,14 @@ class EquipmentViewModel(
                 heightPixels = entry.heightPixels.toString(),
             )
         }
-        val suggestion = when {
-            entry is CatalogSmartTelescope -> entry.name
-            filled.telescope.isNotBlank() && filled.camera.isNotBlank() -> "${filled.telescope} + ${filled.camera}"
-            else -> filled.telescope.ifBlank { filled.camera }
+        val factor = filled.reducerFactor.positiveDouble()?.takeIf { it != 1.0 && filled.reducer.isNotBlank() }
+        val suggestion = when (entry) {
+            is CatalogSmartTelescope -> entry.name
+            else -> listOfNotNull(
+                filled.telescope.takeIf { it.isNotBlank() },
+                factor?.let { "${it.formField()}×" },
+                filled.camera.takeIf { it.isNotBlank() },
+            ).joinToString(" + ")
         }
         val name = if (form.name.isBlank() || form.name == suggestedName) suggestion.also { suggestedName = it } else form.name
         equipmentForm.value = filled.copy(name = name, error = null, fillCount = form.fillCount + 1)
