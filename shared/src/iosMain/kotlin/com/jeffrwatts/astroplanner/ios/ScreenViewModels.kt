@@ -4,7 +4,9 @@ import com.jeffrwatts.astroplanner.backup.BackupViewModel
 import com.jeffrwatts.astroplanner.addsite.AddSiteViewModel
 import com.jeffrwatts.astroplanner.campaigns.CampaignViewModel
 import com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel
+import com.jeffrwatts.astroplanner.photometry.AddPhotometryTargetsViewModel
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
+import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -57,6 +59,9 @@ class ScreenViewModels : KoinComponent {
     fun myList(): MyListViewModel = provide { get() }
 
     fun photometry(): PhotometryViewModel = provide { get() }
+
+    /** The variable-star search, or the list of standard fields, to add to the Photometry tab. */
+    fun addPhotometryTargets(kind: PhotometryKind): AddPhotometryTargetsViewModel = provide { get { parametersOf(kind) } }
 
     fun campaigns(): CampaignsViewModel = provide { get() }
 

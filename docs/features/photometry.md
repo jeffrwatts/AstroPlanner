@@ -17,8 +17,13 @@ Three diagrams:
 
 ![Photometry in the app](../images/photometry-app.svg)
 
-**Three screens, one repository.** The Photometry tab lists the targets the user added. Object
-Details and Field of View open any target by id, as they open a catalog object, because
+**Three screens, one repository.** The Photometry tab lists the targets the user added. Its Add
+button (an Add target button on Android, + on iOS; the empty tab shows the same three choices as
+buttons) opens one screen per way to add, each shaped to its size: about 16,000 variable stars are
+searched by name, while the 24 standard fields and AAVSO's few campaigns are listed whole. The
+variable search and the field list share `AddPhotometryTargetsViewModel`, by kind. Every result has
+its own Add button, so a target is added without opening it; removing stays on the details screen.
+Object Details and Field of View open any target by id, as they open a catalog object, because
 `ObserveObjectsUseCase` presents photometry targets as ordinary objects (`asSkyObject()`).
 What only photometry has (the ephemeris, the chart, the comparison stars) each ViewModel reads
 from `PhotometryRepository` by the same id.
@@ -53,14 +58,12 @@ ephemeris. The tab's queries read the `photometry_entries` view (the index plus 
 campaign star is searched, added and opened like any other. Replacing the campaigns keeps the
 campaign stars the user added.
 
-On screen, **Campaigns** is the third choice of the tab's search, beside Variables and Fields (and
-**AAVSO campaigns** on the empty tab opens it). The list (`CampaignsViewModel`) shows each campaign
-with how many of its stars are up at the site and time in the date header, or when the first rises
-before dawn; those with a star up come first, and the search text filters by campaign title or star
-name. Stars a campaign asks for carry an **In an AAVSO campaign** line on the tab. A campaign's page
+On screen, **AAVSO campaign** is the third of the Add button's choices, beside variable stars and
+standard fields. The list (`CampaignsViewModel`) shows each campaign with how many of its stars are
+up at the site and time in the date header, or when the first rises before dawn; those with a star
+up come first. Stars a campaign asks for carry an **In an AAVSO campaign** line on the tab. A campaign's page
 (`CampaignViewModel`) shows its dates, abstract and forum link, and each target with where it is at
-the time shown; a matched target opens the usual
-details screen, which adds it. A name the backend couldn't match to a star is listed without a link. Going the other way, a star's details list the campaigns asking for it under About, each opening its campaign page; opening a photometry target's details refreshes the campaigns (at most every 12 hours) so the link shows without visiting the list first. Details and stars do hang off
+the time shown and an Add button; a matched target also opens the usual details screen. A name the backend couldn't match to a star is listed without a link. Going the other way, a star's details list the campaigns asking for it under About, each opening its campaign page; opening a photometry target's details refreshes the campaigns (at most every 12 hours) so the link shows without visiting the list first. Details and stars do hang off
 `added_targets` by foreign key, so removing a target removes everything fetched for it.
 
 **Arriving later (ADR 0033).** A star no one has added before has no file yet. The repository

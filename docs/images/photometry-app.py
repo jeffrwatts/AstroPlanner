@@ -13,7 +13,7 @@ c.text(24, 54, "Shared Kotlin (:shared, :astro) under Compose and SwiftUI screen
 
 # ---- UI layer ---------------------------------------------------------------
 c.region(20, 70, 1560, 330, "UI layer")
-cols = [(50, "Photometry tab", "PhotometryScreen (Compose) · PhotometryView (SwiftUI)"),
+cols = [(50, "Photometry tab and its Add screens", "PhotometryScreen, AddTargetScreens · PhotometryView, AddTargetViews"),
         (590, "Object Details", "ObjectDetailsScreen · ObjectDetailsView"),
         (1130, "Field of View", "FieldOfViewScreen · FieldOfViewView")]
 W = 420
@@ -23,11 +23,11 @@ c.arrow([(470, 136), (588, 136)], "opens a row", (482, 128))
 c.arrow([(1010, 136), (1128, 136)], "Field of view", (1022, 128))
 
 vms = [
-    ["!PhotometryViewModel",
-     "~state: added targets, up first, then by rise time",
-     "~night header (date, time, Moon); search matches",
-     "~index status: loading · ready · unavailable",
-     "~events: search · searchKind · scrub or shift the night",
+    ["!PhotometryViewModel · AddPhotometryTargetsViewModel",
+     "~state: added targets, up first, then by rise time;",
+     "~night header (date, time, Moon)",
+     "~Add: variable matches or every field; index status",
+     "~events: scrub or shift the night · search · add",
      "~startFetchingPending / stop… while the tab shows"],
     ["!ObjectDetailsViewModel",
      "~state: period, range, tonight's predicted maxima or minima",

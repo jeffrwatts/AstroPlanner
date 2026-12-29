@@ -62,21 +62,36 @@ class AppJourneysTest {
     @Test
     fun photometrySearchFindsAVariableStar() {
         compose.onNode(hasText("Photometry") and hasClickAction()).performClick()
-        // The button on an empty tab, or the search icon once targets are added.
-        compose.waitUntilAtLeastOneExists(hasText("Find a variable star") or hasContentDescription("Find a variable star"), TIMEOUT)
-        compose.onAllNodes(hasText("Find a variable star") or hasContentDescription("Find a variable star")).onFirst().performClick()
+        openAddScreen(emptyTabButton = "Find a variable star", choice = "Variable star")
         compose.onNode(hasSetTextAction()).performTextInput("MP UMa")
         // The first launch downloads the index (about 0.7 MB) before it can search.
         compose.waitUntilAtLeastOneExists(hasText("MP UMa") and !hasSetTextAction(), INDEX_TIMEOUT)
     }
 
     @Test
-    fun photometrySearchOffersCampaigns() {
+    fun photometryAddOffersCampaigns() {
         compose.onNode(hasText("Photometry") and hasClickAction()).performClick()
-        compose.waitUntilAtLeastOneExists(hasText("AAVSO campaigns") or hasContentDescription("Find a variable star"), TIMEOUT)
-        compose.onAllNodes(hasText("AAVSO campaigns") or hasContentDescription("Find a variable star")).onFirst().performClick()
-        compose.onNode(hasText("Campaigns") and hasClickAction()).performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Campaign or star name"), TIMEOUT)
+        openAddScreen(emptyTabButton = "AAVSO campaigns", choice = "AAVSO campaign")
+        // The list, or why there is none yet.
+        compose.waitUntilAtLeastOneExists(
+            hasText("AAVSO campaigns: researchers", substring = true) or hasText("Downloading the current campaigns", substring = true) or
+                hasText("download the next time", substring = true) or hasText("No campaign is asking", substring = true),
+            TIMEOUT,
+        )
+    }
+
+    /** One of the ways to add: the empty tab's own button, or the Add target button's choice once targets are added. */
+    private fun openAddScreen(emptyTabButton: String, choice: String) {
+        val onEmptyTab = hasText(emptyTabButton) and hasClickAction()
+        val addButton = hasText("Add target") and hasClickAction()
+        compose.waitUntilAtLeastOneExists(onEmptyTab or addButton, TIMEOUT)
+        if (compose.onAllNodes(onEmptyTab).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNode(onEmptyTab).performClick()
+        } else {
+            compose.onNode(addButton).performClick()
+            compose.waitUntilAtLeastOneExists(hasText(choice), TIMEOUT)
+            compose.onNode(hasText(choice)).performClick()
+        }
     }
 
     @Test

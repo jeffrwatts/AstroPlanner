@@ -7,7 +7,6 @@ import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
-import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.core.retry.retryWithBackoff
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
@@ -27,10 +26,8 @@ import com.jeffrwatts.astroplanner.skytonight.PlanningTimeControls
 import com.jeffrwatts.astroplanner.skytonight.everyMinute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -39,7 +36,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -79,31 +75,14 @@ data class PhotometryUiState(
     val timeZoneId: String? = null,
     /** The date, time and Moon header; null without a location. */
     val nightView: NightView? = null,
-    /** What the user typed to find a target to add; blank shows the targets, or every field when browsing fields. */
-    val query: String = "",
-    /** What the search looks for: variable stars, or standard fields. */
-    val searchKind: PhotometryKind = PhotometryKind.VARIABLE,
-    /**
-     * The search shows AAVSO's campaigns instead ([com.jeffrwatts.astroplanner.campaigns.CampaignsViewModel]),
-     * the third way to find a star.
-     */
-    val showsCampaigns: Boolean = false,
-    /**
-     * Entries of the index matching [query], best first. For standard fields with a blank query,
-     * every field: up first, highest first.
-     */
-    val matches: List<TargetMatch> = emptyList(),
-    /** Whether the index can be searched yet. */
-    val listStatus: VariableListStatus = VariableListStatus.LOADING,
 ) {
-    val isSearching: Boolean get() = query.isNotBlank()
-
-    /** Nothing added yet: the tab offers search and the fields browser instead. */
+    /** Nothing added yet: the tab offers the three ways to add one instead. */
     val isEmpty: Boolean get() = rows?.isEmpty() == true
 
     fun eveningDate(zone: TimeZone): LocalDate? = nightView?.eveningDate(zone)
 }
 
+/** Whether the index of variable stars and fields can be searched yet. */
 enum class VariableListStatus {
     /** Downloading the index the first time. */
     LOADING,
@@ -117,8 +96,9 @@ enum class VariableListStatus {
 
 /**
  * State holder for the Photometry tab (ADR 0031, ADR 0032): the targets the user added, where they
- * are at the time shown, and the date, time and Moon header shared with Tonight and My list. A
- * search over the index finds variable stars to add; the fields browser lists every standard field.
+ * are at the time shown, and the date, time and Moon header shared with Tonight and My list. Targets
+ * are added from three other screens: the variable-star search and the standard fields
+ * ([AddPhotometryTargetsViewModel]), and AAVSO's campaigns.
  */
 class PhotometryViewModel(
     private val photometry: PhotometryRepository,
@@ -132,29 +112,6 @@ class PhotometryViewModel(
 ) : ViewModel() {
 
     private val controls = PlanningTimeControls(planning, sites, computeSkyTonight, clock, computeDispatcher, viewModelScope)
-
-    private val query = MutableStateFlow("")
-
-    private val searchKind = MutableStateFlow(PhotometryKind.VARIABLE)
-
-    private val showsCampaigns = MutableStateFlow(false)
-
-    private val listStatus = MutableStateFlow(VariableListStatus.LOADING)
-
-    /**
-     * Searched again when the query, the kind, the added targets or the index change; a newer query
-     * cancels an older search. Standard fields with a blank query are every field, where they are now.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val matches = combine(combine(query, searchKind, ::Pair), photometry.observeAddedIds(), listStatus, sites.observeActiveSite()) { q, added, _, site -> Triple(q, added, site) }
-        .mapLatest { (q, added, site) ->
-            val (text, kind) = q
-            if (kind == PhotometryKind.STANDARD_FIELD && text.isBlank()) {
-                fieldMatches(photometry.standardFields(), added, site.location, clock.now())
-            } else {
-                photometry.search(text, kind)
-            }
-        }
 
     private val targetsState = combine(
         sites.observeActiveSite(),
@@ -174,27 +131,12 @@ class PhotometryViewModel(
         )
     }.flowOn(computeDispatcher).conflate()
 
-    val uiState: StateFlow<PhotometryUiState> = combine(targetsState, combine(query, searchKind, showsCampaigns, ::Triple), matches, listStatus) { state, (text, kind, campaignsShown), found, status ->
-        val browsing = kind == PhotometryKind.STANDARD_FIELD
-        state.copy(
-            query = text,
-            searchKind = kind,
-            showsCampaigns = campaignsShown,
-            matches = if (text.isBlank() && !browsing) emptyList() else found,
-            listStatus = status,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotometryUiState())
+    val uiState: StateFlow<PhotometryUiState> = targetsState.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotometryUiState())
 
     init {
         // The index when due, and the files of added targets that have none yet. Also run at launch,
         // with the catalog; this catches a first open after a failed launch refresh.
-        viewModelScope.launch {
-            listStatus.value = when (photometry.refresh()) {
-                is RefreshResult.Success -> VariableListStatus.READY
-                // An index cached earlier still searches; only a phone that never had one can't.
-                is RefreshResult.Failure -> if (photometry.cachedIndexCount() > 0) VariableListStatus.READY else VariableListStatus.UNAVAILABLE
-            }
-        }
+        viewModelScope.launch { photometry.refresh() }
     }
 
     private var fetchingPending: Job? = null
@@ -219,22 +161,6 @@ class PhotometryViewModel(
             .map { targets -> targets.any { it.chartId.isBlank() } }
             .distinctUntilChanged()
             .collectLatest { waiting -> if (waiting) retryWithBackoff { photometry.fetchPending() } }
-    }
-
-    /** Searches the index for [text]; blank goes back to the targets, or to every field when browsing fields. */
-    fun search(text: String) {
-        query.value = text
-    }
-
-    /** Searches variable stars, or browses standard fields. */
-    fun searchKind(kind: PhotometryKind) {
-        searchKind.value = kind
-        showsCampaigns.value = false
-    }
-
-    /** Shows AAVSO's campaigns in the search instead. */
-    fun showCampaigns() {
-        showsCampaigns.value = true
     }
 
     fun scrubNight(fraction: Float) = controls.scrubNight(uiState.value.nightView?.night, fraction)

@@ -34,8 +34,11 @@ death. Tapping the selected tab again pops its stack to the first screen.
 |-----|--------|
 | `SkyTonightKey` | Sky tab: the catalog's objects up at the time shown |
 | `MyListKey` | Plan tab: the bookmarked objects (ADR 0029) |
-| `PhotometryKey` | Photometry tab: variable stars and standard fields the user added (ADR 0032); its search finds stars, fields and AAVSO campaigns |
-| `CampaignKey(campaignId)` | One AAVSO campaign and its stars (from Photometry's search or a star's details, ADR 0038) |
+| `PhotometryKey` | Photometry tab: variable stars and standard fields the user added (ADR 0032); its Add button opens the next three |
+| `VariableSearchKey` | Searching the variable stars by name, to add them (from Photometry) |
+| `StandardFieldsKey` | Every standard field, up first, to add them (from Photometry) |
+| `CampaignsKey` | AAVSO's current campaigns (from Photometry, ADR 0038) |
+| `CampaignKey(campaignId)` | One AAVSO campaign and its stars to add (from the campaigns or a star's details, ADR 0038) |
 | `ToolsKey` | Tools tab: tiles for polar alignment, sites and equipment, and About (ADR 0028, amended) |
 | `PolarAlignmentKey` | Rough polar alignment and the Polaris clock (from Tools) |
 | `ObjectDetailsKey(objectId, timeEpochMillis)` | Details of one object, for the time the list showed |

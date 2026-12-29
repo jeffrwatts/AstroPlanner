@@ -3,9 +3,8 @@ import SwiftUI
 
 private let campaignsCredit = "From AAVSO Observing Campaigns. Star positions and ranges from the AAVSO International Variable Star Index (VSX)."
 
-/// AAVSO's current photometry campaigns (ADR 0038), the third way to find a star in Photometry's
-/// search: those with a star up at the time shown first, filtered by what was typed. Matches
-/// Android over the same shared ViewModel.
+/// AAVSO's current photometry campaigns (ADR 0038), the third way to add to the Photometry tab:
+/// those with a star up at the time shown first. Matches Android over the same shared ViewModel.
 struct CampaignList: View {
     let state: CampaignsUiState?
     let openCampaign: (Int32) -> Void
@@ -69,7 +68,7 @@ struct CampaignList: View {
         case .unavailable where campaigns.isEmpty: return "The campaigns download the next time you open them online."
         default:
             if !campaigns.isEmpty { return nil }
-            return state.query.trimmingCharacters(in: .whitespaces).isEmpty ? "No campaign is asking for photometry right now." : "No campaign matches."
+            return "No campaign is asking for photometry right now."
         }
     }
 }
@@ -98,8 +97,11 @@ struct CampaignView: View {
                     Section {
                         ForEach(Array(campaign.targets.enumerated()), id: \.offset) { _, target in
                             if let row = target.row {
-                                Button { openObject(row.id) } label: { CampaignTargetView(target: target, zoneId: state?.timeZoneId) }
-                                    .buttonStyle(.plain)
+                                HStack(spacing: 0) {
+                                    Button { openObject(row.id) } label: { CampaignTargetView(target: target, zoneId: state?.timeZoneId) }
+                                        .buttonStyle(.plain)
+                                    AddOrAdded(name: row.name, added: target.inPhotometry) { viewModel.add(id: row.id) }
+                                }
                             } else {
                                 CampaignTargetView(target: target, zoneId: state?.timeZoneId)
                             }
@@ -144,7 +146,8 @@ struct CampaignView: View {
     }
 }
 
-/// A target as the tab shows one, with the campaign's own spelling when VSX names it differently.
+/// A target as the tab shows one, with the campaign's own spelling when VSX names it differently; its
+/// Add button sits beside it.
 private struct CampaignTargetView: View {
     let target: CampaignTargetRow
     let zoneId: String?
@@ -169,9 +172,6 @@ private struct CampaignTargetView: View {
                 }
             }
             Spacer(minLength: 12)
-            if target.inPhotometry {
-                Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel("In Photometry")
-            }
             if let row, let position = row.position {
                 VStack(alignment: .trailing, spacing: 2) {
                     if row.isUp {

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignSummary
-import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
@@ -45,12 +44,10 @@ data class CampaignListItem(
 data class CampaignsUiState(
     /**
      * Those with stars up at the time shown first, then those with one rising later in the night,
-     * then the rest; newest first within each. Only those matching [query]. Null until loaded.
+     * then the rest; newest first within each. Null until loaded.
      */
     val campaigns: List<CampaignListItem>? = null,
     val status: CampaignsStatus = CampaignsStatus.LOADING,
-    /** Filters by campaign title or star name. */
-    val query: String = "",
     /** IANA id rise times are shown in: the site's. Null without a location. */
     val timeZoneId: String? = null,
 )
@@ -67,8 +64,7 @@ enum class CampaignsStatus {
 }
 
 /**
- * State holder for the campaign list, one of the three ways to find a star in Photometry's search
- * (ADR 0038): AAVSO's current photometry campaigns, downloaded again when half a day old, each with
+ * State holder for the campaign list, one of the three ways to add to the Photometry tab (ADR 0038): AAVSO's current photometry campaigns, downloaded again when half a day old, each with
  * when its stars are up at the active site and the time shown in the date header.
  */
 class CampaignsViewModel(
@@ -81,8 +77,6 @@ class CampaignsViewModel(
 ) : ViewModel() {
 
     private val status = MutableStateFlow(CampaignsStatus.LOADING)
-
-    private val query = MutableStateFlow("")
 
     private val shownTime: Flow<Instant> =
         combine(planning.plannedTime, ticks.onStart { emit(Unit) }) { planned, _ -> planned ?: clock.now() }
@@ -98,23 +92,22 @@ class CampaignsViewModel(
         val items = list.map { summary ->
             val stars = targets[summary.id].orEmpty()
             val item = summary.toItem()
-            if (location == null) return@map Entry(item, stars)
+            if (location == null) return@map item
             val rows = stars.mapNotNull { it.target }.map { PhotometryViewModel.rowOf(it, location, at) }
             val up = rows.count { it.isUp }
             val rise = if (up > 0) null else rows.mapNotNull { it.rises }.filter { night == null || it <= night.darkEnd }.minOrNull()
-            Entry(item.copy(upCount = up, nextRise = rise), stars)
+            item.copy(upCount = up, nextRise = rise)
         }
         Placed(items, site.timeZoneId)
     }.flowOn(computeDispatcher).conflate()
 
-    val uiState: StateFlow<CampaignsUiState> = combine(placed, status, query) { placed, status, text ->
-        val shown = if (placed.entries.isNotEmpty()) CampaignsStatus.READY else status
-        val items = placed.entries.filter { it.matches(text) }.map { it.item }
+    val uiState: StateFlow<CampaignsUiState> = combine(placed, status) { placed, status ->
+        val shown = if (placed.items.isNotEmpty()) CampaignsStatus.READY else status
+        val items = placed.items
             .sortedBy { when { it.upCount > 0 -> 0; it.nextRise != null -> 1; else -> 2 } }
         CampaignsUiState(
             campaigns = items.takeIf { shown != CampaignsStatus.LOADING },
             status = shown,
-            query = text,
             timeZoneId = placed.timeZoneId,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CampaignsUiState())
@@ -128,20 +121,7 @@ class CampaignsViewModel(
         }
     }
 
-    /** Filters the list by campaign title or star name; blank shows every campaign. */
-    fun filter(text: String) {
-        query.value = text
-    }
-
-    private data class Entry(val item: CampaignListItem, val stars: List<CampaignTarget>) {
-        fun matches(text: String): Boolean {
-            val q = text.trim()
-            return q.isEmpty() || item.title.contains(q, ignoreCase = true) ||
-                stars.any { it.name.contains(q, ignoreCase = true) || it.target?.name?.contains(q, ignoreCase = true) == true }
-        }
-    }
-
-    private data class Placed(val entries: List<Entry>, val timeZoneId: String?)
+    private data class Placed(val items: List<CampaignListItem>, val timeZoneId: String?)
 }
 
 internal fun CampaignSummary.toItem() = CampaignListItem(
