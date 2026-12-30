@@ -30,7 +30,10 @@ folder depends on it except through AstroPlanner's own API.
    boundaries.
 4. **Rules:** the documentation rule in `CLAUDE.md`; no secrets; the PR template is filled in,
    including the best-practice mapping for architecture changes.
-5. **Architectural element:** does the change add the **first element of its kind in the whole
+5. **Both platforms:** a change to what a screen shows or does changes both the Compose screen in
+   `androidApp/` and its SwiftUI counterpart in `iosApp/`, unless the pull request explains why
+   it applies to one platform only. Request changes if one side is missing.
+6. **Architectural element:** does the change add the **first element of its kind in the whole
    app**, as `CLAUDE.md` defines it: the first repository, data source, ViewModel, DI module,
    navigation setup, database, network client, build/CI pipeline or Gradle module? A new
    repository, ViewModel or table in a new feature follows an approved pattern and is not

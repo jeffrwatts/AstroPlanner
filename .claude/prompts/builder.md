@@ -35,11 +35,22 @@ resolving any conflicts, so the branch is up to date. Address every review comme
 Reviewer agent and the owner: change the code, or reply on the pull request explaining why not.
 Push to the same branch.
 
+## Both platforms
+
+AstroPlanner ships on Android and iOS, and a change is done only when it works on both. Shared
+Kotlin (`shared/`, `astro/`) serves both; the screens are written twice: Compose in `androidApp/`
+and SwiftUI in `iosApp/`. A change to what a screen shows or does changes the matching Android
+and iOS code in the same pull request: find the iOS counterpart (`grep` `iosApp/` for the
+component's or screen's name) and make the same change there. Swift can't be built on your
+runner; CI builds iOS, so read the surrounding Swift carefully and follow its patterns. Say in
+the pull request what changed on each platform. If the change truly applies to one platform
+only (an Android-only API, for example), say why.
+
 ## Working steps
 
 1. Create a branch `agent/issue-<n>-<short-description>` from `main` (not in `revise` mode).
-2. Make the change with tests. Keep it to the issue; note anything else you find in the pull
-   request description instead of fixing it.
+2. Make the change with tests, on both platforms (see *Both platforms*). Keep it to the issue;
+   note anything else you find in the pull request description instead of fixing it.
 3. Run `./gradlew check :androidApp:assembleDebug`. Fix failures until it passes. Do not
    disable, skip or weaken tests to make it pass.
 4. Commit with clear messages ending with the line
