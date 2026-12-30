@@ -28,10 +28,11 @@ adding `agent:build`, since anyone with the app can write it.
 - Each report also carries the **screens shown before it**: both platforms' navigation calls
   `recordScreen` with the same names (`Sky`, `Photometry/AddVariable`, `Tools/Backup`).
 - Debug builds have no Sentry DSN, so nothing is sent from them.
-- **Google Play's pre-launch test devices** (Firebase Test Lab, which runs every uploaded build) don't
-  report two failures their setup causes every time: `site.point_details` / `http_429` (their shared
+- **Test devices**, meaning Google Play's pre-launch devices (Firebase Test Lab, which runs every
+  uploaded build) and any emulator (Play's app review uses them), don't report two failures their
+  setup causes every time: `site.point_details` / `http_429` (their shared
   addresses use up Open-Meteo's daily limit through other apps) and `appcheck.token` /
-  `appcheck.refused` (their emulators can never pass Play Integrity). Everything else, crashes
+  `appcheck.refused` (emulators can never pass Play Integrity). Everything else, crashes
   included, is reported from them as from any phone.
 
 ## What is reported

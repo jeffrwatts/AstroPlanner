@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.android
 
 import android.app.Application
+import android.os.Build
 import android.provider.Settings
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -26,8 +27,9 @@ class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
             dsn = BuildConfig.SENTRY_DSN,
             environment = if (BuildConfig.DEBUG) "debug" else "release",
             release = "${BuildConfig.APPLICATION_ID}@${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}",
-            // Play's pre-launch report runs on Firebase Test Lab devices, which set this.
-            onGoogleTestDevice = Settings.System.getString(contentResolver, "firebase.test.lab") == "true",
+            // Play's pre-launch report runs on Firebase Test Lab devices, which set this; Play's app
+            // review runs on emulators that don't.
+            onTestDevice = Settings.System.getString(contentResolver, "firebase.test.lab") == "true" || isEmulator(),
         )
         // Before anything asks for an App Check token. Auto-refresh is off so tokens are fetched
         // only when a lookup needs one, not on every launch (each Play Integrity call counts
@@ -67,3 +69,7 @@ class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
         }
         .build()
 }
+
+/** True on an Android emulator image, which can never pass Play Integrity. */
+private fun isEmulator(): Boolean =
+    Build.HARDWARE in setOf("ranchu", "goldfish") || Build.PRODUCT.startsWith("sdk_gphone") || Build.FINGERPRINT.startsWith("generic")
