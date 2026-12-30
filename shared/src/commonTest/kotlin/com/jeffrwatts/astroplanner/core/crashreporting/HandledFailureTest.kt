@@ -92,4 +92,14 @@ class HandledFailureTest {
         assertEquals("version 2.5 of 3", "version 2.5 of 3".withoutPersonalData())
         assertEquals(200, "x".repeat(500).withoutPersonalData().length)
     }
+
+    @Test
+    fun onlyOpenMeteosLimitIsQuietOnGooglesTestDevices() {
+        val limit = HandledFailure("site.point_details", "http_429")
+        assertFalse(isReportedFrom(limit, onGoogleTestDevice = true))
+        assertTrue(isReportedFrom(limit, onGoogleTestDevice = false))
+        assertTrue(isReportedFrom(HandledFailure("site.point_details", "http_500"), onGoogleTestDevice = true))
+        assertTrue(isReportedFrom(HandledFailure("feed.catalog", "http_429"), onGoogleTestDevice = true))
+        assertTrue(isReportedFrom(HandledFailure("appcheck.token", "IntegrityServiceException"), onGoogleTestDevice = true))
+    }
 }

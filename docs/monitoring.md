@@ -41,7 +41,7 @@ adding `agent:build`, since anyone with the app can write it.
 | `appcheck.refused` | `http_401`, `http_403` | The lookup service refused a lookup or a preparation request. |
 | `lookup.service` | `http_<status>`, `unreadable` | The lookup service failed in some other way. |
 | `site.location` | `play_services_<code>`, `core_location_<code>` | No device position because location services failed. No fix in time (indoors, location off) and a refused permission aren't reported. |
-| `site.place_search`, `site.place_name`, `site.point_details` | `http_<status>`, `unreadable`, `unexpected`, `unknown_time_zone` | A lookup for adding a site failed, or the time zone service named a zone this phone doesn't know, which would put every time at that site off. |
+| `site.place_search`, `site.place_name`, `site.point_details` | `http_<status>`, `unreadable`, `unexpected`, `unknown_time_zone` | A lookup for adding a site failed, or the time zone service named a zone this phone doesn't know, which would put every time at that site off. `site.point_details` / `http_429` (Open-Meteo's daily limit, per IP address) isn't reported from Google Play's pre-launch test devices, whose shared addresses reach it through other apps. |
 | `backup.read` | `unreadable`, `malformed`, `too_new` | A file that says it is an AstroPlanner backup couldn't be used. Any other file is the person's choice, not a fault. |
 | `backup.export`, `backup.restore` | `write_failed`, `database` | Saving or restoring a backup failed. |
 
