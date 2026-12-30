@@ -1,8 +1,8 @@
-AstroPlanner helps you decide what to observe or image tonight, and when.
+AstroPlanner helps you decide what to observe or image on any night, and when.
 
 Pick a night and a site, and AstroPlanner lists the deep-sky objects and planets that will be up, ranked by altitude, with their transit times and the Moon's phase. Slide through the night to see how the sky changes hour by hour.
 
-WHAT'S UP TONIGHT
+WHAT'S UP ON ANY NIGHT
 • A curated catalog of galaxies, nebulae and star clusters, plus the planets
 • Altitude, direction and transit time for every object
 • Moon phase, and when the Moon is up
