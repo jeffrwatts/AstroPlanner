@@ -1,0 +1,51 @@
+AstroPlanner helps you decide what to observe or image on any night, and when.
+
+Pick a night and a site, and AstroPlanner lists the deep-sky objects and planets that will be up, ranked by altitude, with their transit times and the Moon's phase. Slide through the night to see how the sky changes hour by hour.
+
+WHAT'S UP ON ANY NIGHT
+• A curated catalog of galaxies, nebulae and star clusters, plus the planets
+• Altitude, direction and transit time for every object
+• Moon phase, and when the Moon is up
+• Search by name or catalog number, and look up objects that aren't in the catalog
+
+OBJECT DETAILS
+• A photo of each object, and its coordinates
+• Altitude chart for the whole night, with the Moon alongside
+• A minimum-altitude line so you can see when a target clears your trees or roofline
+
+FIELD OF VIEW
+• Enter your telescope, reducer or Barlow and camera
+• See your camera frame on a real sky survey image of the target
+• Drag, pinch and twist to plan framing and camera rotation
+
+PLAN
+• Bookmark objects and variable stars for your next session
+• Keep your framing and setup for each object
+
+PHOTOMETRY
+• Add variable stars to time, and standard fields to calibrate with
+• Predicted maxima and minima marked on the night's altitude chart
+• Comparison stars labelled on the sky survey image
+• Browse current AAVSO observing campaigns and add their stars in one tap
+• Works offline once a star is added
+
+JUPITER
+• Positions of Io, Europa, Ganymede and Callisto at any time of night
+• Great Red Spot transits for the night
+
+POLAR ALIGNMENT
+• Find the pole with your phone's camera and compass
+• Polaris clock showing where Polaris sits around the pole right now
+
+EASY TO READ
+Large type, high contrast and generous touch targets. AstroPlanner follows your phone's font size setting.
+
+OBSERVING SITES
+Use your current location, or pick your favorite dark-sky sites on a map. Times are shown in the site's own time zone.
+
+YOUR DATA
+Everything you save stays on your phone. Back it up to a file and restore it on a new phone.
+
+AstroPlanner is free, with no ads and no accounts.
+
+Credits: field-of-view images are from the Digitized Sky Survey (STScI), CC BY-NC-SA 4.0, via CDS hips2fits and NASA SkyView. Variable star and campaign information comes from the AAVSO; AstroPlanner is not affiliated with the AAVSO. Astronomy calculations use Astronomy Engine by Don Cross. Full credits are in Tools › Credits.
