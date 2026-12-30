@@ -51,7 +51,8 @@ star** (or field) on a photometry target's details. `FeedbackViewModel` sends th
 `FeedbackRepository` (`SentryFeedbackRepository`) as a Sentry event of its own:
 
 - tagged `feedback.about` (`general` or `photometry_star`) and `feedback.subject` (the target's id);
-- with the text as the `message` extra and as Sentry user feedback, and the title
+- with the text as the `message` extra (not also as Sentry user feedback, which Sentry files as a
+  second issue), and the title
   `Feedback (mpuma): <first line>`;
 - grouped one issue per message, so each can open its own GitHub issue;
 - with context extras: `shownTime`, `site.kind` and `site.timeZone`, never the site's position or name;
