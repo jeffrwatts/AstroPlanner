@@ -38,3 +38,11 @@ A full equipment catalog with search is wanted later (#36), but not for the firs
 - The form keeps its typed text in the dialog and sends each change to the ViewModel. Holding
   the text only in the ViewModel's `StateFlow` lost characters typed quickly, because the field
   received each value a frame late; the site form had the same problem and is fixed the same way.
+
+## Amendment, 2026-12-29: no preset setups
+
+New installs start with no setups. The three presets were someone's particular equipment, chosen
+before the equipment catalog (#36) existed; with the catalog's type-ahead, adding your own
+telescope, reducer and camera takes a few taps, and presets only had to be found and deleted.
+Field of view shows the survey image without a frame until a setup is added, with a line pointing
+to Tools › Equipment. Installs that already have the presets keep them, as ordinary setups.

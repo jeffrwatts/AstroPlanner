@@ -16,7 +16,7 @@ in `shared/.../backup/data/BackupFile.kt`.
   fields they don't know.
 - Times are Unix epoch milliseconds (UTC).
 - Ids are the database's (ADR 0039): sites and setups have random UUIDs, or fixed ids for the
-  preloaded site and preset setups. Plans and saved objects are keyed by the object id
+  preloaded site (and the preset setups older installs have). Plans and saved objects are keyed by the object id
   (`m51`, `custom-arp274`), photometry targets by the star or field id.
 - Every record and choice carries `updatedAtEpochMillis`, the time it last changed.
 - Within each list an id appears once; a file breaking that is refused.
@@ -72,7 +72,7 @@ The device's last position is not part of the file: it belongs to the device.
         {
             "objectId": "m51",
             "bookmarkedAtEpochMillis": 1798400000000,
-            "equipmentSetupId": "preset-redcat-61",
+            "equipmentSetupId": "3f1c9a52-7d4e-4b8a-9e61-2c5d8f0a7b13",
             "framing": { "centerRaDegrees": 202.47, "centerDecDegrees": 47.2, "cameraAngleDegrees": 30.0 },
             "updatedAtEpochMillis": 1798400000000
         }

@@ -68,7 +68,7 @@ class UserDataRepositoryTest {
         val old = newPhone().apply { fill() }
         val export = old.repository().export()
         assertEquals("AstroPlanner backup 2026-12-28.json", export.fileName)
-        assertEquals(BackupCounts(sites = 2, equipmentSetups = 4, plans = 1, savedObjects = 1, photometryTargets = 1, settings = 3), export.counts)
+        assertEquals(BackupCounts(sites = 2, equipmentSetups = 1, plans = 1, savedObjects = 1, photometryTargets = 1, settings = 3), export.counts)
 
         val fresh = newPhone()
         val read = assertIs<BackupReadResult.Valid>(fresh.repository().read(export.text))
@@ -79,7 +79,7 @@ class UserDataRepositoryTest {
 
     @Test
     fun replaceMakesThePhoneMatchTheBackup() = runTest {
-        val backup = newPhone().repository().export().text // the preloaded site and presets only
+        val backup = newPhone().repository().export().text // the preloaded site only
         val phone = newPhone().apply { fill() }
 
         val read = assertIs<BackupReadResult.Valid>(phone.repository().read(backup))
@@ -113,7 +113,7 @@ class UserDataRepositoryTest {
         assertEquals(setOf("m42", "m51"), rows.plans.map { it.objectId }.toSet(), "nothing deleted")
         assertEquals("setup-ref", rows.plans.single { it.objectId == "m51" }.equipmentSetupId)
         assertEquals(25.0, rows.preferences?.minimumAltitudeDegrees)
-        assertEquals(1, written.sites, "only the dark site; the presets and Home were not newer")
+        assertEquals(1, written.sites, "only the dark site; the preloaded site and Home were not newer")
     }
 
     @Test

@@ -250,6 +250,9 @@ private struct Controls: View {
             }
             .buttonStyle(.bordered)
             .disabled(state.setups.isEmpty)
+            if state.setups.isEmpty {
+                Text("Add your telescope and camera in Tools › Equipment to see their frame here.")
+            }
             if let fov = state.activeSetup?.fieldOfView {
                 Text("Frame \(NumbersKt.formatFieldSize(fov: fov)) · \(NumbersKt.formatPixelScale(fov: fov))″/px")
             }

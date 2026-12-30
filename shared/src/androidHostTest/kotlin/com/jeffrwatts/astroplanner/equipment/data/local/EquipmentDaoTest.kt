@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The DAO's real SQL on an in-memory database that starts as a new install does. */
+/** The DAO's real SQL on an in-memory database that starts as a new install does: with no setups. */
 @RunWith(RobolectricTestRunner::class)
 class EquipmentDaoTest {
 
@@ -26,19 +26,17 @@ class EquipmentDaoTest {
     fun closeDatabase() = database.close()
 
     @Test
-    fun newDatabaseHasThePresetSetupsInOrderAndNoSelection() = runTest {
-        val setups = dao.observeSetups().first()
-
-        assertEquals(listOf("C8 with 0.63× reducer", "RedCat 61", "Seestar S30 Pro"), setups.map { it.name })
-        assertEquals(0.63, setups.first().reducerFactor)
-        assertEquals(listOf(3840, 2160), setups.last().let { listOf(it.widthPixels, it.heightPixels) })
+    fun newDatabaseHasNoSetupsAndNoSelection() = runTest {
+        assertEquals(emptyList(), dao.observeSetups().first())
         assertNull(dao.observeSelectedSetupId().first())
-        assertEquals(listOf("preset-c8-reducer", "preset-redcat-61", "preset-seestar-s30-pro"), setups.map { it.id })
     }
 
     @Test
     fun selectingAndDeletingTheSelectedSetupClearsTheSelection() = runTest {
-        val redCat = dao.observeSetups().first()[1].id
+        listOf("setup-c8" to "C8", "setup-redcat" to "RedCat 61", "setup-seestar" to "Seestar").forEach { (id, name) ->
+            dao.insertSetup(EquipmentSetupEntity(id, name, name, 500.0, 1.0, "Camera", 3.76, 4000, 3000, updatedAtEpochMillis = 0))
+        }
+        val redCat = "setup-redcat"
 
         dao.selectSetup(redCat, updatedAt = 1)
         assertEquals(redCat, dao.observeSelectedSetupId().first())
