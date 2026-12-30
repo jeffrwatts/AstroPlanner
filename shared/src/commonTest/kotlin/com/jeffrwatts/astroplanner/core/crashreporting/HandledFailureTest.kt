@@ -108,18 +108,18 @@ class HandledFailureTest {
     }
 
     @Test
-    fun onlyOpenMeteosLimitAndAppCheckAreQuietOnGooglesTestDevices() {
+    fun onlyOpenMeteosLimitAndAppCheckAreQuietOnTestDevices() {
         val quiet = listOf(
             HandledFailure("site.point_details", "http_429"),
             HandledFailure("appcheck.token", "http_403"),
             HandledFailure("appcheck.refused", "http_401"),
         )
         quiet.forEach {
-            assertFalse(isReportedFrom(it, onGoogleTestDevice = true), it.key)
-            assertTrue(isReportedFrom(it, onGoogleTestDevice = false), it.key)
+            assertFalse(isReportedFrom(it, onTestDevice = true), it.key)
+            assertTrue(isReportedFrom(it, onTestDevice = false), it.key)
         }
-        assertTrue(isReportedFrom(HandledFailure("site.point_details", "http_500"), onGoogleTestDevice = true))
-        assertTrue(isReportedFrom(HandledFailure("feed.catalog", "http_429"), onGoogleTestDevice = true))
-        assertTrue(isReportedFrom(HandledFailure("lookup.service", "http_500"), onGoogleTestDevice = true))
+        assertTrue(isReportedFrom(HandledFailure("site.point_details", "http_500"), onTestDevice = true))
+        assertTrue(isReportedFrom(HandledFailure("feed.catalog", "http_429"), onTestDevice = true))
+        assertTrue(isReportedFrom(HandledFailure("lookup.service", "http_500"), onTestDevice = true))
     }
 }
