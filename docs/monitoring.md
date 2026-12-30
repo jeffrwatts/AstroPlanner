@@ -42,7 +42,7 @@ adding `agent:build`, since anyone with the app can write it.
 | `photometry.download` | `http_<status>`, `unreadable` | A star's file failed to download (subject: the star). |
 | `photometry.preparation` | `slow` | A star still isn't prepared after five minutes, which suggests a backend step failed (subject: the star). |
 | `photometry.field` | `file_missing` | A standard field has no file; fields are all built ahead of time. |
-| `appcheck.token` | Android: the root exception's class; iOS: the error's domain and code | Play Integrity or App Attest gave no token. Android adds the Google Play services version and state. |
+| `appcheck.token` | Android: `http_<status>` for a Firebase error carrying a status (403 on a device or emulator that fails Play Integrity), `firebase`, or `unknown`; iOS: the error's domain and code | Play Integrity or App Attest gave no token. Android adds the Google Play services version and state. |
 | `appcheck.refused` | `http_401`, `http_403` | The lookup service refused a lookup or a preparation request. |
 | `lookup.service` | `http_<status>`, `unreadable` | The lookup service failed in some other way. |
 | `site.location` | `play_services_<code>`, `core_location_<code>` | No device position because location services failed. No fix in time (indoors, location off) and a refused permission aren't reported. |
@@ -59,7 +59,8 @@ star** (or field) on a photometry target's details. `FeedbackViewModel` sends th
 `FeedbackRepository` (`SentryFeedbackRepository`) as a Sentry event of its own:
 
 - tagged `feedback.about` (`general` or `photometry_star`) and `feedback.subject` (the target's id);
-- with the text as the `message` extra and as Sentry user feedback, and the title
+- with the text as the `message` extra (not also as Sentry user feedback, which Sentry files as a
+  second issue), and the title
   `Feedback (mpuma): <first line>`;
 - grouped one issue per message, so each can open its own GitHub issue;
 - with context extras: `shownTime`, `site.kind` and `site.timeZone`, never the site's position or name;
