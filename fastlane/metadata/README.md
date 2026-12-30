@@ -13,9 +13,12 @@ copied into Play Console and App Store Connect by hand.
 | `android/en-US/images/featureGraphic.png` | Feature graphic, 1024×500 |
 | `android/en-US/images/phoneScreenshots/` | Phone screenshots, 1200×2400, in listing order |
 | `ios/testflight/` | App Store Connect › TestFlight › Test Information and Beta App Review |
+| `ios/en-US/name.txt`, `subtitle.txt`, `promotional_text.txt`, `description.txt`, `keywords.txt` | App Store Connect › the iOS version's product page (limits: 30, 30, 170, 4,000 and 100 characters) |
+| `ios/en-US/support_url.txt`, `privacy_url.txt` | Support URL on the version page; Privacy Policy URL under App Information |
+| `ios/en-US/screenshots/` | iPhone 6.9" display screenshots, 1320×2868, in listing order; App Store Connect scales them for smaller iPhones |
 
-The screenshots are from the Android debug build on an emulator, padded at the sides to meet
-Play's 2:1 limit. Map screenshots must keep Google's logo visible.
+The Android screenshots are from the debug build on an emulator, padded at the sides to meet
+Play's 2:1 limit; the iPhone ones are from the debug build on an iPhone Pro Max simulator. Map screenshots must keep Google's logo visible.
 
 The content rating and Data safety answers are forms in Play Console and are not kept here;
 what the app sends is described in `docs/privacy-policy.html`.
