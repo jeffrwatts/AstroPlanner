@@ -13,7 +13,10 @@ import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HandledFailureTest {
 
@@ -46,5 +49,47 @@ class HandledFailureTest {
         val client = HttpClient(MockEngine { respond("", HttpStatusCode.Forbidden) }) { expectSuccess = true }
         val refused = assertFailsWith<ClientRequestException> { client.get("https://example.test/file.json") }
         assertEquals("http_403", downloadFailureReason(refused))
+    }
+
+    @Test
+    fun aReportedCauseKeepsNoPositionSearchOrResponseText() = runTest {
+        val client = HttpClient(MockEngine { respond("""{"reason":"Daily API request limit exceeded near Kona"}""", HttpStatusCode.TooManyRequests) }) {
+            expectSuccess = true
+        }
+        val refused = assertFailsWith<ClientRequestException> {
+            client.get("https://api.open-meteo.com/v1/forecast?latitude=19.6400&longitude=-155.9969&timezone=auto")
+        }
+
+        val cause = HandledFailure("site.point_details", "http_429", cause = refused).cause
+
+        assertIs<ReportedCause>(cause)
+        val reported = cause.message.orEmpty()
+        assertTrue(reported.startsWith("ClientRequestException: "), reported)
+        assertTrue("https://api.open-meteo.com/v1/forecast" in reported, reported)
+        assertTrue("429" in reported, reported)
+        listOf("latitude", "19.64", "155.99", "Kona", "Daily").forEach { assertFalse(it in reported, "$it in $reported") }
+    }
+
+    @Test
+    fun aReportedCauseDropsTheFileTextAndKeepsTheChainsTypes() {
+        val unreadable = IllegalStateException(
+            "restore failed",
+            SerializationException("Unexpected JSON token at offset 40: expected number at path: \$.sites[0].latitude\nJSON input: {\"sites\":[{\"name\":\"Home\",\"latitude\":19.6400}]}"),
+        )
+
+        val cause = HandledFailure("backup.read", "unreadable", cause = unreadable).cause
+
+        assertIs<ReportedCause>(cause)
+        assertEquals("IllegalStateException: restore failed", cause.message)
+        val inner = assertIs<ReportedCause>(cause.cause)
+        assertEquals("SerializationException: Unexpected JSON token at offset 40: expected number at path: \$.sites[0].latitude", inner.message)
+    }
+
+    @Test
+    fun anErrorMessageLosesQueriesAndPreciseNumbers() {
+        assertEquals("GET https://example.test/v1/x failed", "GET https://example.test/v1/x?q=Mauna+Kea&near=19.82,-155.47 failed".withoutPersonalData())
+        assertEquals("at # #", "at 19.8206 -155.4681".withoutPersonalData())
+        assertEquals("version 2.5 of 3", "version 2.5 of 3".withoutPersonalData())
+        assertEquals(200, "x".repeat(500).withoutPersonalData().length)
     }
 }

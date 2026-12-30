@@ -14,6 +14,9 @@ import kotlinx.serialization.SerializationException
  * grouped and searched by. [subject] names the thing affected when there can be several, such
  * as a star's id; each [key] is reported once a launch. [details] are extra facts for whoever
  * looks into it. None of these may carry personal data: no positions, site names or file contents.
+ *
+ * The [cause] is kept only as [ReportedCause]s, whose messages have personal data taken out: an
+ * error's own message can hold a request URL with a position in it, or the text of a file.
  */
 class HandledFailure(
     val feature: String,
@@ -21,7 +24,7 @@ class HandledFailure(
     val subject: String? = null,
     val details: Map<String, String> = emptyMap(),
     cause: Throwable? = null,
-) : Exception(listOfNotNull("$feature: $reason", subject).joinToString(" "), cause) {
+) : Exception(listOfNotNull("$feature: $reason", subject).joinToString(" "), cause?.let(::reportedCause)) {
     val key: String get() = listOfNotNull(feature, reason, subject).joinToString("/")
 }
 
@@ -42,3 +45,35 @@ internal fun downloadFailureReason(error: Throwable): String? = when (error) {
     is IOException -> null
     else -> "unexpected"
 }
+
+/**
+ * A cause as it is reported: the original error's type and its message with personal data taken
+ * out (see [withoutPersonalData]), and its own cause reported the same way.
+ */
+class ReportedCause internal constructor(val type: String, message: String?, cause: ReportedCause?) :
+    Exception(listOfNotNull(type, message).joinToString(": "), cause)
+
+internal fun reportedCause(error: Throwable, depth: Int = 0): ReportedCause =
+    error as? ReportedCause ?: ReportedCause(
+        type = error::class.simpleName ?: "Throwable",
+        message = error.message?.withoutPersonalData(),
+        cause = error.cause?.takeIf { depth < MAX_CAUSE_DEPTH && it !== error }?.let { reportedCause(it, depth + 1) },
+    )
+
+/**
+ * An error message with what could identify a person or place taken out: only its first line
+ * (kotlinx.serialization appends the input it failed on), nothing from Ktor's response `Text:`
+ * on, no query strings in URLs (positions and search text travel there), and no decimal numbers
+ * precise enough to be a coordinate. Short enough to read at a glance.
+ */
+internal fun String.withoutPersonalData(): String = lineSequence().first()
+    .substringBefore(" Text:")
+    .replace(URL_QUERY, "$1")
+    .replace(PRECISE_NUMBER, "#")
+    .trim()
+    .take(MAX_MESSAGE_LENGTH)
+
+private val URL_QUERY = Regex("""(\b[a-z]+://[^\s?#)"']*)[?#][^\s)"']*""", RegexOption.IGNORE_CASE)
+private val PRECISE_NUMBER = Regex("""-?\d+\.\d{3,}""")
+private const val MAX_MESSAGE_LENGTH = 200
+private const val MAX_CAUSE_DEPTH = 5
