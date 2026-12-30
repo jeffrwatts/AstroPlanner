@@ -1,0 +1,9 @@
+First test release of AstroPlanner.
+
+• Sky: see what's up on any night, with altitude, direction and rise/set times
+• Object details with sky survey pictures and your telescope's field of view
+• Plan: save objects for an observing session
+• Photometry: variable stars and AAVSO campaigns with comparison charts
+• Tools: polar alignment, sites, equipment, backup
+
+Found a problem? Tools › Send feedback.
