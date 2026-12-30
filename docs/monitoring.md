@@ -21,7 +21,10 @@ adding `agent:build`, since anyone with the app can write it.
 - **A lost connection is never reported.** Being offline at a dark site is expected; an error status, a
   file that can't be read or a refused request is not.
 - **No personal data:** no coordinates, site names, search text or file contents. Screen names keep
-  catalog ids (`ObjectDetails m31`), which name no one.
+  catalog ids (`ObjectDetails m31`), which name no one. An error's cause is sent as `ReportedCause`:
+  its type and the first line of its message, without URL query strings (where a position or a
+  search travels), response text or coordinate-like numbers. On iOS, Sentry's own failed-request
+  events and network breadcrumbs are off for the same reason.
 - Each report also carries the **screens shown before it**: both platforms' navigation calls
   `recordScreen` with the same names (`Sky`, `Photometry/AddVariable`, `Tools/Backup`).
 - Debug builds have no Sentry DSN, so nothing is sent from them.

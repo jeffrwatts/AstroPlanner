@@ -22,6 +22,11 @@ fun initCrashReporting(dsn: String, environment: String, release: String) {
         options.release = release
         // No personal data: the app has no accounts, and device IPs are not needed for crash triage.
         options.sendDefaultPii = false
+        // The app reports its own failures, without personal data (HandledFailure). On Apple, Sentry
+        // would also report failed requests and keep a breadcrumb of each, with the full URL, and a
+        // site's position or a search travels in a URL.
+        options.enableCaptureFailedRequests = false
+        options.beforeBreadcrumb = { breadcrumb -> breadcrumb.takeUnless { it.type == "http" || it.category == "http" } }
         // Handled failures group by what failed, not by the call stack that reported them.
         options.beforeSend = { event ->
             val feature = event.getTag(TAG_FEATURE)
@@ -67,7 +72,7 @@ internal object SentryErrorReporter : ErrorReporter by OncePerLaunch(
                 error.details.forEach { (key, value) -> scope.setExtra(key, value) }
             }
         } else {
-            Sentry.captureException(error)
+            Sentry.captureException(reportedCause(error))
         }
     },
     repeated = { failure ->
