@@ -15,7 +15,7 @@ import kotlin.test.assertFalse
 
 /**
  * The reset to version 1 (ADR 0039): a file from the earlier history (up to version 18) opens as a
- * fresh install, with the preloaded site and preset setups and nothing from before.
+ * fresh install, with the preloaded site, no setups and nothing from before.
  */
 @RunWith(RobolectricTestRunner::class)
 class DatabaseResetTest {
@@ -42,7 +42,7 @@ class DatabaseResetTest {
         database = opened
 
         assertEquals(listOf("Mauna Kea Visitor Center"), opened.siteDao().observeSites().first().map { it.name })
-        assertEquals(3, opened.equipmentDao().observeSetups().first().size)
+        assertEquals(emptyList(), opened.equipmentDao().observeSetups().first())
         assertFalse(opened.objectPlanDao().observeAll().first().any())
     }
 }

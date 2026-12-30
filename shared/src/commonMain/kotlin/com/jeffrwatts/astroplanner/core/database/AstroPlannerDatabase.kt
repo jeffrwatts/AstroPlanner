@@ -27,7 +27,6 @@ import com.jeffrwatts.astroplanner.deepsky.data.local.DeepSkyObjectEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentDao
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSettingsEntity
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSetupEntity
-import com.jeffrwatts.astroplanner.equipment.data.local.insertPresetEquipment
 import com.jeffrwatts.astroplanner.site.data.local.ObservingSiteEntity
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageDao
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageEntity
@@ -86,7 +85,7 @@ internal abstract class AstroPlannerDatabase : RoomDatabase() {
 }
 
 /**
- * Inserts the preloaded sites and preset equipment when the database file is first created, and
+ * Inserts the preloaded sites when the database file is first created, and
  * after a file from before the reset is wiped. Room calls [onDestructiveMigration] before it
  * recreates the tables, so that case waits for [onOpen].
  */
@@ -110,7 +109,6 @@ internal class PreloadDefaults : RoomDatabase.Callback() {
 
     private fun insertDefaults(connection: SQLiteConnection) {
         insertPreloadedSites(connection)
-        insertPresetEquipment(connection)
     }
 }
 
@@ -132,7 +130,7 @@ internal fun RoomDatabase.Builder<AstroPlannerDatabase>.buildAstroPlannerDatabas
         .build()
 
 /**
- * The preloaded sites and preset equipment on a new install, and a fresh start for a file from
+ * The preloaded sites on a new install, and a fresh start for a file from
  * before the reset to version 1 (a version above the current one; ADR 0039).
  */
 internal fun RoomDatabase.Builder<AstroPlannerDatabase>.astroPlannerDefaults(): RoomDatabase.Builder<AstroPlannerDatabase> =

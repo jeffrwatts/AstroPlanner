@@ -340,6 +340,9 @@ private fun DrawScope.drawCompass(framing: Framing, textMeasurer: TextMeasurer, 
 private fun Controls(uiState: FieldOfViewUiState, framing: Framing, actions: FieldOfViewActions, modifier: Modifier) {
     Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SetupChooser(uiState, actions.onSelectSetup)
+        if (uiState.setups.isEmpty()) {
+            Text(stringResource(R.string.fov_add_setup_hint), style = MaterialTheme.typography.bodyLarge)
+        }
         uiState.activeSetup?.fieldOfView?.let { fov ->
             Text(
                 stringResource(R.string.fov_frame, formatFieldSize(fov), formatPixelScale(fov)),
