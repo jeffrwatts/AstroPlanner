@@ -25,9 +25,13 @@ struct ObjectThumbnail: View {
     let thumbnailUrl: String?
     let moonPhase: AstroMoonPhase?
 
+    private static let moonScale: CGFloat = 0.85
+
     var body: some View {
         if item.kind == .moon, let moonPhase {
-            MoonPhaseView(phase: moonPhase)
+            // A filled disc looks bigger than a rounded square photo of the same size, so it is
+            // drawn smaller inside the same slot; the row's layout is unchanged.
+            MoonPhaseView(phase: moonPhase).scaleEffect(Self.moonScale)
         } else {
             let fallback = Image(defaultPictureName(kind: item.kind, deepSkyType: item.deepSkyType)).resizable().scaledToFill()
             RemoteImage(url: thumbnailUrl) { fallback }
