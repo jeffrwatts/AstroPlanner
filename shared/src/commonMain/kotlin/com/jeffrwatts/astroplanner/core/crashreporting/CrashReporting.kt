@@ -13,9 +13,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * [release] identifies the build (`appId@versionName+versionCode`). The KMP SDK does not set
  * it automatically, and without it Sentry cannot track sessions or tie a crash to a build.
+ *
+ * [onGoogleTestDevice] is true on the devices Google Play's pre-launch report runs each uploaded
+ * build on; a few failures that only their shared networks cause are not reported from them
+ * (see [isReportedFrom]).
  */
-fun initCrashReporting(dsn: String, environment: String, release: String) {
+fun initCrashReporting(dsn: String, environment: String, release: String, onGoogleTestDevice: Boolean = false) {
     if (dsn.isBlank()) return
+    onTestDevice = onGoogleTestDevice
     Sentry.init { options ->
         options.dsn = dsn
         options.environment = environment
@@ -52,6 +57,16 @@ fun recordScreen(name: String) {
 
 private var lastScreen: String? = null
 
+private var onTestDevice = false
+
+/**
+ * False for a failure not worth reporting from Google Play's pre-launch test devices: Open-Meteo's
+ * daily limit, which their shared addresses reach through other apps' use (#177). Everything else,
+ * crashes included, is reported from them as from any phone.
+ */
+internal fun isReportedFrom(failure: HandledFailure, onGoogleTestDevice: Boolean): Boolean =
+    !(onGoogleTestDevice && failure.feature == "site.point_details" && failure.reason == "http_429")
+
 /** Reports a failure the app handled, so its cause can be seen in crash reporting. */
 fun interface ErrorReporter {
     fun report(error: Throwable)
@@ -63,7 +78,8 @@ fun interface ErrorReporter {
  * feature and reason; a repeat only leaves a breadcrumb, which later reports show.
  */
 internal object SentryErrorReporter : ErrorReporter by OncePerLaunch(
-    send = { error ->
+    send = send@{ error ->
+        if (error is HandledFailure && !isReportedFrom(error, onTestDevice)) return@send
         if (error is HandledFailure) {
             Sentry.captureException(error) { scope ->
                 scope.setTag(TAG_FEATURE, error.feature)

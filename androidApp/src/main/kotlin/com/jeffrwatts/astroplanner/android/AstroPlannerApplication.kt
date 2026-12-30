@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.android
 
 import android.app.Application
+import android.provider.Settings
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -25,6 +26,8 @@ class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
             dsn = BuildConfig.SENTRY_DSN,
             environment = if (BuildConfig.DEBUG) "debug" else "release",
             release = "${BuildConfig.APPLICATION_ID}@${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}",
+            // Play's pre-launch report runs on Firebase Test Lab devices, which set this.
+            onGoogleTestDevice = Settings.System.getString(contentResolver, "firebase.test.lab") == "true",
         )
         // Before anything asks for an App Check token. Auto-refresh is off so tokens are fetched
         // only when a lookup needs one, not on every launch (each Play Integrity call counts
