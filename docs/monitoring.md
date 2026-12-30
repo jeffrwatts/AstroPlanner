@@ -28,6 +28,11 @@ adding `agent:build`, since anyone with the app can write it.
 - Each report also carries the **screens shown before it**: both platforms' navigation calls
   `recordScreen` with the same names (`Sky`, `Photometry/AddVariable`, `Tools/Backup`).
 - Debug builds have no Sentry DSN, so nothing is sent from them.
+- **Google Play's pre-launch test devices** (Firebase Test Lab, which runs every uploaded build) don't
+  report two failures their setup causes every time: `site.point_details` / `http_429` (their shared
+  addresses use up Open-Meteo's daily limit through other apps) and `appcheck.token` /
+  `appcheck.refused` (their emulators can never pass Play Integrity). Everything else, crashes
+  included, is reported from them as from any phone.
 
 ## What is reported
 
@@ -54,7 +59,8 @@ star** (or field) on a photometry target's details. `FeedbackViewModel` sends th
 `FeedbackRepository` (`SentryFeedbackRepository`) as a Sentry event of its own:
 
 - tagged `feedback.about` (`general` or `photometry_star`) and `feedback.subject` (the target's id);
-- with the text as the `message` extra and as Sentry user feedback, and the title
+- with the text as the `message` extra (not also as Sentry user feedback, which Sentry files as a
+  second issue), and the title
   `Feedback (mpuma): <first line>`;
 - grouped one issue per message, so each can open its own GitHub issue;
 - with context extras: `shownTime`, `site.kind` and `site.timeZone`, never the site's position or name;
