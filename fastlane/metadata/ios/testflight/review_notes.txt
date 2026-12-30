@@ -1,0 +1,3 @@
+No account or sign-in is needed.
+
+Location is optional: a site can be picked on the map or entered by hand instead. The camera is used only by the polar alignment tool (Tools › Polar alignment). Tools › Send feedback sends the message typed there, with the app version and device model.

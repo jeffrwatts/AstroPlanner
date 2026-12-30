@@ -1,0 +1,5 @@
+AstroPlanner helps you decide what to observe or image tonight, and when.
+
+Pick a night and a site to see the deep-sky objects and planets that will be up, ranked by altitude, with transit times and the Moon. Each object has a sky survey picture with your telescope and camera's field of view. Save objects to a plan, follow variable stars and AAVSO campaigns with comparison-star charts, and use the polar alignment and Jupiter tools.
+
+Please report anything that looks wrong through Tools › Send feedback in the app.
