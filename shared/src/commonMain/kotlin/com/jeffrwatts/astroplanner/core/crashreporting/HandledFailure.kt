@@ -37,9 +37,12 @@ internal fun ErrorReporter.reportDownloadFailure(feature: String, error: Throwab
     report(HandledFailure(feature, reason, cause = error))
 }
 
-/** `http_404`, `unreadable` or `unexpected`; null for a failed connection, which is no fault of ours. */
+/**
+ * `http_404`, `unreadable` or `unexpected`; null for a failed connection or a transient gateway
+ * error (502, 503, 504), which are no fault of ours and clear up on the next refresh.
+ */
 internal fun downloadFailureReason(error: Throwable): String? = when (error) {
-    is ResponseException -> "http_${error.response.status.value}"
+    is ResponseException -> error.response.status.value.takeUnless { it in TRANSIENT_GATEWAY_STATUSES }?.let { "http_$it" }
     is ContentConvertException, is SerializationException, is IllegalArgumentException -> "unreadable"
     // Includes timeouts, which Ktor reports as IOExceptions.
     is IOException -> null
@@ -75,5 +78,6 @@ internal fun String.withoutPersonalData(): String = lineSequence().first()
 
 private val URL_QUERY = Regex("""(\b[a-z]+://[^\s?#)"']*)[?#][^\s)"']*""", RegexOption.IGNORE_CASE)
 private val PRECISE_NUMBER = Regex("""-?\d+\.\d{3,}""")
+private val TRANSIENT_GATEWAY_STATUSES = setOf(502, 503, 504)
 private const val MAX_MESSAGE_LENGTH = 200
 private const val MAX_CAUSE_DEPTH = 5

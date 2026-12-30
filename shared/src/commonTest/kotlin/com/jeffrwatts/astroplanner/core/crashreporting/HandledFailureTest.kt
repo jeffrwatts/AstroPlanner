@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
@@ -49,6 +50,19 @@ class HandledFailureTest {
         val client = HttpClient(MockEngine { respond("", HttpStatusCode.Forbidden) }) { expectSuccess = true }
         val refused = assertFailsWith<ClientRequestException> { client.get("https://example.test/file.json") }
         assertEquals("http_403", downloadFailureReason(refused))
+    }
+
+    @Test
+    fun aTransientGatewayErrorIsNoFaultButOtherServerErrorsAre() = runTest {
+        listOf(HttpStatusCode.BadGateway, HttpStatusCode.ServiceUnavailable, HttpStatusCode.GatewayTimeout).forEach { status ->
+            val client = HttpClient(MockEngine { respond("", status) }) { expectSuccess = true }
+            val failed = assertFailsWith<ServerResponseException> { client.get("https://example.test/file.json") }
+            assertNull(downloadFailureReason(failed), "${status.value}")
+        }
+        val broken = HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }) { expectSuccess = true }
+        assertEquals("http_500", downloadFailureReason(assertFailsWith<ServerResponseException> { broken.get("https://example.test/file.json") }))
+        val missing = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true }
+        assertEquals("http_404", downloadFailureReason(assertFailsWith<ClientRequestException> { missing.get("https://example.test/file.json") }))
     }
 
     @Test

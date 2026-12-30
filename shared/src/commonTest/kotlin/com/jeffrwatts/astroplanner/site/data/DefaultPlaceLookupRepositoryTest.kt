@@ -82,9 +82,9 @@ class DefaultPlaceLookupRepositoryTest {
     @Test
     fun serviceFailuresAndUnknownTimeZonesAreReportedButBeingOfflineIsNot() = runTest {
         val reported = mutableListOf<Throwable>()
-        DefaultPlaceLookupRepository(FakeGeocoder(fail = true), network("", HttpStatusCode.ServiceUnavailable), errors = { reported += it })
+        DefaultPlaceLookupRepository(FakeGeocoder(fail = true), network("", HttpStatusCode.InternalServerError), errors = { reported += it })
             .describe(maunaKea)
-        assertEquals(listOf("site.point_details/http_503"), reported.map { (it as HandledFailure).key })
+        assertEquals(listOf("site.point_details/http_500"), reported.map { (it as HandledFailure).key })
 
         reported.clear()
         val newZone = DefaultPlaceLookupRepository(
