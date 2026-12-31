@@ -19,7 +19,7 @@ copied into Play Console and App Store Connect by hand.
 | `ios/en-US/screenshots/` | iPhone with Dynamic Island (medium display) screenshots, 1206×2622, in listing order |
 
 The Android screenshots are from the debug build on an emulator, padded at the sides to meet
-Play's 2:1 limit; the iPhone ones are from the debug build on an iPhone Pro Max simulator. Map screenshots must keep Google's logo visible.
+Play's 2:1 limit; the iPhone ones are from the debug build on a medium iPhone simulator. Map screenshots must keep Google's logo visible.
 
 The content rating and Data safety answers are forms in Play Console and are not kept here;
 what the app sends is described in `docs/privacy-policy.html`.
