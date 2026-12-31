@@ -67,7 +67,8 @@ struct PhotometryView: View {
     /// The targets with the night header, as before a search.
     @ViewBuilder
     private func targets(_ viewModel: PhotometryViewModel) -> some View {
-        if let view = state?.nightView, let zoneId = state?.timeZoneId {
+        // An empty tab hides the night controls, so the welcome and its buttons fit on screen.
+        if let view = state?.nightView, let zoneId = state?.timeZoneId, state?.rows?.isEmpty == false {
             NightHeader(
                 view: view,
                 zoneId: zoneId,
@@ -98,7 +99,7 @@ struct PhotometryView: View {
                     // Nothing added yet: what the tab does, an example of its predicted maxima, the ways to start.
                     EmptyState(
                         title: "Measure variable stars",
-                        message: "See when a star peaks on any night, then time it and send your results to the AAVSO. Optional: skip this tab if you only image."
+                        message: "Predicted times of maximum and minimum light for any night, plotted on the star’s altitude, with AAVSO comparison stars marked in the field. Optional: skip this tab if you only image."
                     ) {
                         ExampleNightChart(
                             caption: "Example: a δ Scuti star’s predicted maxima",

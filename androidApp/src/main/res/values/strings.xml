@@ -325,7 +325,7 @@
     <string name="campaigns_title">AAVSO campaigns</string>
     <string name="photometry_in_photometry">In Photometry</string>
     <string name="photometry_empty_title">Measure variable stars</string>
-    <string name="photometry_empty">See when a star peaks on any night, then time it and send your results to the AAVSO. Optional: skip this tab if you only image.</string>
+    <string name="photometry_empty">Predicted times of maximum and minimum light for any night, plotted on the star\'s altitude, with AAVSO comparison stars marked in the field. Optional: skip this tab if you only image.</string>
     <string name="photometry_empty_example">Example: a δ Scuti star\'s predicted maxima</string>
     <string name="photometry_empty_example_description">A night chart: a star\'s altitude through the night, with three predicted maxima marked by blue dots and their times.</string>
     <string name="photometry_campaigns_open">AAVSO campaigns</string>
