@@ -43,7 +43,7 @@ struct SitesView: View {
         let savedId = (state.activeSite as? ActiveSiteSaved)?.site.id
         return Section {
             SelectableRow(selected: deviceSelected, title: "Current location",
-                          detail: state.lastDeviceFix.map(fixDetail) ?? "No position yet",
+                          detail: state.lastDeviceFix.map(fixDetail) ?? "Location not found yet",
                           onSelect: { viewModel.selectDeviceLocation() }) {
                 if deviceSelected { LocationStatusView(status: state.locationStatus, viewModel: viewModel) }
             }

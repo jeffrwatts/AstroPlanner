@@ -51,6 +51,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.jeffrwatts.astroplanner.android.R
+import com.jeffrwatts.astroplanner.android.ui.EmptyState
+import com.jeffrwatts.astroplanner.android.ui.EmptyStateButton
+import com.jeffrwatts.astroplanner.android.ui.EmptyStateOutlinedButton
+import com.jeffrwatts.astroplanner.android.ui.ExampleBookmark
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.ui.AltitudeText
 import com.jeffrwatts.astroplanner.android.ui.AzimuthText
@@ -77,13 +81,15 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * The Plan tab (ADR 0029): the objects saved from Sky and Photometry, with the same site, date,
+ * The Plan tab (ADR 0029): the objects saved from Objects and Photometry, with the same site, date,
  * time and Moon header as those tabs (site and time are shared), those up first.
  */
 @Composable
 fun MyListRoute(
     onOpenObject: (objectId: String, time: Instant) -> Unit,
     onOpenSites: () -> Unit = {},
+    onBrowseObjects: () -> Unit = {},
+    onGoToPhotometry: () -> Unit = {},
     viewModel: MyListViewModel = koinViewModel(),
     siteViewModel: SiteChoiceViewModel = koinViewModel(),
 ) {
@@ -100,6 +106,8 @@ fun MyListRoute(
         onSelectNight = viewModel::selectNight,
         site = site,
         siteActions = SiteChoiceActions(siteViewModel::selectSite, siteViewModel::selectDeviceLocation, onOpenSites),
+        onBrowseObjects = onBrowseObjects,
+        onGoToPhotometry = onGoToPhotometry,
     )
 }
 
@@ -115,6 +123,8 @@ fun MyListScreen(
     onSelectNight: (LocalDate) -> Unit = {},
     site: SiteChoiceUiState? = null,
     siteActions: SiteChoiceActions = SiteChoiceActions(),
+    onBrowseObjects: () -> Unit = {},
+    onGoToPhotometry: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var pickingDate by remember { mutableStateOf(false) }
@@ -147,8 +157,10 @@ fun MyListScreen(
             }
             when {
                 rows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                rows.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.my_list_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                rows.isEmpty() -> EmptyState(title = stringResource(R.string.my_list_empty_title), body = stringResource(R.string.my_list_empty)) {
+                    ExampleBookmark(stringResource(R.string.my_list_empty_example), stringResource(R.string.my_list_empty_example_description))
+                    EmptyStateButton(stringResource(R.string.my_list_browse_objects), onBrowseObjects, Modifier.padding(top = 8.dp))
+                    EmptyStateOutlinedButton(stringResource(R.string.my_list_go_to_photometry), onGoToPhotometry)
                 }
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(rows, key = { it.objectId }) { row ->

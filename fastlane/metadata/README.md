@@ -16,7 +16,7 @@ copied into Play Console and App Store Connect by hand.
 | `ios/en-US/name.txt`, `subtitle.txt`, `promotional_text.txt`, `description.txt`, `keywords.txt` | App Store Connect › the iOS version's product page (limits: 30, 30, 170, 4,000 and 100 characters) |
 | `ios/en-US/support_url.txt`, `privacy_url.txt` | Support URL (`docs/support.html`) on the version page; Privacy Policy URL under App Information |
 | `ios/en-US/product_page_header.png` | Product page header (universal asset, 5244×2950); the galaxy sits inside Apple's 1402×962 art safe area so no device crops it |
-| `ios/en-US/screenshots/` | iPhone 6.9" display screenshots, 1320×2868, in listing order; App Store Connect scales them for smaller iPhones |
+| `ios/en-US/screenshots/` | iPhone with Dynamic Island (medium display) screenshots, 1206×2622, in listing order |
 
 The Android screenshots are from the debug build on an emulator, padded at the sides to meet
 Play's 2:1 limit; the iPhone ones are from the debug build on an iPhone Pro Max simulator. Map screenshots must keep Google's logo visible.

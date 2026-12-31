@@ -1,11 +1,13 @@
 import Shared
 import SwiftUI
 
-/// The Plan tab (ADR 0029): the objects saved from Sky and Photometry, with the same site, date,
+/// The Plan tab (ADR 0029): the objects saved from Objects and Photometry, with the same site, date,
 /// time and Moon header as those tabs (site and time are shared), those up first. Swipe left to remove, with Undo. Matches Android over
 /// the same shared ViewModel.
 struct MyListView: View {
     let open: (Route) -> Void
+    /// Shows another tab: the empty list's buttons go to Objects and Photometry.
+    var selectTab: (AppTab) -> Void = { _ in }
 
     @State private var scope = ScreenScope()
     @State private var state: MyListUiState?
@@ -66,12 +68,18 @@ struct MyListView: View {
         Group {
             if let rows = state?.rows {
                 if rows.isEmpty {
-                    Text("Nothing planned yet. Find objects in Sky and stars in Photometry, then tap the bookmark to add them here.")
-                        .font(.body)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                        .padding(24)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    EmptyState(
+                        title: "Plan your night",
+                        message: "Bookmarked objects and stars land here, with what’s up listed first and when the rest rise."
+                    ) {
+                        ExampleBookmark(
+                            caption: "Open any object or star, then tap the bookmark at the top.",
+                            description: "The top of an object’s page, with the bookmark button at the top right circled."
+                        )
+                        EmptyStateButton(title: "Browse objects", prominent: true) { selectTab(.sky) }
+                            .padding(.top, 8)
+                        EmptyStateButton(title: "Go to Photometry") { selectTab(.photometry) }
+                    }
                 } else {
                     List {
                         ForEach(rows, id: \.objectId) { row in

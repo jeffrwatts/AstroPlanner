@@ -17,7 +17,7 @@ struct ToolsView: View {
                 // Side by side; at large text sizes each tile grows taller rather than cutting its text.
                 HStack(alignment: .top, spacing: 12) {
                     ToolTile(systemImage: "mappin.and.ellipse", title: "Sites", hint: "Where you observe") { open(.sites) }
-                    ToolTile(systemImage: "camera.aperture", title: "Equipment", hint: "Telescopes and cameras") { open(.equipment) }
+                    ToolTile(systemImage: "camera.aperture", title: "Equipment", hint: "Telescopes and cameras") { open(.equipment()) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
 

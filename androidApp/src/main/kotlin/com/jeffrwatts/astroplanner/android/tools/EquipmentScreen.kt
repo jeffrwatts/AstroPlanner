@@ -37,9 +37,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -70,10 +72,26 @@ import com.jeffrwatts.astroplanner.tools.EquipmentUiState
 import com.jeffrwatts.astroplanner.tools.EquipmentViewModel
 import org.koin.androidx.compose.koinViewModel
 
-/** Connects the screen to its ViewModel. */
+/**
+ * Connects the screen to its ViewModel. [addNew] (Field of view's Add equipment) opens the form
+ * straight away and goes back once it closes, saved or not, to where the user came from.
+ */
 @Composable
-fun EquipmentRoute(onBack: () -> Unit, viewModel: EquipmentViewModel = koinViewModel()) {
+fun EquipmentRoute(onBack: () -> Unit, addNew: Boolean = false, viewModel: EquipmentViewModel = koinViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    if (addNew) {
+        var requested by rememberSaveable { mutableStateOf(false) }
+        // The form is seen open before its closing counts: the state arrives a frame after the request.
+        var shown by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (!requested) {
+                requested = true
+                viewModel.openEquipmentForm()
+            }
+        }
+        if (uiState.form != null) shown = true
+        if (shown && uiState.form == null) LaunchedEffect(Unit) { onBack() }
+    }
     EquipmentScreen(
         uiState = uiState,
         actions = EquipmentActions(

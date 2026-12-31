@@ -5,9 +5,14 @@ import UIKit
 /// The equipment setups, one of them selected, and the form to add one; the same as Android's
 /// Equipment screen over the shared EquipmentViewModel.
 struct EquipmentView: View {
+    /// Field of view's Add equipment: the form opens straight away, and [close] runs once it closes.
+    var addNew = false
+    var close: () -> Void = {}
+
     @State private var scope = ScreenScope()
     @State private var state: EquipmentUiState?
     @State private var confirmDeleteSetup: EquipmentSetup?
+    @State private var formShown = false
 
     var body: some View {
         let viewModel = scope.viewModels.equipment()
@@ -17,8 +22,13 @@ struct EquipmentView: View {
         .navigationTitle("Equipment")
         .navigationBarTitleDisplayMode(.inline)
         .task {
+            if addNew && !formShown { viewModel.openEquipmentForm() }
             for await uiState in viewModel.uiState {
                 state = uiState
+                // Adding from Field of view: back there once the form has opened and closed, saved or not.
+                if addNew {
+                    if uiState.form != nil { formShown = true } else if formShown { close() }
+                }
             }
         }
         // The form is open while the shared state holds one; closing the sheet dismisses it there.

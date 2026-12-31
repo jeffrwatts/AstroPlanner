@@ -17,7 +17,7 @@ struct JupiterView: View {
         Group {
             if let state {
                 if state.needsLocation {
-                    Text("No position yet. Allow location access, or choose a saved site.").padding(16)
+                    Text("AstroPlanner doesn’t know where you are yet. Allow location access, or choose a place, in Tools › Sites.").padding(16)
                 } else if let view = state.view, let zoneId = state.timeZoneId {
                     let clock = SkyClock(zoneId: zoneId)
                     VStack(spacing: 0) {

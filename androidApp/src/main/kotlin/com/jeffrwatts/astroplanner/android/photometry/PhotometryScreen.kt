@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffrwatts.astroplanner.android.R
+import com.jeffrwatts.astroplanner.android.ui.EmptyState
+import com.jeffrwatts.astroplanner.android.ui.EmptyStateChoice
+import com.jeffrwatts.astroplanner.android.ui.ExampleNightChart
 import com.jeffrwatts.astroplanner.android.theme.AstroPlannerTheme
 import com.jeffrwatts.astroplanner.android.ui.AltitudeText
 import com.jeffrwatts.astroplanner.android.ui.AzimuthText
@@ -169,18 +172,14 @@ fun PhotometryScreen(
     }
 }
 
-/** Nothing added yet: the three ways to add one, as the Add button offers them. */
+/** Nothing added yet: what the tab does, an example of its predicted maxima, and the three ways to add a target. */
 @Composable
 private fun EmptyTab(onAdd: (AddFrom) -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.photometry_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        Button(onClick = { onAdd(AddFrom.VARIABLES) }) { Text(stringResource(R.string.photometry_search)) }
-        OutlinedButton(onClick = { onAdd(AddFrom.FIELDS) }) { Text(stringResource(R.string.photometry_browse_fields)) }
-        OutlinedButton(onClick = { onAdd(AddFrom.CAMPAIGNS) }) { Text(stringResource(R.string.photometry_campaigns_open)) }
+    EmptyState(title = stringResource(R.string.photometry_empty_title), body = stringResource(R.string.photometry_empty)) {
+        ExampleNightChart(stringResource(R.string.photometry_empty_example), stringResource(R.string.photometry_empty_example_description))
+        EmptyStateChoice(stringResource(R.string.photometry_search), stringResource(R.string.photometry_add_variable_detail), { onAdd(AddFrom.VARIABLES) }, primary = true)
+        EmptyStateChoice(stringResource(R.string.photometry_campaigns_open), stringResource(R.string.photometry_add_campaign_detail), { onAdd(AddFrom.CAMPAIGNS) })
+        EmptyStateChoice(stringResource(R.string.photometry_browse_fields), stringResource(R.string.photometry_add_field_detail), { onAdd(AddFrom.FIELDS) })
     }
 }
 

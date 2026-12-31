@@ -160,7 +160,7 @@ struct ObjectDetailsView: View {
         if let night = state.night, let zoneId = state.timeZoneId {
             NightSection(name: state.name, night: night, clock: SkyClock(zoneId: zoneId), shownTime: state.time, photometry: state.photometry, chartHeight: chartHeight, onExpand: { chartFullScreen = true })
         } else if state.needsLocation {
-            Text("No position yet. Allow location access, or choose a saved site.").font(.body)
+            Text("AstroPlanner doesn’t know where you are yet. Allow location access, or choose a place, in Tools › Sites.").font(.body)
         }
     }
 }

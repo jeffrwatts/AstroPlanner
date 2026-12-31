@@ -1,5 +1,6 @@
 import Shared
 import SwiftUI
+import UIKit
 
 /// The Sky tab: the objects above the horizon at the chosen site and time, under the date header
 /// (the site, previous and next night, a date picker, Tonight / Live / Now, and the dusk-to-dawn
@@ -11,11 +12,13 @@ struct SkyTonightView: View {
     @State private var state: SkyTonightUiState?
     @State private var searchOpen = false
     @State private var pickingDate = false
+    @State private var choosingPlace = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let viewModel = scope.viewModels.skyTonight()
         content(viewModel)
-            .navigationTitle("Sky")
+            .navigationTitle("Objects")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -35,6 +38,16 @@ struct SkyTonightView: View {
                     state = uiState
                 }
             }
+            // Full screen, so panning the map never drags a sheet closed. A saved place becomes the active site.
+            .fullScreenCover(isPresented: $choosingPlace) {
+                AddSiteView(onDone: { choosingPlace = false })
+            }
+            // Back from the Settings app, perhaps with location turned on: try again.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, state?.needsLocation == true, state?.locationStatus is LocationStatusPermissionNeeded {
+                    viewModel.useDeviceLocation()
+                }
+            }
             .sheet(isPresented: $pickingDate) {
                 if let state, let zoneId = state.timeZoneId {
                     NightDatePicker(initial: eveningDate(state, zoneId: zoneId), zoneId: zoneId) { date in
@@ -48,7 +61,11 @@ struct SkyTonightView: View {
     @ViewBuilder
     private func content(_ viewModel: SkyTonightViewModel) -> some View {
         if state?.needsLocation == true {
-            SitePicker(openSites: { open(.sites) })
+            LocationNeeded(
+                status: state?.locationStatus ?? LocationStatusIdle.shared,
+                useMyLocation: { viewModel.useDeviceLocation() },
+                choosePlace: { choosingPlace = true }
+            )
         } else if let state, let objects = state.objects, let zoneId = state.timeZoneId {
             let clock = SkyClock(zoneId: zoneId)
             VStack(spacing: 0) {
@@ -214,31 +231,40 @@ private struct EmptyListText: View {
     }
 }
 
-/// With no location fix yet: use the phone's location, or pick a saved site.
-private struct SitePicker: View {
-    let openSites: () -> Void
+/// The Objects tab before the app knows where the user is: what the tab does, and the two ways to
+/// tell it. iOS asks for location once; after a refusal the first button opens the Settings app.
+private struct LocationNeeded: View {
+    let status: LocationStatus
+    let useMyLocation: () -> Void
+    let choosePlace: () -> Void
 
-    @State private var scope = ScreenScope()
-    @State private var state: SiteChoiceUiState?
+    private var blocked: Bool { status is LocationStatusPermissionNeeded }
 
     var body: some View {
-        let viewModel = scope.viewModels.siteChoice()
-        List {
-            Section {
-                Text("No position yet. Allow location access, or choose a saved site.")
-                Button("Use current location") { viewModel.selectDeviceLocation() }
-                Button("Open Sites", action: openSites)
+        EmptyState(
+            title: "Where are you observing from?",
+            message: "Objects shows what’s up from your location: when each object rises, peaks and sets.",
+            systemImage: "location.circle"
+        ) {
+            if status is LocationStatusLocating {
+                ProgressView().padding(.top, 8)
             }
-            Section("Or choose an observing site") {
-                ForEach(state?.savedSites ?? [], id: \.id) { site in
-                    Button(site.name) { viewModel.selectSite(siteId: site.id) }
+            EmptyStateButton(title: blocked ? "Turn on location in Settings" : "Use my location", prominent: true) {
+                if blocked {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                } else {
+                    useMyLocation()
                 }
             }
+            .padding(.top, 8)
+            EmptyStateButton(title: "Choose a place", action: choosePlace)
+            Text(hint).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
-        .task {
-            for await uiState in viewModel.uiState {
-                state = uiState
-            }
-        }
+    }
+
+    private var hint: String {
+        if blocked { return "Location is off for AstroPlanner. Turn it on in Settings, or choose a place instead." }
+        if status is LocationStatusUnavailable { return "Your location couldn’t be found. Try again, or choose a place." }
+        return "Keep Precise Location on when asked so it works at dark sites without cell service."
     }
 }
