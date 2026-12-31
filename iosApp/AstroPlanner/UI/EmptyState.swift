@@ -39,7 +39,7 @@ struct EmptyStateButton: View {
 
     var body: some View {
         if prominent {
-            Button(action: action) { label }.buttonStyle(.borderedProminent)
+            Button(action: action) { label.foregroundStyle(SkyColors.onAccent) }.buttonStyle(.borderedProminent)
         } else {
             Button(action: action) { label }.buttonStyle(.bordered)
         }
@@ -61,11 +61,13 @@ struct EmptyStateChoice: View {
     var body: some View {
         Group {
             if prominent {
-                Button(action: action) { label }.buttonStyle(.borderedProminent)
+                Button(action: action) { label.foregroundStyle(SkyColors.onAccent) }.buttonStyle(.borderedProminent)
             } else {
                 Button(action: action) { label }.buttonStyle(.bordered)
             }
         }
+        // A rounded rectangle, not iOS 26's capsule: two-line labels would run into a capsule's ends.
+        .buttonBorderShape(.roundedRectangle(radius: 16))
         .accessibilityLabel(title)
         .accessibilityHint(detail)
     }
@@ -77,6 +79,7 @@ struct EmptyStateChoice: View {
         }
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .multilineTextAlignment(.leading)
+        .padding(.horizontal, 4)
     }
 }
 
@@ -91,6 +94,7 @@ private struct ExampleFrame<Picture: View>: View {
             picture
             Text(caption)
                 .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
