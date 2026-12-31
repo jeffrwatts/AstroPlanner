@@ -90,9 +90,12 @@ data object ToolsKey : NavKey
 @Serializable
 data object SitesKey : NavKey
 
-/** The equipment setups. */
+/**
+ * The equipment setups. [addNew] opens the add form straight away and returns when it closes:
+ * Field of view's Add equipment button.
+ */
 @Serializable
-data object EquipmentKey : NavKey
+data class EquipmentKey(val addNew: Boolean = false) : NavKey
 
 /** Where the app's data and pictures come from. */
 @Serializable
@@ -136,7 +139,7 @@ data class JupiterKey(val timeEpochMillis: Long) : NavKey
  * on another tab's stack when a screen there needs it (the date header's site sheet, for one).
  */
 enum class TopLevel(val root: NavKey, @StringRes val label: Int) {
-    SKY(SkyTonightKey, R.string.tab_sky),
+    SKY(SkyTonightKey, R.string.tab_objects),
     PHOTOMETRY(PhotometryKey, R.string.tab_photometry),
     PLAN(MyListKey, R.string.tab_plan),
     TOOLS(ToolsKey, R.string.tab_tools),
@@ -171,7 +174,7 @@ fun AstroPlannerNavigation() {
         rememberDecoratedNavEntries(
             stack,
             listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
-            destinations(stack),
+            destinations(stack, selectTab = { selected = it }),
         )
     }
     val shown = entries.getValue(TopLevel.SKY) +
@@ -225,7 +228,7 @@ internal fun screenName(key: NavKey): String = when (key) {
     is CampaignKey -> "Photometry/Campaign ${key.campaignId}"
     ToolsKey -> "Tools"
     SitesKey -> "Tools/Sites"
-    EquipmentKey -> "Tools/Equipment"
+    is EquipmentKey -> "Tools/Equipment"
     CreditsKey -> "Tools/Credits"
     BackupKey -> "Tools/Backup"
     is FeedbackKey -> if (key.objectId == null) "Tools/Feedback" else "Feedback ${key.objectId}"
@@ -246,13 +249,14 @@ private val TopLevel.icon: ImageVector
         TopLevel.TOOLS -> ToolsIcon
     }
 
-/** Every screen, as it opens on [stack]: the tab it was reached from. */
-private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
+/** Every screen, as it opens on [stack]: the tab it was reached from. [selectTab] shows another tab. */
+private fun destinations(stack: NavBackStack<NavKey>, selectTab: (TopLevel) -> Unit) = entryProvider<NavKey> {
     val openSites: () -> Unit = { stack.add(SitesKey) }
     val back: () -> Unit = { stack.popOrKeepRoot() }
     entry<SkyTonightKey> {
         SkyTonightRoute(
             onOpenSites = openSites,
+            onChoosePlace = { stack.add(AddSiteKey) },
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
             onLookUpOnline = { query, time -> stack.add(AddObjectKey(query, time.toEpochMilliseconds())) },
         )
@@ -261,6 +265,8 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         MyListRoute(
             onOpenObject = { id, time -> stack.add(ObjectDetailsKey(id, time.toEpochMilliseconds())) },
             onOpenSites = openSites,
+            onBrowseObjects = { selectTab(TopLevel.SKY) },
+            onGoToPhotometry = { selectTab(TopLevel.PHOTOMETRY) },
         )
     }
     entry<PhotometryKey> {
@@ -326,14 +332,14 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
         JupiterRoute(time = Instant.fromEpochMilliseconds(key.timeEpochMillis), onBack = back)
     }
     entry<FieldOfViewKey> { key ->
-        FieldOfViewRoute(objectId = key.objectId, onBack = back)
+        FieldOfViewRoute(objectId = key.objectId, onBack = back, onAddEquipment = { stack.add(EquipmentKey(addNew = true)) })
     }
     entry<ToolsKey> {
         ToolsRoute(
             ToolsActions(
                 onOpenAlignment = { stack.add(PolarAlignmentKey) },
                 onOpenSites = openSites,
-                onOpenEquipment = { stack.add(EquipmentKey) },
+                onOpenEquipment = { stack.add(EquipmentKey()) },
                 onOpenCredits = { stack.add(CreditsKey) },
                 onOpenBackup = { stack.add(BackupKey) },
                 onSendFeedback = { stack.add(FeedbackKey()) },
@@ -346,8 +352,8 @@ private fun destinations(stack: NavBackStack<NavKey>) = entryProvider<NavKey> {
     entry<SitesKey> {
         SitesRoute(onBack = back, onAddSite = { stack.add(AddSiteKey) })
     }
-    entry<EquipmentKey> {
-        EquipmentRoute(onBack = back)
+    entry<EquipmentKey> { key ->
+        EquipmentRoute(onBack = back, addNew = key.addNew)
     }
     entry<CreditsKey> {
         CreditsScreen(onBack = back)

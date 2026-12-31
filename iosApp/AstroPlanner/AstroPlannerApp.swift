@@ -60,7 +60,8 @@ enum Route: Hashable {
     /// Tools: polar alignment, sites, equipment, back up and restore, and credits.
     case polarAlignment
     case sites
-    case equipment
+    /// [addNew]: opens the add form straight away and goes back when it closes (Field of view's Add equipment).
+    case equipment(addNew: Bool = false)
     case backup
     case credits
     /// [openedAtMillis]: Sky Tonight's time, carried to the saved object's details.
@@ -123,7 +124,7 @@ struct RootView: View {
                 SkyTonightView(open: { skyPath.append($0) })
                     .navigationDestination(for: Route.self) { destination($0, path: $skyPath) }
             }
-            .tabItem { Label("Sky", systemImage: "moon.fill") }
+            .tabItem { Label("Objects", systemImage: "moon.fill") }
             .tag(AppTab.sky)
 
             NavigationStack(path: $photometryPath) {
@@ -134,7 +135,7 @@ struct RootView: View {
             .tag(AppTab.photometry)
 
             NavigationStack(path: $planPath) {
-                MyListView(open: { planPath.append($0) })
+                MyListView(open: { planPath.append($0) }, selectTab: { selected = $0 })
                     .navigationDestination(for: Route.self) { destination($0, path: $planPath) }
             }
             .tabItem { Label("Plan", systemImage: "list.bullet") }
@@ -163,7 +164,7 @@ struct RootView: View {
             }
             if environment["AP_OPEN_TOOLS"] != nil { selected = .tools }
             if environment["AP_OPEN_SITES"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.sites) }
-            if environment["AP_OPEN_EQUIPMENT"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.equipment) }
+            if environment["AP_OPEN_EQUIPMENT"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.equipment()) }
             if environment["AP_OPEN_ALIGNMENT"] != nil, toolsPath.isEmpty { selected = .tools; toolsPath.append(.polarAlignment) }
             if environment["AP_OPEN_MY_LIST"] != nil { selected = .plan }
             if environment["AP_OPEN_PHOTOMETRY"] != nil { selected = .photometry }
@@ -211,13 +212,13 @@ struct RootView: View {
                 onRemoved: { path.wrappedValue.removeLast() }
             )
         case let .fieldOfView(objectId):
-            FieldOfViewView(objectId: objectId)
+            FieldOfViewView(objectId: objectId, addEquipment: { path.wrappedValue.append(.equipment(addNew: true)) })
         case .polarAlignment:
             PolarAlignmentView(openSites: { path.wrappedValue.append(.sites) })
         case .sites:
             SitesView()
-        case .equipment:
-            EquipmentView()
+        case let .equipment(addNew):
+            EquipmentView(addNew: addNew, close: { path.wrappedValue.removeLast() })
         case .backup:
             BackupView()
         case .credits:

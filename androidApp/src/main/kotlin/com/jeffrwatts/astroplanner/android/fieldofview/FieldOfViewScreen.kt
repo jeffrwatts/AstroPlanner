@@ -32,7 +32,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.SnackbarHost
@@ -94,6 +97,7 @@ import kotlin.math.roundToInt
 fun FieldOfViewRoute(
     objectId: String,
     onBack: () -> Unit,
+    onAddEquipment: () -> Unit,
     viewModel: FieldOfViewViewModel = koinViewModel { parametersOf(objectId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -104,7 +108,7 @@ fun FieldOfViewRoute(
             onGesture = viewModel::onGesture,
             onSelectSetup = viewModel::selectSetup,
             onReset = viewModel::resetView,
-            onContrast = viewModel::setContrast,
+            onAddEquipment = onAddEquipment,
             onShowMarkers = viewModel::showMarkers,
             onSave = viewModel::save,
             onSavedShown = viewModel::savedShown,
@@ -116,7 +120,8 @@ class FieldOfViewActions(
     val onGesture: (panX: Float, panY: Float, zoom: Float, rotation: Float, viewWidth: Float) -> Unit = { _, _, _, _, _ -> },
     val onSelectSetup: (String) -> Unit = {},
     val onReset: () -> Unit = {},
-    val onContrast: (Float) -> Unit = {},
+    /** Opens the Equipment form; once saved, the new setup's frame shows here. */
+    val onAddEquipment: () -> Unit = {},
     val onShowMarkers: (Boolean) -> Unit = {},
     val onSave: () -> Unit = {},
     val onSavedShown: () -> Unit = {},
@@ -339,38 +344,56 @@ private fun DrawScope.drawCompass(framing: Framing, textMeasurer: TextMeasurer, 
 @Composable
 private fun Controls(uiState: FieldOfViewUiState, framing: Framing, actions: FieldOfViewActions, modifier: Modifier) {
     Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SetupChooser(uiState, actions.onSelectSetup)
         if (uiState.setups.isEmpty()) {
-            Text(stringResource(R.string.fov_add_setup_hint), style = MaterialTheme.typography.bodyLarge)
-        }
-        uiState.activeSetup?.fieldOfView?.let { fov ->
-            Text(
-                stringResource(R.string.fov_frame, formatFieldSize(fov), formatPixelScale(fov)),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        uiState.frameCenter?.let {
-            Text(
-                stringResource(R.string.fov_center, formatRightAscension(it.rightAscensionHours), formatDeclination(it.declinationDegrees)),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        Text(stringResource(R.string.fov_angle, framing.cameraAngleDegrees.roundToInt() % 360), style = MaterialTheme.typography.bodyLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Save keeps where the frame points and its angle for this object; Reset goes back to the default.
-            Button(onClick = actions.onSave) { Text(stringResource(R.string.fov_save)) }
-            OutlinedButton(onClick = actions.onReset) { Text(stringResource(R.string.fov_reset)) }
-            if (uiState.markers.isNotEmpty()) {
-                FilterChip(selected = uiState.showMarkers, onClick = { actions.onShowMarkers(!uiState.showMarkers) }, label = { Text(stringResource(R.string.fov_star_labels)) })
+            // No frame to place yet: equipment first. Angle, Save and Reset wait for a frame.
+            AddEquipmentCard(uiState.name, actions.onAddEquipment)
+            if (uiState.markers.isNotEmpty()) StarLabelsChip(uiState, actions)
+        } else {
+            SetupChooser(uiState, actions.onSelectSetup)
+            uiState.activeSetup?.fieldOfView?.let { fov ->
+                Text(
+                    stringResource(R.string.fov_frame, formatFieldSize(fov), formatPixelScale(fov)),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            uiState.frameCenter?.let {
+                Text(
+                    stringResource(R.string.fov_center, formatRightAscension(it.rightAscensionHours), formatDeclination(it.declinationDegrees)),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            Text(stringResource(R.string.fov_angle, framing.cameraAngleDegrees.roundToInt() % 360), style = MaterialTheme.typography.bodyLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Save keeps where the frame points and its angle for this object; Reset goes back to the default.
+                Button(onClick = actions.onSave) { Text(stringResource(R.string.fov_save)) }
+                OutlinedButton(onClick = actions.onReset) { Text(stringResource(R.string.fov_reset)) }
+                if (uiState.markers.isNotEmpty()) StarLabelsChip(uiState, actions)
             }
         }
-        Text(stringResource(R.string.fov_contrast), style = MaterialTheme.typography.titleSmall)
-        Slider(
-            value = uiState.contrast,
-            onValueChange = actions.onContrast,
-            valueRange = FieldOfViewViewModel.MIN_CONTRAST..FieldOfViewViewModel.MAX_CONTRAST,
-        )
         Text(stringResource(R.string.fov_credit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun StarLabelsChip(uiState: FieldOfViewUiState, actions: FieldOfViewActions) {
+    FilterChip(selected = uiState.showMarkers, onClick = { actions.onShowMarkers(!uiState.showMarkers) }, label = { Text(stringResource(R.string.fov_star_labels)) })
+}
+
+/** Before any equipment exists: what adding it gives, and the button that does. */
+@Composable
+private fun AddEquipmentCard(objectName: String, onAddEquipment: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(stringResource(R.string.fov_add_setup_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.fov_add_setup_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onAddEquipment, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.fov_add_equipment)) }
     }
 }
 
@@ -378,8 +401,8 @@ private fun Controls(uiState: FieldOfViewUiState, framing: Framing, actions: Fie
 private fun SetupChooser(uiState: FieldOfViewUiState, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }, enabled = uiState.setups.isNotEmpty()) {
-            Text(uiState.activeSetup?.name ?: stringResource(R.string.fov_no_setup), style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(uiState.activeSetup?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             uiState.setups.forEach { setup ->

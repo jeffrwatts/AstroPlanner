@@ -95,21 +95,19 @@ struct PhotometryView: View {
         Group {
             if let rows = state?.rows {
                 if rows.isEmpty {
-                    // Nothing added yet: the ways to start.
-                    VStack(spacing: 16) {
-                        Text("Nothing here yet. Add variable stars to time, and standard fields if you calibrate.")
-                            .font(.body)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
-                        Button("Find a variable star") { open(.variableSearch) }
-                            .buttonStyle(.borderedProminent)
-                        Button("Browse standard fields") { open(.standardFields) }
-                            .buttonStyle(.bordered)
-                        Button("AAVSO campaigns") { open(.campaigns) }
-                            .buttonStyle(.bordered)
+                    // Nothing added yet: what the tab does, an example of its predicted maxima, the ways to start.
+                    EmptyState(
+                        title: "Measure variable stars",
+                        message: "See when a star peaks on any night, then time it and send your results to the AAVSO. Optional: skip this tab if you only image."
+                    ) {
+                        ExampleNightChart(
+                            caption: "Example: a δ Scuti star’s predicted maxima",
+                            description: "A night chart: a star’s altitude through the night, with three predicted maxima marked by blue dots and their times."
+                        )
+                        EmptyStateChoice(title: "Find a variable star", detail: "Search about 16,000 stars you can time, by name", prominent: true) { open(.variableSearch) }
+                        EmptyStateChoice(title: "AAVSO campaigns", detail: "Stars researchers are asking for now") { open(.campaigns) }
+                        EmptyStateChoice(title: "Browse standard fields", detail: "Landolt fields, for calibrating") { open(.standardFields) }
                     }
-                    .padding(24)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(rows, id: \.id) { row in
                         Button {

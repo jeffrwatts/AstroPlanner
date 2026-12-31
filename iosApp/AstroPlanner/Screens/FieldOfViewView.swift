@@ -3,13 +3,16 @@ import SwiftUI
 import UIKit
 
 /// A survey image under the active setup's camera frame (ADR 0018): drag to move, pinch to zoom,
-/// twist to rotate, with save, reset, contrast, and the frame's centre and camera angle.
+/// twist to rotate, with save, reset, and the frame's centre and camera angle. Before any
+/// equipment exists, a card offers to add it.
 /// Gestures go to the shared ViewModel, which owns the framing; nothing here fetches.
 ///
 /// An object with a saved framing opens on it; Save stores where the frame points and the
 /// setup, without bookmarking the object, and Reset goes back to the default framing (ADR 0029).
 struct FieldOfViewView: View {
     let objectId: String
+    /// Opens the Equipment form; once saved, the new setup's frame shows here.
+    var addEquipment: () -> Void = {}
 
     @State private var scope = ScreenScope()
     @State private var state: FieldOfViewUiState?
@@ -23,7 +26,7 @@ struct FieldOfViewView: View {
                     VStack(spacing: 0) {
                         SkyView(state: state, image: image, framing: framing, viewModel: viewModel)
                             .aspectRatio(1, contentMode: .fit)
-                        Controls(state: state, framing: framing, viewModel: viewModel).padding(16)
+                        Controls(state: state, framing: framing, viewModel: viewModel, addEquipment: addEquipment).padding(16)
                     }
                 }
                 .scrollDisabled(false)
@@ -237,43 +240,68 @@ private struct Controls: View {
     let state: FieldOfViewUiState
     let framing: Framing
     let viewModel: FieldOfViewViewModel
+    let addEquipment: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Menu {
-                ForEach(state.setups, id: \.id) { setup in
-                    Button(setup.name) { viewModel.selectSetup(setupId: setup.id) }
-                }
-            } label: {
-                Text(state.activeSetup?.name ?? "No equipment setup").font(.headline)
-                Image(systemName: "chevron.up.chevron.down")
-            }
-            .buttonStyle(.bordered)
-            .disabled(state.setups.isEmpty)
             if state.setups.isEmpty {
-                Text("Add your telescope and camera in Tools › Equipment to see their frame here.")
+                // No frame to place yet: equipment first. Angle, Save and Reset wait for a frame.
+                AddEquipmentCard(objectName: state.name, addEquipment: addEquipment)
+                starLabels
+            } else {
+                Menu {
+                    ForEach(state.setups, id: \.id) { setup in
+                        Button(setup.name) { viewModel.selectSetup(setupId: setup.id) }
+                    }
+                } label: {
+                    Text(state.activeSetup?.name ?? "").font(.headline)
+                    Image(systemName: "chevron.up.chevron.down")
+                }
+                .buttonStyle(.bordered)
+                if let fov = state.activeSetup?.fieldOfView {
+                    Text("Frame \(NumbersKt.formatFieldSize(fov: fov)) · \(NumbersKt.formatPixelScale(fov: fov))″/px")
+                }
+                if let c = state.frameCenter {
+                    Text("Centre RA \(CoordinatesKt.formatRightAscension(hours: c.rightAscensionHours)) · Dec \(CoordinatesKt.formatDeclination(degrees: c.declinationDegrees))")
+                }
+                Text("Camera angle \(Int(framing.cameraAngleDegrees.rounded()) % 360)° (from north through east)")
+                // Save keeps where the frame points and its angle for this object; Reset goes back to the default.
+                HStack {
+                    Button("Save") { viewModel.save() }.buttonStyle(.borderedProminent)
+                    Button("Reset") { viewModel.resetView() }.buttonStyle(.bordered)
+                }
+                starLabels
             }
-            if let fov = state.activeSetup?.fieldOfView {
-                Text("Frame \(NumbersKt.formatFieldSize(fov: fov)) · \(NumbersKt.formatPixelScale(fov: fov))″/px")
-            }
-            if let c = state.frameCenter {
-                Text("Centre RA \(CoordinatesKt.formatRightAscension(hours: c.rightAscensionHours)) · Dec \(CoordinatesKt.formatDeclination(degrees: c.declinationDegrees))")
-            }
-            Text("Camera angle \(Int(framing.cameraAngleDegrees.rounded()) % 360)° (from north through east)")
-            // Save keeps where the frame points and its angle for this object; Reset goes back to the default.
-            HStack {
-                Button("Save") { viewModel.save() }.buttonStyle(.borderedProminent)
-                Button("Reset") { viewModel.resetView() }.buttonStyle(.bordered)
-            }
-            if !state.markers.isEmpty {
-                Toggle("Star labels", isOn: Binding(get: { state.showMarkers }, set: { viewModel.showMarkers(show: $0) }))
-                    .toggleStyle(.button)
-            }
-            Text("Contrast").font(.subheadline.weight(.semibold))
-            Slider(value: Binding(get: { Double(state.contrast) }, set: { viewModel.setContrast(contrast: Float($0)) }), in: 0...1)
             Text("Digitized Sky Survey image (STScI), CC BY-NC-SA 4.0. Full credits in Tools › Credits.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .font(.body)
+    }
+
+    @ViewBuilder
+    private var starLabels: some View {
+        if !state.markers.isEmpty {
+            Toggle("Star labels", isOn: Binding(get: { state.showMarkers }, set: { viewModel.showMarkers(show: $0) }))
+                .toggleStyle(.button)
+        }
+    }
+}
+
+/// Before any equipment exists: what adding it gives, and the button that does.
+private struct AddEquipmentCard: View {
+    let objectName: String
+    let addEquipment: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("See how it fits your camera").font(.title3.weight(.semibold))
+            Text("Add your telescope and camera, and their frame appears on this picture, so you can see what fits in one shot.")
+                .foregroundStyle(.secondary)
+            EmptyStateButton(title: "Add equipment", prominent: true, action: addEquipment)
+        }
+        .padding(18)
+        .background(SkyColors.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.2)))
+        .padding(.vertical, 8)
     }
 }

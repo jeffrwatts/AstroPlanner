@@ -3,6 +3,8 @@ package com.jeffrwatts.astroplanner.addsite
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.site.data.FakePlaceLookupRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
+import kotlinx.coroutines.flow.first
+import com.jeffrwatts.astroplanner.site.model.ActiveSite
 import com.jeffrwatts.astroplanner.site.model.LocationFix
 import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
 import com.jeffrwatts.astroplanner.site.model.PlaceSuggestion
@@ -185,6 +187,8 @@ class AddSiteViewModelTest {
         assertEquals("Summit", saved.name)
         assertEquals(GeoLocation(19.8207, -155.4681, 4196.0), saved.location)
         assertEquals("Pacific/Honolulu", saved.timeZoneId)
+        // The new place becomes the active site, so the Objects tab can show it straight away.
+        assertEquals(ActiveSite.Saved(saved), sites.observeActiveSite().first())
     }
 
     @Test

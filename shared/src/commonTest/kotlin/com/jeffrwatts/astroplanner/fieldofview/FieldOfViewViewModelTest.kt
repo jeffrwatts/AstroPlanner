@@ -191,14 +191,6 @@ class FieldOfViewViewModelTest {
     }
 
     @Test
-    fun contrastIsKeptInRange() = runTest {
-        val vm = FieldOfViewViewModel("m51", objects, equipment, images, plans, photometry)
-
-        vm.setContrast(10f)
-        assertEquals(FieldOfViewViewModel.MAX_CONTRAST, vm.uiState.value.contrast)
-    }
-
-    @Test
     fun objectsOutsideTheCatalogAreNotFound() = runTest {
         val vm = FieldOfViewViewModel("jupiter", objects, equipment, images, plans, photometry)
 

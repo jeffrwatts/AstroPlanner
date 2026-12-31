@@ -4,7 +4,15 @@
     <string name="action_retry">Retry</string>
     <string name="sky_empty">No objects yet. Pull down or tap Retry to download the catalog.</string>
     <string name="sky_none_up">Nothing is above the horizon right now.</string>
-    <string name="sky_needs_location">No position yet. Allow location access, or choose a saved site, in Tools › Sites.</string>
+    <string name="sky_needs_location">AstroPlanner doesn\'t know where you are yet. Allow location access, or choose a place, in Tools › Sites.</string>
+    <string name="sky_where_title">Where are you observing from?</string>
+    <string name="sky_where_body">Objects shows what\'s up from your location: when each object rises, peaks and sets.</string>
+    <string name="sky_use_my_location">Use my location</string>
+    <string name="sky_turn_on_location">Turn on location in Settings</string>
+    <string name="sky_choose_place">Choose a place</string>
+    <string name="sky_precise_hint">Choose \"Precise\" when asked so it works at dark sites without cell service.</string>
+    <string name="sky_location_off">Location is off for AstroPlanner. Turn it on in Settings, or choose a place instead.</string>
+    <string name="sky_location_not_found">Your location couldn\'t be found. Try again, or choose a place.</string>
     <string name="sky_open_sites">Open Sites</string>
     <string name="sky_change_site">Change observing site</string>
     <string name="sky_site_sheet_title">Observing site</string>
@@ -134,9 +142,9 @@
     <string name="fov_flip_vertical">Flip top–bottom</string>
     <string name="fov_star_labels">Star labels</string>
     <string name="fov_reset">Reset</string>
-    <string name="fov_contrast">Contrast</string>
-    <string name="fov_no_setup">No equipment setup</string>
-    <string name="fov_add_setup_hint">Add your telescope and camera in Tools › Equipment to see their frame here.</string>
+            <string name="fov_add_setup_title">See how it fits your camera</string>
+    <string name="fov_add_setup_hint">Add your telescope and camera, and their frame appears on this picture, so you can see what fits in one shot.</string>
+    <string name="fov_add_equipment">Add equipment</string>
     <string name="details_survey_credit">Digitized Sky Survey (STScI)</string>
     <string name="fov_credit">Digitized Sky Survey image (STScI), CC BY-NC-SA 4.0. Full credits in Tools › Credits.</string>
     <string name="details_chart_expand">Show the chart full screen</string>
@@ -222,7 +230,7 @@
     <string name="equipment_error_pixel_size">Enter the camera\'s pixel size in micrometers.</string>
     <string name="equipment_error_resolution">Enter the sensor\'s width and height in pixels.</string>
     <string name="site_current_location">Current location</string>
-    <string name="location_none">No position yet</string>
+    <string name="location_none">Location not found yet</string>
     <string name="location_locating">Finding your position… (up to a minute and a half without cell service)</string>
     <string name="location_permission_needed">AstroPlanner needs location access to use your current position.</string>
     <string name="location_permission_hint">Choose Precise to allow satellite positioning at remote sites without cell service.</string>
@@ -290,8 +298,8 @@
     <string name="align_tip_steel">Steel mounts and tripods disturb the compass, so expect a few degrees of error. Finish with your mount\'s or capture software\'s polar alignment.</string>
     <string name="action_undo">Undo</string>
     <!-- Tabs (ADR 0028) -->
-    <string name="tab_sky">Sky</string>
-    <string name="sky_title">Sky</string>
+    <string name="tab_objects">Objects</string>
+    <string name="sky_title">Objects</string>
     <string name="tab_plan">Plan</string>
     <string name="tab_photometry">Photometry</string>
     <string name="photometry_title">Photometry</string>
@@ -316,7 +324,10 @@
     <string name="photometry_fields_title">Standard fields</string>
     <string name="campaigns_title">AAVSO campaigns</string>
     <string name="photometry_in_photometry">In Photometry</string>
-    <string name="photometry_empty">Nothing here yet. Add variable stars to time, and standard fields if you calibrate.</string>
+    <string name="photometry_empty_title">Measure variable stars</string>
+    <string name="photometry_empty">See when a star peaks on any night, then time it and send your results to the AAVSO. Optional: skip this tab if you only image.</string>
+    <string name="photometry_empty_example">Example: a δ Scuti star\'s predicted maxima</string>
+    <string name="photometry_empty_example_description">A night chart: a star\'s altitude through the night, with three predicted maxima marked by blue dots and their times.</string>
     <string name="photometry_campaigns_open">AAVSO campaigns</string>
     <string name="campaigns_intro">AAVSO campaigns: researchers asking for photometry of these stars. Those with a star up at the time shown come first. Open one to see what it asks for and add its stars.</string>
     <string name="campaigns_up">%1$d up</string>
@@ -333,7 +344,12 @@
     <string name="campaign_missing">This campaign has ended or is no longer listed.</string>
     <string name="tab_tools">Tools</string>
     <string name="my_list_title">Plan</string>
-    <string name="my_list_empty">Nothing planned yet. Find objects in Sky and stars in Photometry, then tap the bookmark to add them here.</string>
+    <string name="my_list_empty_title">Plan your night</string>
+    <string name="my_list_empty">Bookmarked objects and stars land here, with what\'s up listed first and when the rest rise.</string>
+    <string name="my_list_empty_example">Open any object or star, then tap the bookmark at the top.</string>
+    <string name="my_list_empty_example_description">The top of an object\'s page, with the bookmark button at the top right circled.</string>
+    <string name="my_list_browse_objects">Browse objects</string>
+    <string name="my_list_go_to_photometry">Go to Photometry</string>
     <string name="my_list_rises">Rises %1$s</string>
     <string name="my_list_never_rises">Doesn\'t rise</string>
     <string name="my_list_removed">%1$s removed from Plan</string>

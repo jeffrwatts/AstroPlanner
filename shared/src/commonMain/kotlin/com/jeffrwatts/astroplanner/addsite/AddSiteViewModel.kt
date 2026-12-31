@@ -177,7 +177,8 @@ class AddSiteViewModel(
         when (val checked = form.check()) {
             is SiteFormCheck.Invalid -> state.update { it.copy(form = form.copy(error = checked.error)) }
             is SiteFormCheck.Valid -> viewModelScope.launch {
-                sites.addSite(checked.site)
+                // A place just added is where the user means to observe: it becomes the active site.
+                sites.selectSavedSite(sites.addSite(checked.site))
                 state.update { it.copy(saved = true) }
             }
         }

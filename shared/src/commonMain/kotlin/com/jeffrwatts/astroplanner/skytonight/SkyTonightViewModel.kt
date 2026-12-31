@@ -11,6 +11,8 @@ import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.skyimage.data.thumbnailsWithSurveyPictures
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
+import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
+import com.jeffrwatts.astroplanner.tools.LocationStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +35,8 @@ data class SkyTonightUiState(
     val timeZoneId: String? = null,
     /** True when the device location is selected and there is no fix yet. */
     val needsLocation: Boolean = false,
+    /** The latest attempt to read the device position, for the screen shown while [needsLocation]. */
+    val locationStatus: LocationStatus = LocationStatus.Idle,
     /** The moment shown: now (updated every minute) or a time chosen for planning. */
     val time: Instant? = null,
     val isLive: Boolean = true,
@@ -84,6 +88,8 @@ class SkyTonightViewModel(
     private val searchQuery = MutableStateFlow("")
     private val isRefreshing = MutableStateFlow(false)
     private val refreshError = MutableStateFlow<RefreshError?>(null)
+    private val locationStatus = MutableStateFlow<LocationStatus>(LocationStatus.Idle)
+    private val errorAndLocation = combine(refreshError, locationStatus, ::Pair)
 
     private val time: Flow<Instant> = controls.shownTime(ticks)
 
@@ -97,10 +103,11 @@ class SkyTonightViewModel(
 
     private val skyAndThumbnails = combine(sky, thumbnails, ::SkyAndThumbnails)
 
-    val uiState: StateFlow<SkyTonightUiState> = combine(skyAndThumbnails, planningTime, searchQuery, isRefreshing, refreshError) { (result, thumbnails), planned, query, refreshing, error ->
+    val uiState: StateFlow<SkyTonightUiState> = combine(skyAndThumbnails, planningTime, searchQuery, isRefreshing, errorAndLocation) { (result, thumbnails), planned, query, refreshing, (error, location) ->
         SkyTonightUiState(
             timeZoneId = result.site.timeZoneId,
             needsLocation = result.site.location == null,
+            locationStatus = location,
             time = result.at,
             isLive = planned == null,
             nightProgress = result.sky?.night?.let { NightView.progressThrough(it, result.at) },
@@ -117,8 +124,30 @@ class SkyTonightViewModel(
         refresh()
         // A fresh position if the device location is in use; the stored fix is shown meanwhile.
         viewModelScope.launch {
-            if (sites.observeActiveSite().first() is ActiveSite.DeviceLocation) sites.refreshDeviceLocation()
+            if (sites.observeActiveSite().first() is ActiveSite.DeviceLocation) useDeviceLocation()
         }
+    }
+
+    /**
+     * Asks for a fresh device position: at start, from the "Use my location" button, and once the
+     * permission is granted. The prompt itself is the platform UI's job, as on the Sites screen.
+     */
+    fun useDeviceLocation() {
+        if (locationStatus.value == LocationStatus.Locating) return
+        locationStatus.value = LocationStatus.Locating
+        viewModelScope.launch {
+            locationStatus.value = when (val result = sites.refreshDeviceLocation()) {
+                is LocationRefreshResult.Updated -> LocationStatus.Idle
+                is LocationRefreshResult.IgnoredImprecise -> LocationStatus.TooImprecise(result.accuracyMeters)
+                LocationRefreshResult.PermissionDenied -> LocationStatus.PermissionNeeded
+                LocationRefreshResult.Unavailable -> LocationStatus.Unavailable
+            }
+        }
+    }
+
+    /** The user declined the permission prompt. */
+    fun locationPermissionDenied() {
+        locationStatus.value = LocationStatus.PermissionNeeded
     }
 
     /**
