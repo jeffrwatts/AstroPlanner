@@ -109,6 +109,7 @@ import kotlin.time.Instant
 @Composable
 fun SkyTonightRoute(
     onOpenSites: () -> Unit,
+    onChoosePlace: () -> Unit,
     onOpenObject: (objectId: String, time: Instant) -> Unit,
     onLookUpOnline: (query: String, time: Instant) -> Unit,
     viewModel: SkyTonightViewModel = koinViewModel(),
@@ -116,12 +117,16 @@ fun SkyTonightRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val site by siteViewModel.uiState.collectAsStateWithLifecycle()
+    val location = rememberLocationRequest(onGranted = viewModel::useDeviceLocation, onDenied = viewModel::locationPermissionDenied)
     SkyTonightScreen(
         uiState = uiState,
+        locationBlocked = location.blocked,
         site = site,
         siteActions = SiteChoiceActions(siteViewModel::selectSite, siteViewModel::selectDeviceLocation, onOpenSites),
         actions = SkyTonightActions(
             onOpenSites = onOpenSites,
+            onUseMyLocation = location.onUseMyLocation,
+            onChoosePlace = onChoosePlace,
             onOpenObject = { id -> uiState.time?.let { onOpenObject(id, it) } },
             onLookUpOnline = { query -> uiState.time?.let { onLookUpOnline(query, it) } },
             onRefresh = viewModel::refresh,
@@ -140,6 +145,10 @@ fun SkyTonightRoute(
 data class SkyTonightActions(
     /** Opens Tools › Sites, to add, edit or allow the device location. */
     val onOpenSites: () -> Unit = {},
+    /** Reads the device position, asking for the permission first if needed. */
+    val onUseMyLocation: () -> Unit = {},
+    /** Opens Add site, whose saved place becomes the active site. */
+    val onChoosePlace: () -> Unit = {},
     val onOpenObject: (objectId: String) -> Unit = {},
     /** Opens Add Object with the search text, for objects that aren't in the catalog. */
     val onLookUpOnline: (query: String) -> Unit = {},
@@ -158,6 +167,7 @@ data class SkyTonightActions(
 fun SkyTonightScreen(
     uiState: SkyTonightUiState,
     actions: SkyTonightActions,
+    locationBlocked: Boolean = false,
     site: SiteChoiceUiState? = null,
     siteActions: SiteChoiceActions = SiteChoiceActions(),
 ) {
@@ -197,7 +207,7 @@ fun SkyTonightScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             when {
-                uiState.needsLocation -> Message(stringResource(R.string.sky_needs_location), stringResource(R.string.sky_open_sites), actions.onOpenSites)
+                uiState.needsLocation -> LocationNeeded(uiState.locationStatus, locationBlocked, actions.onUseMyLocation, actions.onChoosePlace)
                 objects == null || zone == null -> CenteredProgress()
                 else -> {
                     // Fixed above the list: only the list scrolls.

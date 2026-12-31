@@ -30,7 +30,7 @@ from `PhotometryRepository` by the same id.
 
 **Domain.** Nothing here touches storage:
 
-- `PlanningTimeControls` gives the tab the same date header and shown time as Sky and Plan; the
+- `PlanningTimeControls` gives the tab the same date header and shown time as Objects and Plan; the
   header's site line is `SiteChoiceViewModel`, shared by all three.
 - `PhotometryTarget.details()` turns an ephemeris into tonight's predicted maxima or minima with
   `VariableStars.eventsBetween` in `:astro`, and adds each event's altitude at the site.

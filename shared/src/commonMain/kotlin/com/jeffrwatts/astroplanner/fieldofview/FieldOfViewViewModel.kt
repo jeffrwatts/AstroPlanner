@@ -41,8 +41,8 @@ data class FieldOfViewUiState(
     /** The sky position under the frame's centre (J2000). */
     val frameCenter: EquatorialPosition? = null,
     /**
-     * How far the device darkens the survey's sky background: 0 shows the image as served, 1
-     * darkens it almost to black. It opens part way.
+     * How far the device darkens the survey's sky background (`ImageStretch`): fixed, since the
+     * served images are already stretched and a slider changed little.
      */
     val contrast: Float = FieldOfViewViewModel.DEFAULT_CONTRAST,
     /** The object is not a catalog deep-sky object (or was removed by a refresh). */
@@ -199,8 +199,6 @@ class FieldOfViewViewModel(
     /** Draws the variable and comparison-star markers ([show] true), or hides them. */
     fun showMarkers(show: Boolean) = state.update { it.copy(showMarkers = show) }
 
-    fun setContrast(contrast: Float) = state.update { it.copy(contrast = contrast.coerceIn(MIN_CONTRAST, MAX_CONTRAST)) }
-
     /** Makes [setupId] the active setup everywhere, as choosing it in Settings would. */
     fun selectSetup(setupId: String) {
         viewModelScope.launch { equipment.selectSetup(setupId) }
@@ -259,8 +257,6 @@ class FieldOfViewViewModel(
             )
         }
 
-        const val MIN_CONTRAST = 0f
-        const val MAX_CONTRAST = 1f
         const val DEFAULT_CONTRAST = 0.75f
     }
 }

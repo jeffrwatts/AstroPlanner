@@ -10,7 +10,10 @@ import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
 import com.jeffrwatts.astroplanner.image.data.FakeObjectImageRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
+import com.jeffrwatts.astroplanner.site.model.LocationFix
+import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
 import com.jeffrwatts.astroplanner.site.model.NewSite
+import com.jeffrwatts.astroplanner.tools.LocationStatus
 import com.jeffrwatts.astroplanner.planning.data.InMemoryPlanningTimeRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +85,32 @@ class SkyTonightViewModelTest {
 
         assertTrue(vm.uiState.value.needsLocation)
         assertEquals(1, sites.refreshCount)
+    }
+
+    @Test
+    fun aDeniedPermissionIsReportedAndUseMyLocationTriesAgain() = runTest {
+        sites.refreshResult = LocationRefreshResult.PermissionDenied
+        val vm = newViewModel()
+        assertEquals(LocationStatus.PermissionNeeded, vm.uiState.value.locationStatus)
+
+        // Granted from the screen's button: the position arrives and the objects can show.
+        sites.refreshResult = LocationRefreshResult.Updated(
+            LocationFix(GeoLocation(47.6, -122.3, 50.0), accuracyMeters = 20.0, recordedAt = Instant.parse("2026-12-30T05:00:00Z"), timeZoneId = "America/Los_Angeles"),
+        )
+        vm.useDeviceLocation()
+
+        assertFalse(vm.uiState.value.needsLocation)
+        assertEquals(LocationStatus.Idle, vm.uiState.value.locationStatus)
+        assertEquals(2, sites.refreshCount)
+    }
+
+    @Test
+    fun decliningThePromptAsksForThePermission() = runTest {
+        val vm = newViewModel()
+
+        vm.locationPermissionDenied()
+
+        assertEquals(LocationStatus.PermissionNeeded, vm.uiState.value.locationStatus)
     }
 
     @Test
