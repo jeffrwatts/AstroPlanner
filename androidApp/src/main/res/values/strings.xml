@@ -344,10 +344,10 @@
     <string name="campaign_missing">This campaign has ended or is no longer listed.</string>
     <string name="tab_tools">Tools</string>
     <string name="my_list_title">Plan</string>
-    <string name="my_list_empty_title">Plan your night</string>
-    <string name="my_list_empty">Bookmarked objects and stars land here, with what\'s up listed first and when the rest rise.</string>
+    <string name="my_list_empty_title">Your targets</string>
+    <string name="my_list_empty">Your curated list of objects and stars to image or measure, with what\'s up listed first and when the rest rise.</string>
     <string name="my_list_empty_example">Open any object or star, then tap the bookmark at the top.</string>
-    <string name="my_list_empty_example_description">The top of an object\'s page, with the bookmark button at the top right circled.</string>
+    <string name="my_list_empty_example_description">The top of an object\'s page: its name, with the bookmark button at the top right circled, above its picture.</string>
     <string name="my_list_browse_objects">Browse objects</string>
     <string name="my_list_go_to_photometry">Go to Photometry</string>
     <string name="my_list_rises">Rises %1$s</string>

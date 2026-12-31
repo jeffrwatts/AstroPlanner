@@ -70,12 +70,12 @@ struct MyListView: View {
             if let rows = state?.rows {
                 if rows.isEmpty {
                     EmptyState(
-                        title: "Plan your night",
-                        message: "Bookmarked objects and stars land here, with what’s up listed first and when the rest rise."
+                        title: "Your targets",
+                        message: "Your curated list of objects and stars to image or measure, with what’s up listed first and when the rest rise."
                     ) {
                         ExampleBookmark(
                             caption: "Open any object or star, then tap the bookmark at the top.",
-                            description: "The top of an object’s page, with the bookmark button at the top right circled."
+                            description: "The top of an object’s page: its name, with the bookmark button at the top right circled, above its picture."
                         )
                         EmptyStateButton(title: "Browse objects", prominent: true) { selectTab(.sky) }
                             .padding(.top, 8)

@@ -180,10 +180,14 @@ struct ExampleBookmark: View {
 
     var body: some View {
         ExampleFrame(caption: caption, description: description) {
+            // The top of an object's page as the app draws it, with the bookmark ringed and the rest dimmed.
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 10) {
-                    Image(systemName: "chevron.left").font(.title3.weight(.semibold)).foregroundStyle(SkyColors.accent)
-                    Text("M31").font(.headline).frame(maxWidth: .infinity)
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.left")
+                        .font(.headline)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(Color.white.opacity(0.12)))
+                    Text("Andromeda Galaxy").font(.headline).lineLimit(1).frame(maxWidth: .infinity)
                     Image(systemName: "bookmark")
                         .font(.title3)
                         .foregroundStyle(SkyColors.accent)
@@ -192,15 +196,53 @@ struct ExampleBookmark: View {
                         .padding(5)
                         .overlay(Circle().stroke(SkyColors.accent.opacity(0.25), lineWidth: 6))
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                Divider()
-                Text("Andromeda Galaxy")
-                    .font(.headline)
-                    .foregroundStyle(.primary.opacity(0.55))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                VStack(alignment: .leading, spacing: 8) {
+                    ExampleGalaxy().aspectRatio(2.4, contentMode: .fit)
+                    Text("M 31 · Spiral Galaxy · Andromeda").font(.subheadline).lineLimit(1)
+                    HStack(spacing: 8) {
+                        ExampleChip(text: "Field of view")
+                        ExampleChip(text: "AstroBin")
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 12)
+                .opacity(0.45)
             }
         }
+    }
+}
+
+/// A dark picture of a tilted galaxy among a few stars, standing in for an object's photo.
+private struct ExampleGalaxy: View {
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.07)))
+            let stars: [(Double, Double)] = [(0.08, 0.2), (0.2, 0.75), (0.33, 0.35), (0.62, 0.15), (0.78, 0.8), (0.9, 0.3), (0.5, 0.9)]
+            for (fx, fy) in stars {
+                context.fill(Path(ellipseIn: CGRect(x: size.width * fx - 1.5, y: size.height * fy - 1.5, width: 3, height: 3)), with: .color(.white.opacity(0.7)))
+            }
+            var galaxy = context
+            galaxy.translateBy(x: size.width / 2, y: size.height / 2)
+            galaxy.rotate(by: .degrees(-35))
+            let w = size.height * 1.1, h = size.height * 0.32
+            galaxy.fill(Path(ellipseIn: CGRect(x: -w / 2, y: -h / 2, width: w, height: h)), with: .color(Color(red: 0.75, green: 0.71, blue: 0.65).opacity(0.35)))
+            galaxy.fill(Path(ellipseIn: CGRect(x: -w / 5, y: -h / 4, width: w / 2.5, height: h / 2)), with: .color(Color(red: 0.91, green: 0.88, blue: 0.82).opacity(0.7)))
+            galaxy.fill(Path(ellipseIn: CGRect(x: -h / 7, y: -h / 7, width: h / 3.5, height: h / 3.5)), with: .color(.white))
+        }
+    }
+}
+
+private struct ExampleChip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(SkyColors.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(SkyColors.accent.opacity(0.18)))
     }
 }

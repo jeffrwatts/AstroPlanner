@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -33,11 +32,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -191,13 +193,14 @@ fun ExampleNightChart(caption: String, description: String) {
 @Composable
 fun ExampleBookmark(caption: String, description: String) {
     ExampleFrame(caption, description) {
+        // The top of an object's page as the app draws it, with the bookmark ringed and the rest dimmed.
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-            Text("M31", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Andromeda Galaxy", style = MaterialTheme.typography.titleLarge, maxLines = 1, modifier = Modifier.weight(1f))
             Box(
                 Modifier
                     .size(52.dp)
@@ -208,14 +211,46 @@ fun ExampleBookmark(caption: String, description: String) {
             ) {
                 Icon(BookmarkBorderIcon, contentDescription = null)
             }
-            Icon(Icons.Filled.MoreVert, contentDescription = null)
         }
-        Spacer(Modifier.fillMaxWidth().heightIn(min = 1.dp).background(MaterialTheme.colorScheme.outlineVariant))
-        Text(
-            "Andromeda Galaxy",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-        )
+        Column(Modifier.fillMaxWidth().alpha(0.45f).padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+            ExampleGalaxy(Modifier.fillMaxWidth().aspectRatio(2.4f))
+            Text(
+                "M 31 · Spiral Galaxy · Andromeda",
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExampleChip("Field of view")
+                ExampleChip("AstroBin")
+            }
+        }
     }
+}
+
+/** A dark picture of a tilted galaxy among a few stars, standing in for an object's photo. */
+@Composable
+private fun ExampleGalaxy(modifier: Modifier) {
+    Canvas(modifier.background(Color(0xFF111111))) {
+        val stars = listOf(0.08f to 0.2f, 0.2f to 0.75f, 0.33f to 0.35f, 0.62f to 0.15f, 0.78f to 0.8f, 0.9f to 0.3f, 0.5f to 0.9f)
+        stars.forEach { (fx, fy) -> drawCircle(Color.White.copy(alpha = 0.7f), 1.5.dp.toPx(), Offset(size.width * fx, size.height * fy)) }
+        rotate(-35f) {
+            val w = size.height * 1.1f
+            val h = size.height * 0.32f
+            drawOval(Color(0xFFBFB6A6).copy(alpha = 0.35f), Offset(center.x - w / 2, center.y - h / 2), Size(w, h))
+            drawOval(Color(0xFFE8E0D0).copy(alpha = 0.7f), Offset(center.x - w / 5, center.y - h / 4), Size(w / 2.5f, h / 2))
+            drawCircle(Color.White, h / 7, center)
+        }
+    }
+}
+
+@Composable
+private fun ExampleChip(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
 }
