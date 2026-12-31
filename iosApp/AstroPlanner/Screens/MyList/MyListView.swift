@@ -16,7 +16,8 @@ struct MyListView: View {
     var body: some View {
         let viewModel = scope.viewModels.myList()
         VStack(spacing: 0) {
-            if let view = state?.nightView, let zoneId = state?.timeZoneId {
+            // An empty list hides the night controls, so the welcome and its buttons fit on screen.
+            if let view = state?.nightView, let zoneId = state?.timeZoneId, state?.rows?.isEmpty == false {
                 NightHeader(
                     view: view,
                     zoneId: zoneId,

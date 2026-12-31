@@ -141,7 +141,8 @@ fun PhotometryScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             val view = uiState.nightView
-            if (view != null && zone != null) {
+            // An empty tab hides the night controls, so the welcome and its buttons fit on screen.
+            if (view != null && zone != null && !uiState.rows.isNullOrEmpty()) {
                 NightHeader(view, zone, header, onPickDate = { pickingDate = true }, site = site, siteActions = siteActions)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }

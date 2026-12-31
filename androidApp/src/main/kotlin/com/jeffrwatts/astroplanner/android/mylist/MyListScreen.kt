@@ -150,8 +150,9 @@ fun MyListScreen(
         val rows = uiState.rows
         Column(Modifier.fillMaxSize().padding(padding)) {
             val view = uiState.nightView
-            if (view != null && zone != null) {
-                // Fixed above the list, as on Sky: only the list scrolls.
+            // An empty list hides the night controls, so the welcome and its buttons fit on screen.
+            if (view != null && zone != null && !rows.isNullOrEmpty()) {
+                // Fixed above the list, as on Objects: only the list scrolls.
                 NightHeader(view, zone, header, onPickDate = { pickingDate = true }, site = site, siteActions = siteActions)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
