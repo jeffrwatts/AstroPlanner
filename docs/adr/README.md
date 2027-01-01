@@ -49,3 +49,4 @@ next free number, and link it from the PR that implements it.
 | [0038](0038-aavso-campaigns-in-the-photometry-tab.md) | AAVSO campaigns in the Photometry tab (amended: found from Photometry's search) | Proposed |
 | [0039](0039-database-reset-text-ids-last-changed.md) | Database reset: version 1, text ids, last-changed times | Proposed |
 | [0040](0040-back-up-and-restore-to-a-file.md) | Back up and restore the user's data to a file | Proposed |
+| [0041](0041-main-safe-data-layer.md) | Threading: a main-safe data layer | Proposed |
