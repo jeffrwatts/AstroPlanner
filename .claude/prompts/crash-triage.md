@@ -38,6 +38,37 @@ position, which the app should not have sent") and treat that as a privacy bug t
 3. Work out the trigger: which data or state makes it happen, and whether it persists (for
    example, bad data cached in the database crashes every later launch).
 
+### `crash` with no application frames
+
+An event whose frames name no app function, either unsymbolicated (`symbolicatorStatus: missing`,
+only an address in the app binary) or a hang with only system frames on the main thread, is not
+the end of triage. Work from what the event does show:
+
+1. **The thread's shape.** On iOS, `_dispatch_call_block_and_release` on the main thread under the
+   run loop means a block dispatched to the main queue. That is how Kotlin coroutines run on
+   `Dispatchers.Main`, the default for `viewModelScope`. On Android, `Handler` or `Choreographer`
+   frames on the main thread of an ANR mean the same.
+2. **When it happened.** Read the breadcrumbs: the last screen, how long after launch, and whether
+   it looks like a first launch (nothing cached yet).
+3. **What runs on the main thread there.** Read that screen's ViewModel: its `init`, the flows it
+   combines and every repository call it makes. Suspending for network I/O does not block, but CPU
+   work after the call resumes runs on the caller's thread unless `withContext`, `flowOn` or
+   `decodeOffMain` moves it. Examples are JSON decoding in Ktor's `body()`, mapping or sorting
+   large lists, and the sky calculation. Also count work a screen starts for other features (such
+   as refreshing their caches).
+4. **The data's size.** Download the published files that work reads, with `curl -sS --compressed
+   -o feed.json https://storage.googleapis.com/astroplanner-sky-images/<path>` (the paths are in
+   the `*NetworkDataSource.kt` files). Measure them with `wc -c feed.json` and `jq` (for example
+   `jq '.targets | length' feed.json`). A multi-megabyte file decoded on the main thread explains
+   seconds of hang on a phone.
+5. **What changed.** Use `git log` from before the release to find new main-thread work.
+
+Then rank the candidates, each with its evidence, say which is most likely, and say what would
+confirm it (a symbolicated event, or a profile of that launch). "Not determined" is for when no
+candidate has evidence. Return `fixable: true` when one candidate is clearly supported and the fix
+is safe whether or not it is the whole cause: moving decoding or large mapping off the main
+thread, for example.
+
 ### `field-error`
 
 1. Read the tags `failure.feature`, `failure.reason` and `failure.subject`, the extras (details), and

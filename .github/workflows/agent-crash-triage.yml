@@ -85,10 +85,12 @@ jobs:
             Repository: ${{ github.repository }}
             Issue: ${{ github.event.issue.number }}
             Kind: ${{ github.event.label.name }}
+          # curl: read-only downloads of the app's public data files, to size what a hang may
+          # have decoded (crash-triage.md). Only the public bucket, and only into feed.json.
           claude_args: |
             --max-turns 40
             --permission-mode default
-            --allowedTools "Read,Glob,Grep,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*)"
+            --allowedTools "Read,Glob,Grep,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(curl -sS --compressed -o feed.json https://storage.googleapis.com/astroplanner-sky-images/:*),Bash(wc -c feed.json),Bash(jq:*)"
             --json-schema '{"type":"object","properties":{"fixable":{"type":"boolean"},"summary":{"type":"string"}},"required":["fixable","summary"]}'
 
       - name: Hand off
