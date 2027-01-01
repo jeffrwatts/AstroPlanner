@@ -68,8 +68,10 @@ guide, [coroutines best practices](https://developer.android.com/kotlin/coroutin
    isn't collected twice.
 7. **Startup sync runs in the application scope, not a screen's.** A `StartupSync`, started once
    by each platform's entry point in an injected application `CoroutineScope`
-   (`SupervisorJob() + default`), refreshes the catalog, photos and photometry index as they fall
-   due. Screens only trigger refreshes of their own data (Objects' pull to refresh).
+   (`SupervisorJob() + default`), refreshes the photo list and the photometry index (with the added
+   targets' files) once per launch. The catalog stays with the Objects screen, because that screen
+   shows its download and its errors; it refreshes it when it opens and on pull to refresh.
+   Screens only trigger refreshes of their own data.
 8. **Main-safe is not thread-safe.** Shared mutable state in a repository (such as the photometry
    repository's pending map) is guarded by a `Mutex` or held in a `MutableStateFlow` changed with
    `update`, because main-safe code runs on several threads at once.
@@ -95,9 +97,12 @@ guide, [coroutines best practices](https://developer.android.com/kotlin/coroutin
   move code without making anything safer, so point 5 was narrowed before acceptance.
 - `flowOn` adds a buffer between upstream and collector. For UI state that is the usual choice.
   Where a Flow must not lose values, it is collected without conflation.
-- Refreshes started at launch no longer depend on the Objects screen being shown, and they outlive
-  it. A refresh's failure is still reported as a `HandledFailure`, but no screen shows it unless
-  that screen asked.
+- The photo and photometry refreshes at launch no longer depend on the Objects screen being
+  shown, and they outlive it. A refresh's failure is still reported as a `HandledFailure`, but no
+  screen shows it unless that screen asked.
+- Point 7 first put the catalog in the startup sync too. Its download drives the Objects screen's
+  spinner and error message, so moving it would have needed a shared refresh status for one
+  screen. It stays with that screen.
 - The migration is several small PRs:
   1. `AppDispatchers` and the data sources;
   2. the repositories' Flows;

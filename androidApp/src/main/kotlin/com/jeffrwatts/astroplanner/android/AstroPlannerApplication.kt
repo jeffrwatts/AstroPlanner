@@ -11,6 +11,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.jeffrwatts.astroplanner.android.image.SuccessOnlyCacheStrategy
+import com.jeffrwatts.astroplanner.core.sync.StartupSync
 import com.jeffrwatts.astroplanner.skyimage.data.SKY_IMAGE_USER_AGENT
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -41,7 +42,7 @@ class AstroPlannerApplication : Application(), SingletonImageLoader.Factory {
         startKoin {
             androidContext(this@AstroPlannerApplication)
             modules(sharedModules())
-        }
+        }.koin.get<StartupSync>().start()
     }
 
     /**

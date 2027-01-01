@@ -251,8 +251,9 @@ The rules are in ADR 0041. In short:
   decoded on the main thread at launch.
 - **Repository Flows** do their mapping and sorting, then apply `flowOn(dispatchers.default)`.
   Room's queries already run on its own threads.
-- **Work that isn't one screen's** runs in the application scope: the startup sync of the catalog,
-  photos and photometry index.
+- **Work that isn't one screen's** runs in the application scope: `StartupSync` refreshes the
+  photo list and the photometry index once per launch. The Objects screen refreshes the catalog,
+  whose download and errors it shows.
 - **Shared mutable state** is guarded by a `Mutex` or held in a `MutableStateFlow`.
 
 Where things stand: `AppDispatchers` is bound in DI. Every Ktor data source decodes on
@@ -260,9 +261,9 @@ Where things stand: `AppDispatchers` is bound in DI. Every Ktor data source deco
 `flowOn(dispatchers.default)`. The catalog and photometry index refreshes map there too. Each has
 a test that fails if the work stays on the caller's thread (`RecordingDispatcher`). ViewModels
 take the injected `AppDispatchers` and run their calculations under `flowOn(dispatchers.default)`;
-Sky Tonight collects the catalog once. The startup sync follows ADR 0041's migration. Backup
-export and import still encode and decode where they're called: small, and only when the user
-asks.
+Sky Tonight collects the catalog once. `StartupSync` runs in the application scope, started by
+each platform's entry point. Backup export and import still encode and decode where they're
+called: small, and only when the user asks.
 
 ## Outside the app
 

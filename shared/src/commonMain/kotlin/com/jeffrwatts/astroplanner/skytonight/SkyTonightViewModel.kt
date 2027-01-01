@@ -2,7 +2,6 @@ package com.jeffrwatts.astroplanner.skytonight
 
 import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
-import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.core.data.RefreshError
@@ -75,7 +74,6 @@ data class SkyTonightUiState(
 class SkyTonightViewModel(
     private val deepSkyObjects: DeepSkyObjectRepository,
     private val images: ObjectImageRepository,
-    private val photometry: PhotometryRepository,
     private val sites: SiteRepository,
     planning: PlanningTimeRepository,
     computeSkyTonight: ComputeSkyTonightUseCase,
@@ -126,7 +124,7 @@ class SkyTonightViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SkyTonightUiState(isRefreshing = true))
 
     init {
-        refresh()
+        refreshCatalog()
         // A fresh position if the device location is in use; the stored fix is shown meanwhile.
         viewModelScope.launch {
             if (sites.observeActiveSite().first() is ActiveSite.DeviceLocation) useDeviceLocation()
@@ -156,14 +154,17 @@ class SkyTonightViewModel(
     }
 
     /**
-     * Downloads the catalog again; the list updates from the database. The photo list, the
-     * photometry index and the added photometry targets' files are refreshed alongside it, so they
-     * are cached for offline use without opening their screens; a failure there isn't reported here.
+     * Pull to refresh: downloads the catalog and the photo list again; the list updates from the
+     * database. At launch the photo list comes from [com.jeffrwatts.astroplanner.core.sync.StartupSync].
      */
     fun refresh() {
         if (isRefreshing.value) return
         viewModelScope.launch { images.refresh() }
-        viewModelScope.launch { photometry.refresh() }
+        refreshCatalog()
+    }
+
+    /** Downloads the catalog, showing progress and any error on this screen. */
+    private fun refreshCatalog() {
         isRefreshing.value = true
         refreshError.value = null
         viewModelScope.launch {
