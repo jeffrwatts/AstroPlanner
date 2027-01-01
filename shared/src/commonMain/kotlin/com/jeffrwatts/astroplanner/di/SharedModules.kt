@@ -102,7 +102,7 @@ internal val deepSkyModule = module {
     single<DeepSkyObjectNetworkDataSource> { KtorDeepSkyObjectNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().deepSkyObjectDao() }
     single { get<AstroPlannerDatabase>().customObjectDao() }
-    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get(), customDao = get(), errors = get()) }
+    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get(), customDao = get(), dispatchers = get(), errors = get()) }
 }
 
 internal val lookupModule = module {
@@ -113,7 +113,7 @@ internal val lookupModule = module {
 internal val imageModule = module {
     single<ImageManifestNetworkDataSource> { KtorImageManifestNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().objectImageDao() }
-    single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get(), errors = get()) }
+    single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get(), dispatchers = get(), errors = get()) }
 }
 
 internal val jupiterModule = module {
@@ -122,26 +122,26 @@ internal val jupiterModule = module {
 
 internal val siteModule = module {
     single { get<AstroPlannerDatabase>().siteDao() }
-    single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get(), errors = get()) }
+    single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get(), dispatchers = get(), errors = get()) }
     single<PointDetailsNetworkDataSource> { OpenMeteoPointDetailsNetworkDataSource(client = get(), dispatchers = get()) }
     single<PlaceLookupRepository> { DefaultPlaceLookupRepository(geocoder = get(), network = get(), errors = get()) }
 }
 
 internal val equipmentModule = module {
     single { get<AstroPlannerDatabase>().equipmentDao() }
-    single<EquipmentRepository> { DefaultEquipmentRepository(dao = get()) }
+    single<EquipmentRepository> { DefaultEquipmentRepository(dao = get(), dispatchers = get()) }
     single<EquipmentListNetworkDataSource> { KtorEquipmentListNetworkDataSource(client = get(), dispatchers = get()) }
     single<EquipmentCatalogRepository> { DefaultEquipmentCatalogRepository(network = get(), errors = get()) }
 }
 
 internal val preferencesModule = module {
     single { get<AstroPlannerDatabase>().observingPreferencesDao() }
-    single<ObservingPreferencesRepository> { DefaultObservingPreferencesRepository(get()) }
+    single<ObservingPreferencesRepository> { DefaultObservingPreferencesRepository(dao = get(), dispatchers = get()) }
 }
 
 internal val plansModule = module {
     single { get<AstroPlannerDatabase>().objectPlanDao() }
-    single<ObjectPlanRepository> { DefaultObjectPlanRepository(get()) }
+    single<ObjectPlanRepository> { DefaultObjectPlanRepository(dao = get(), dispatchers = get()) }
 }
 
 internal val backupModule = module {
@@ -153,10 +153,10 @@ internal val photometryModule = module {
     single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
     single<PreparationNetworkDataSource> { KtorPreparationNetworkDataSource(client = get(), appCheck = get()) }
-    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get(), errors = get()) }
+    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get(), dispatchers = get(), errors = get()) }
     single<CampaignNetworkDataSource> { KtorCampaignNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().campaignDao() }
-    single<CampaignRepository> { OfflineFirstCampaignRepository(network = get(), dao = get(), errors = get()) }
+    single<CampaignRepository> { OfflineFirstCampaignRepository(network = get(), dao = get(), dispatchers = get(), errors = get()) }
     factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }
 }
 
@@ -176,31 +176,31 @@ internal val skyTonightModule = module {
 }
 
 internal val viewModelModule = module {
-    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), planning = get(), computeSkyTonight = get(), dispatchers = get()) }
     viewModel { SitesViewModel(sites = get(), preferences = get()) }
     viewModel { SiteChoiceViewModel(sites = get()) }
     viewModel { BackupViewModel(data = get(), errors = get()) }
     viewModel { EquipmentViewModel(equipment = get(), catalog = get()) }
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
-    viewModel { PhotometryViewModel(photometry = get(), campaigns = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
-    viewModel { (kind: PhotometryKind) -> AddPhotometryTargetsViewModel(kind, photometry = get(), sites = get(), planning = get()) }
+    viewModel { PhotometryViewModel(photometry = get(), campaigns = get(), sites = get(), planning = get(), computeSkyTonight = get(), dispatchers = get()) }
+    viewModel { (kind: PhotometryKind) -> AddPhotometryTargetsViewModel(kind, photometry = get(), sites = get(), planning = get(), dispatchers = get()) }
     viewModel { (topic: FeedbackTopic) ->
-        FeedbackViewModel(topic, feedback = get(), photometry = get(), sites = get(), equipment = get(), plans = get(), planning = get(), computeObjectNight = get())
+        FeedbackViewModel(topic, feedback = get(), photometry = get(), sites = get(), equipment = get(), plans = get(), planning = get(), computeObjectNight = get(), dispatchers = get())
     }
-    viewModel { CampaignsViewModel(campaigns = get(), sites = get(), planning = get()) }
-    viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get(), planning = get()) }
-    viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { CampaignsViewModel(campaigns = get(), sites = get(), planning = get(), dispatchers = get()) }
+    viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get(), planning = get(), dispatchers = get()) }
+    viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get(), dispatchers = get()) }
     // Created per object: the screen passes the object id.
     viewModel { (objectId: String) ->
         FieldOfViewViewModel(objectId, objects = get(), equipment = get(), skyImages = get(), plans = get(), photometry = get())
     }
     // Created per visit: the screen passes the time the details screen was showing.
     viewModel { (time: Instant) ->
-        JupiterViewModel(time, sites = get(), preferences = get(), computeNight = get())
+        JupiterViewModel(time, sites = get(), preferences = get(), computeNight = get(), dispatchers = get())
     }
     viewModel { (objectId: String, time: Instant) ->
-        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), plans = get(), equipment = get(), computeObjectNight = get(), photometry = get(), campaigns = get())
+        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), plans = get(), equipment = get(), computeObjectNight = get(), photometry = get(), campaigns = get(), dispatchers = get())
     }
     // Created per visit: the screen passes what was typed in the Sky Tonight search.
     viewModel { (query: String) -> AddObjectViewModel(query, lookup = get(), deepSkyObjects = get()) }

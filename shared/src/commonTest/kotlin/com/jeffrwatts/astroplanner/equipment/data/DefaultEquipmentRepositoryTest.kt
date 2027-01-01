@@ -1,8 +1,12 @@
 package com.jeffrwatts.astroplanner.equipment.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.UnconfinedDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentDao
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSetupEntity
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -15,10 +19,23 @@ import kotlin.test.assertNull
 class DefaultEquipmentRepositoryTest {
 
     private val dao = FakeEquipmentDao()
-    private val repository = DefaultEquipmentRepository(dao)
+    private val repository = DefaultEquipmentRepository(dao, UnconfinedDispatchers)
 
     private fun setup(name: String, focal: Double = 300.0) =
         NewEquipmentSetup(name, " Scope ", focal, 1.0, " Camera ", 3.76, 6248, 4176)
+
+    /** ADR 0041: the mapping behind each Flow runs off the collector's thread, which in the app is the main thread. */
+    @Test
+    fun flowsMapOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        val mainSafe = DefaultEquipmentRepository(dao, recordingDispatchers(recording))
+        val before1 = recording.dispatches
+        mainSafe.observeSetups().first()
+        assertTrue(recording.dispatches > before1, "observeSetups mapped on the collector's thread")
+        val before2 = recording.dispatches
+        mainSafe.observeActiveSetup().first()
+        assertTrue(recording.dispatches > before2, "observeActiveSetup mapped on the collector's thread")
+    }
 
     @Test
     fun firstSetupIsActiveUntilAnotherIsSelected() = runTest {

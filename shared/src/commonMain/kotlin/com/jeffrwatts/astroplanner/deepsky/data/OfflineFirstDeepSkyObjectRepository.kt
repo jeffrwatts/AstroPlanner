@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.deepsky.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
@@ -15,6 +16,8 @@ import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.flow.Flow
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlin.time.Clock
@@ -30,6 +33,7 @@ internal class OfflineFirstDeepSkyObjectRepository(
     private val network: DeepSkyObjectNetworkDataSource,
     private val dao: DeepSkyObjectDao,
     private val customDao: CustomObjectDao,
+    private val dispatchers: AppDispatchers,
     private val clock: Clock = Clock.System,
     private val errors: ErrorReporter = ErrorReporter { },
 ) : DeepSkyObjectRepository {
@@ -37,7 +41,7 @@ internal class OfflineFirstDeepSkyObjectRepository(
     override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> =
         combine(dao.observeAll(), customDao.observeAll()) { catalog, custom ->
             (catalog.map { it.toDomain() } + custom.map { it.toDomain() }).sortedBy { it.name.lowercase() }
-        }
+        }.flowOn(dispatchers.default)
 
     override suspend fun saveCustomObject(found: FoundObject, name: String): String {
         val id = customObjectId(found.designation)
@@ -80,7 +84,7 @@ internal class OfflineFirstDeepSkyObjectRepository(
             errors.reportDownloadFailure("feed.catalog", e)
             return RefreshResult.Failure(RefreshError.INVALID_DATA)
         }
-        dao.replaceAll(objects.map { it.toEntity() })
+        dao.replaceAll(withContext(dispatchers.default) { objects.map { it.toEntity() } })
         return RefreshResult.Success(objects.size)
     }
 }

@@ -255,10 +255,14 @@ The rules are in ADR 0041. In short:
   photos and photometry index.
 - **Shared mutable state** is guarded by a `Mutex` or held in a `MutableStateFlow`.
 
-Where things stand: `AppDispatchers` is bound in DI, and every Ktor data source decodes on
-`dispatchers.default`, with a test that fails if it doesn't (`RecordingDispatcher`). The sky
-calculations still run on each ViewModel's `computeDispatcher`. Repository Flows, the use cases
-and the startup sync follow ADR 0041's migration.
+Where things stand: `AppDispatchers` is bound in DI. Every Ktor data source decodes on
+`dispatchers.default`, and every repository Flow that maps ends with
+`flowOn(dispatchers.default)`. The catalog and photometry index refreshes map there too. Each has
+a test that fails if the work stays on the caller's thread (`RecordingDispatcher`). ViewModels
+take the injected `AppDispatchers` and run their calculations under `flowOn(dispatchers.default)`;
+Sky Tonight collects the catalog once. The startup sync follows ADR 0041's migration. Backup
+export and import still encode and decode where they're called: small, and only when the user
+asks.
 
 ## Outside the app
 

@@ -4,14 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignSummary
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.skytonight.Nights
 import com.jeffrwatts.astroplanner.skytonight.everyMinute
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
@@ -73,7 +72,7 @@ class CampaignsViewModel(
     planning: PlanningTimeRepository,
     private val clock: Clock = Clock.System,
     ticks: Flow<Unit> = everyMinute(),
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
     private val status = MutableStateFlow(CampaignsStatus.LOADING)
@@ -99,7 +98,7 @@ class CampaignsViewModel(
             item.copy(upCount = up, nextRise = rise)
         }
         Placed(items, site.timeZoneId)
-    }.flowOn(computeDispatcher).conflate()
+    }.flowOn(dispatchers.default).conflate()
 
     val uiState: StateFlow<CampaignsUiState> = combine(placed, status) { placed, status ->
         val shown = if (placed.items.isNotEmpty()) CampaignsStatus.READY else status

@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.photometry.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.UnconfinedDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
@@ -122,7 +125,26 @@ class OfflineFirstPhotometryRepositoryTest {
     private val clock = FixedClock(Instant.parse("2027-01-20T08:00:00Z"))
     private val preparation = FakePreparation()
     private val reported = mutableListOf<String>()
-    private val repository = OfflineFirstPhotometryRepository(network, dao, preparation, clock, errors = { reported += (it as HandledFailure).key })
+    private val repository = OfflineFirstPhotometryRepository(network, dao, preparation, UnconfinedDispatchers, clock, errors = { reported += (it as HandledFailure).key })
+
+    /** ADR 0041: the mapping behind each Flow runs off the collector's thread, which in the app is the main thread. */
+    @Test
+    fun flowsMapOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        val mainSafe = OfflineFirstPhotometryRepository(network, dao, preparation, recordingDispatchers(recording), clock)
+        val before1 = recording.dispatches
+        mainSafe.observeTargets().first()
+        assertTrue(recording.dispatches > before1, "observeTargets mapped on the collector's thread")
+        val before2 = recording.dispatches
+        mainSafe.observeTarget("vsx136545").first()
+        assertTrue(recording.dispatches > before2, "observeTarget mapped on the collector's thread")
+        val before3 = recording.dispatches
+        mainSafe.observeComparisonStars("vsx136545").first()
+        assertTrue(recording.dispatches > before3, "observeComparisonStars mapped on the collector's thread")
+        val before4 = recording.dispatches
+        mainSafe.observeAddedIds().first()
+        assertTrue(recording.dispatches > before4, "observeAddedIds mapped on the collector's thread")
+    }
 
     @Test
     fun theTabStartsEmptyAndTheIndexHoldsBothKinds() = runTest {

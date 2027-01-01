@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.mylist
 
+import com.jeffrwatts.astroplanner.core.coroutines.testDispatchers
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
@@ -81,7 +82,7 @@ class MyListViewModelTest {
         plans, ObserveObjectsUseCase(catalog, photometry), images, equipment, sites, planning, ComputeSkyTonightUseCase(),
         clock = clock,
         ticks = ticks,
-        computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+        dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
     ).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     }
@@ -156,7 +157,7 @@ class MyListViewModelTest {
         val vm = newViewModel()
         val tonight = SkyTonightViewModel(
             catalog, images, FakePhotometryRepository(), sites, planning, ComputeSkyTonightUseCase(),
-            clock = clock, ticks = ticks, computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+            clock = clock, ticks = ticks, dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
         ).also { t -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { t.uiState.collect {} } }
 
         vm.scrubNight(1f)

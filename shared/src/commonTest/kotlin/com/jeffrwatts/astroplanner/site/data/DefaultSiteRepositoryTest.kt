@@ -1,6 +1,9 @@
 package com.jeffrwatts.astroplanner.site.data
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.UnconfinedDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationDataSource
 import com.jeffrwatts.astroplanner.site.data.device.DeviceLocationResult
@@ -33,6 +36,7 @@ class DefaultSiteRepositoryTest {
     private val repository = DefaultSiteRepository(
         dao = dao,
         deviceLocation = device,
+        dispatchers = UnconfinedDispatchers,
         clock = object : Clock { override fun now() = now },
         deviceTimeZoneId = { "America/Los_Angeles" },
         errors = { reported += it },
@@ -40,6 +44,22 @@ class DefaultSiteRepositoryTest {
 
     private val seattle = GeoLocation(47.61, -122.33, 50.0)
     private val maunaKea = NewSite("Mauna Kea", GeoLocation(19.8207, -155.4681, 4205.0), "Pacific/Honolulu")
+
+    /** ADR 0041: the mapping behind each Flow runs off the collector's thread, which in the app is the main thread. */
+    @Test
+    fun flowsMapOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        val mainSafe = DefaultSiteRepository(dao = dao, deviceLocation = device, dispatchers = recordingDispatchers(recording))
+        val before1 = recording.dispatches
+        mainSafe.observeSavedSites().first()
+        assertTrue(recording.dispatches > before1, "observeSavedSites mapped on the collector's thread")
+        val before2 = recording.dispatches
+        mainSafe.observeActiveSite().first()
+        assertTrue(recording.dispatches > before2, "observeActiveSite mapped on the collector's thread")
+        val before3 = recording.dispatches
+        mainSafe.observeLastDeviceFix().first()
+        assertTrue(recording.dispatches > before3, "observeLastDeviceFix mapped on the collector's thread")
+    }
 
     @Test
     fun deviceLocationIsActiveWithNoFixAtFirst() = runTest {

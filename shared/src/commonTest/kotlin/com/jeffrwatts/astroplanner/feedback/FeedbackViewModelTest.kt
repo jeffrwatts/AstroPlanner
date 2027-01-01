@@ -2,6 +2,7 @@ package com.jeffrwatts.astroplanner.feedback
 
 import com.jeffrwatts.astroplanner.astro.Ephemeris
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.coroutines.testDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.feedbackTitle
 import com.jeffrwatts.astroplanner.equipment.data.FakeEquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
@@ -72,7 +73,7 @@ class FeedbackViewModelTest {
     private fun newViewModel(topic: FeedbackTopic) = FeedbackViewModel(
         topic, repository, photometry, sites, equipment, plans, InMemoryPlanningTimeRepository(), ComputeObjectNightUseCase(),
         clock = object : kotlin.time.Clock { override fun now() = shown },
-        computeDispatcher = Dispatchers.Main,
+        dispatchers = testDispatchers(Dispatchers.Main),
     )
 
     private suspend fun selectMaunaKea() =

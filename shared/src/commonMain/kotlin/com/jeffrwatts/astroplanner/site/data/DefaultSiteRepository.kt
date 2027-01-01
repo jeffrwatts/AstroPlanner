@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.site.data
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.database.newRecordId
@@ -17,6 +18,7 @@ import com.jeffrwatts.astroplanner.site.model.ObservingSite
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
@@ -36,21 +38,22 @@ import kotlin.time.Instant
 internal class DefaultSiteRepository(
     private val dao: SiteDao,
     private val deviceLocation: DeviceLocationDataSource,
+    private val dispatchers: AppDispatchers,
     private val clock: Clock = Clock.System,
     private val deviceTimeZoneId: () -> String = { TimeZone.currentSystemDefault().id },
     private val errors: ErrorReporter = ErrorReporter { },
 ) : SiteRepository {
 
     override fun observeSavedSites(): Flow<List<ObservingSite>> =
-        dao.observeSites().map { sites -> sites.map { it.toDomain() } }
+        dao.observeSites().map { sites -> sites.map { it.toDomain() } }.flowOn(dispatchers.default)
 
     override fun observeActiveSite(): Flow<ActiveSite> =
         combine(dao.observeSettings(), dao.observeSites()) { settings, sites ->
             val selected = settings?.selectedSiteId?.let { id -> sites.firstOrNull { it.id == id } }
             if (selected != null) ActiveSite.Saved(selected.toDomain()) else ActiveSite.DeviceLocation(settings?.lastFix())
-        }
+        }.flowOn(dispatchers.default)
 
-    override fun observeLastDeviceFix(): Flow<LocationFix?> = dao.observeSettings().map { it?.lastFix() }
+    override fun observeLastDeviceFix(): Flow<LocationFix?> = dao.observeSettings().map { it?.lastFix() }.flowOn(dispatchers.default)
 
     override suspend fun selectSavedSite(siteId: String) = dao.selectSite(siteId, nowMillis())
 
