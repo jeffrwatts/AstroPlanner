@@ -166,6 +166,19 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "Uploaded 2.0.0 ($BUILD_NUMBER) to App Store Connect. It appears in TestFlight once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"
 
+      # Debug symbols for readable iOS crash and hang reports in Sentry, as release.yml uploads the
+      # R8 mapping for Android. The Kotlin framework is static, so the app's dSYM also names the
+      # Kotlin functions. It runs after the App Store upload, so a Sentry outage fails the run
+      # without holding back a build that is already on TestFlight. Source files are not uploaded.
+      - name: Upload debug symbols to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          test -n "$SENTRY_AUTH_TOKEN" || { echo "::error::SENTRY_AUTH_TOKEN is not set in the testflight environment"; exit 1; }
+          npx --yes @sentry/cli@4.9.0 debug-files upload island-skies-astro/astroplanner \
+            "$RUNNER_TEMP/AstroPlanner.xcarchive/dSYMs" --type dsym
+          echo "Uploaded debug symbols for 2.0.0 ($BUILD_NUMBER) to Sentry." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Remove signing material
         if: always()
         run: |
