@@ -76,12 +76,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          base='Read,Glob,Grep,Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(curl -sS --compressed -o feed.json https://storage.googleapis.com/astroplanner-sky-images/:*),Bash(wc -c feed.json),Bash(jq:*)'
+          base='Read,Glob,Grep,Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(.github/scripts/fetch-feed.sh:*),Bash(wc -c feed.json),Bash(jq:*)'
           if [ "$EVAL" = true ]; then
             # The prompt under test is this workflow's commit's, not the old ref's.
             git show "$GITHUB_SHA:.claude/prompts/crash-triage.md" > .claude/prompts/crash-triage.md
-            # Only the issue as it was reported: no comments.
-            gh issue view "$ISSUE" --json title,body --jq '"# " + .title + "\n\n" + .body' > issue.md
+            mkdir -p .github/scripts
+            git show "$GITHUB_SHA:.github/scripts/fetch-feed.sh" > .github/scripts/fetch-feed.sh
+            chmod +x .github/scripts/fetch-feed.sh
+            # Only the issue as it was reported: no comments, and without the pipeline status block
+            # that the workflows keep in the body (it names later PRs).
+            gh issue view "$ISSUE" --json title,body \
+              --jq '"# " + .title + "\n\n" + (.body | gsub("<!-- pipeline-status[\\s\\S]*?<!-- /pipeline-status -->"; ""))' > issue.md
             # No history after the release: drop every other ref and the reflog.
             git checkout -q --detach
             git for-each-ref --format='%(refname)' refs/heads refs/remotes refs/tags | xargs -r -n1 git update-ref -d
@@ -133,8 +138,8 @@ jobs:
             Issue: ${{ env.ISSUE }}
             Kind: ${{ env.KIND }}
             ${{ env.TRIAGE_NOTE }}
-          # curl: read-only downloads of the app's public data files, to size what a hang may
-          # have decoded (crash-triage.md). Only the public bucket, and only into feed.json.
+          # fetch-feed.sh: read-only downloads of the app's public data files, to size what a hang
+          # may have decoded (crash-triage.md). Only the public bucket, and only into feed.json.
           claude_args: |
             --max-turns 40
             --permission-mode default
