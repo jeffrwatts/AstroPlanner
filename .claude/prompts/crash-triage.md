@@ -90,7 +90,12 @@ thread, for example.
 2. Work out what the person saw from the context and the screens before it, then decide whether it
    is a bug in the app, a data problem (a published file, AAVSO or VSX data), a request for
    something new, or how the app is meant to work.
-3. For a photometry report, check what the app computes from that context: for example, whether
+3. Decide whether it is **only a test of the feedback screen**: text with no report, request,
+   question or opinion about the app ("Testing feedback screen.", "test", "App exploration test").
+   The `test_device: true` tag (Google Play's test devices and emulators) makes that likelier, but
+   the text decides. Anything that says something about the app is not only a test, even when it
+   calls itself one ("Testing the feedback screen: the keyboard covers Send").
+4. For a photometry report, check what the app computes from that context: for example, whether
    the predicted times in `star.events` follow from `star.ephemeris` for that site and night
    (`photometry/PhotometryDetails.kt`, `:astro`'s variable star code). Say what should be checked
    against AAVSO's own data (VSP, VSX) that you cannot reach.
@@ -110,7 +115,8 @@ Post one comment with `gh issue comment`:
 - **Test:** the failing test the Builder should write first, if there is a fix in code.
 
 Return the structured result: `fixable` (`true` if the Builder can fix it in this repository's
-code), `summary`.
+code), `summary`, and `test_only` (`true` only for feedback that is only a test, as above; `false`
+for everything else). A `test_only` issue is closed as not planned, with your comment as the reason.
 
 A `feedback` issue never goes to the Builder from here, whatever you return: the owner reads your
 comment and decides. If the event is missing or the cause is unclear, say what you could not
