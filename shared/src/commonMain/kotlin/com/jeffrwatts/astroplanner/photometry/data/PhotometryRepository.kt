@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.photometry.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.crashreporting.downloadFailureReason
@@ -22,9 +23,9 @@ import com.jeffrwatts.astroplanner.photometry.model.variableSearchKey
 import com.jeffrwatts.astroplanner.photometry.model.variableSummary
 import io.ktor.client.plugins.ResponseException
 import io.ktor.serialization.ContentConvertException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -114,6 +115,7 @@ internal class OfflineFirstPhotometryRepository(
     private val network: PhotometryNetworkDataSource,
     private val dao: PhotometryDao,
     private val preparation: PreparationNetworkDataSource,
+    private val dispatchers: AppDispatchers,
     private val clock: Clock = Clock.System,
     private val errors: ErrorReporter = ErrorReporter { },
 ) : PhotometryRepository {
@@ -132,14 +134,14 @@ internal class OfflineFirstPhotometryRepository(
     /** One index download at a time: a second caller waits, then finds the index fresh. */
     private val indexDownload = Mutex()
 
-    override fun observeTargets(): Flow<List<PhotometryTarget>> = dao.observeAdded().map { rows -> rows.map { it.toDomain() } }
+    override fun observeTargets(): Flow<List<PhotometryTarget>> = dao.observeAdded().map { rows -> rows.map { it.toDomain() } }.flowOn(dispatchers.default)
 
-    override fun observeTarget(id: String): Flow<PhotometryTarget?> = dao.observeEntry(id).map { it?.toDomain() }
+    override fun observeTarget(id: String): Flow<PhotometryTarget?> = dao.observeEntry(id).map { it?.toDomain() }.flowOn(dispatchers.default)
 
     override fun observeComparisonStars(targetId: String): Flow<List<ComparisonStar>> =
-        dao.observeComparisonStars(targetId).map { rows -> rows.map { it.toDomain() } }
+        dao.observeComparisonStars(targetId).map { rows -> rows.map { it.toDomain() } }.flowOn(dispatchers.default)
 
-    override fun observeAddedIds(): Flow<Set<String>> = dao.observeAddedIds().map { it.toSet() }
+    override fun observeAddedIds(): Flow<Set<String>> = dao.observeAddedIds().map { it.toSet() }.flowOn(dispatchers.default)
 
     override suspend fun cachedIndexCount(): Int = dao.indexCount()
 
@@ -257,7 +259,7 @@ internal class OfflineFirstPhotometryRepository(
         if (info != null && now - info.downloadedAtEpochMillis < maxAge.inWholeMilliseconds && count > 0) return@withLock RefreshResult.Success(count)
         val file = network.fetchIndex()
         // About 16,000 entries: mapped off the main thread, like the decoding (ADR 0041).
-        val entries = withContext(Dispatchers.Default) { file.targets.usable().map { it.toEntity() } }
+        val entries = withContext(dispatchers.default) { file.targets.usable().map { it.toEntity() } }
         dao.replaceIndex(entries, PhotometryIndexInfoEntity(vsxVersion = file.vsxVersion, downloadedAtEpochMillis = now))
         return RefreshResult.Success(entries.size)
     }

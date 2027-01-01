@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.equipment.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.database.newRecordId
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentDao
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSetupEntity
@@ -7,6 +8,7 @@ import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.equipment.model.NewEquipmentSetup
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 
@@ -29,16 +31,17 @@ interface EquipmentRepository {
 
 internal class DefaultEquipmentRepository(
     private val dao: EquipmentDao,
+    private val dispatchers: AppDispatchers,
     private val clock: Clock = Clock.System,
 ) : EquipmentRepository {
 
     override fun observeSetups(): Flow<List<EquipmentSetup>> =
-        dao.observeSetups().map { setups -> setups.map { it.toDomain() } }
+        dao.observeSetups().map { setups -> setups.map { it.toDomain() } }.flowOn(dispatchers.default)
 
     override fun observeActiveSetup(): Flow<EquipmentSetup?> =
         combine(observeSetups(), dao.observeSelectedSetupId()) { setups, selectedId ->
             setups.firstOrNull { it.id == selectedId } ?: setups.firstOrNull()
-        }
+        }.flowOn(dispatchers.default)
 
     override suspend fun selectSetup(setupId: String) = dao.selectSetup(setupId, nowMillis())
 

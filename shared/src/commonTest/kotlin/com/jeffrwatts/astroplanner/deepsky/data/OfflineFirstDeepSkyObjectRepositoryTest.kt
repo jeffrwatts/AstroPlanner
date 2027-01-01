@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.deepsky.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.UnconfinedDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.deepsky.data.local.CustomObjectDao
@@ -25,9 +28,19 @@ class OfflineFirstDeepSkyObjectRepositoryTest {
     private val network = FakeNetworkDataSource()
     private val dao = FakeDeepSkyObjectDao()
     private val customDao = FakeCustomObjectDao()
-    private val repository = OfflineFirstDeepSkyObjectRepository(network, dao, customDao)
+    private val repository = OfflineFirstDeepSkyObjectRepository(network, dao, customDao, UnconfinedDispatchers)
 
     private val arp273 = FoundObject("UGC 1810", listOf("Arp 273"), 2.358, 39.38, ObjectType.GALAXY, "Interacting Galaxies", "Andromeda", "sesame", null, frameArcmin = 30)
+
+    /** ADR 0041: the mapping behind each Flow runs off the collector's thread, which in the app is the main thread. */
+    @Test
+    fun flowsMapOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        val mainSafe = OfflineFirstDeepSkyObjectRepository(network, dao, customDao, recordingDispatchers(recording))
+        val before1 = recording.dispatches
+        mainSafe.observeDeepSkyObjects().first()
+        assertTrue(recording.dispatches > before1, "observeDeepSkyObjects mapped on the collector's thread")
+    }
 
     @Test
     fun savedObjectsJoinTheCatalogAndSurviveARefresh() = runTest {

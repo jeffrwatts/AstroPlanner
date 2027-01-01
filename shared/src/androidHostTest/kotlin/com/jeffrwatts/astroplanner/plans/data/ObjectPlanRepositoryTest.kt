@@ -2,6 +2,9 @@ package com.jeffrwatts.astroplanner.plans.data
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.UnconfinedDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
 import com.jeffrwatts.astroplanner.equipment.data.local.EquipmentSetupEntity
 import kotlinx.coroutines.flow.first
@@ -21,7 +24,7 @@ class ObjectPlanRepositoryTest {
 
     private val database = Room.inMemoryDatabaseBuilder<AstroPlannerDatabase>(ApplicationProvider.getApplicationContext()).build()
     private var now = Instant.parse("2026-12-27T08:00:00Z")
-    private val repository = DefaultObjectPlanRepository(database.objectPlanDao(), object : Clock { override fun now() = now })
+    private val repository = DefaultObjectPlanRepository(database.objectPlanDao(), UnconfinedDispatchers, object : Clock { override fun now() = now })
     private val framing = SavedFraming(centerRaDegrees = 209.5, centerDecDegrees = -40.2, cameraAngleDegrees = 135.0)
 
     private val testSetup = EquipmentSetupEntity(
@@ -38,6 +41,16 @@ class ObjectPlanRepositoryTest {
     fun closeDatabase() = database.close()
 
     private suspend fun plan(id: String) = repository.observePlans().first().firstOrNull { it.objectId == id }
+
+    /** ADR 0041: the mapping behind each Flow runs off the collector's thread, which in the app is the main thread. */
+    @Test
+    fun flowsMapOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        val mainSafe = DefaultObjectPlanRepository(database.objectPlanDao(), recordingDispatchers(recording))
+        val before1 = recording.dispatches
+        mainSafe.observePlans().first()
+        assertTrue(recording.dispatches > before1, "observePlans mapped on the collector's thread")
+    }
 
     @Test
     fun bookmarkSetupAndFramingAreIndependent() = runTest {
