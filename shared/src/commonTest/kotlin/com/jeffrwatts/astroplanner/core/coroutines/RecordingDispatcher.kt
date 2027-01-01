@@ -22,3 +22,9 @@ class RecordingDispatcher(private val delegate: CoroutineDispatcher = Dispatcher
 
 /** [AppDispatchers] whose `default` is [recording], for main-safety tests. */
 fun recordingDispatchers(recording: RecordingDispatcher) = AppDispatchers(io = Dispatchers.Default, default = recording)
+
+/**
+ * Runs everything where it is called, as the tests did before ADR 0041 moved work onto
+ * [AppDispatchers], so timing in tests that don't check threads is unchanged.
+ */
+val UnconfinedDispatchers = AppDispatchers(io = Dispatchers.Unconfined, default = Dispatchers.Unconfined)

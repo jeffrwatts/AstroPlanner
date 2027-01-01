@@ -1,8 +1,10 @@
 package com.jeffrwatts.astroplanner.plans.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.plans.data.local.ObjectPlanDao
 import com.jeffrwatts.astroplanner.plans.data.local.ObjectPlanEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -57,10 +59,11 @@ interface ObjectPlanRepository {
 
 internal class DefaultObjectPlanRepository(
     private val dao: ObjectPlanDao,
+    private val dispatchers: AppDispatchers,
     private val clock: Clock = Clock.System,
 ) : ObjectPlanRepository {
 
-    override fun observePlans(): Flow<List<ObjectPlan>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
+    override fun observePlans(): Flow<List<ObjectPlan>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }.flowOn(dispatchers.default)
 
     override suspend fun bookmark(objectId: String, at: Instant?) =
         dao.setBookmark(objectId, (at ?: clock.now()).toEpochMilliseconds(), nowMillis())

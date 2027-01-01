@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.image.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.UnconfinedDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.image.data.local.ObjectImageDao
@@ -7,6 +10,7 @@ import com.jeffrwatts.astroplanner.image.data.local.ObjectImageEntity
 import com.jeffrwatts.astroplanner.image.data.network.ImageManifestNetworkDataSource
 import com.jeffrwatts.astroplanner.image.data.network.NetworkImage
 import com.jeffrwatts.astroplanner.image.data.network.NetworkThumbnailCrop
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -22,7 +26,20 @@ class OfflineFirstObjectImageRepositoryTest {
 
     private val network = FakeImageManifestNetworkDataSource()
     private val dao = FakeObjectImageDao()
-    private val repository = OfflineFirstObjectImageRepository(network, dao)
+    private val repository = OfflineFirstObjectImageRepository(network, dao, UnconfinedDispatchers)
+
+    /** ADR 0041: the mapping behind each Flow runs off the collector's thread, which in the app is the main thread. */
+    @Test
+    fun flowsMapOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        val mainSafe = OfflineFirstObjectImageRepository(network, dao, recordingDispatchers(recording))
+        val before1 = recording.dispatches
+        mainSafe.observeImageUrls().first()
+        assertTrue(recording.dispatches > before1, "observeImageUrls mapped on the collector's thread")
+        val before2 = recording.dispatches
+        mainSafe.observeThumbnailUrls().first()
+        assertTrue(recording.dispatches > before2, "observeThumbnailUrls mapped on the collector's thread")
+    }
 
     @Test
     fun refreshStoresPhotoAndThumbnailUrls() = runTest {

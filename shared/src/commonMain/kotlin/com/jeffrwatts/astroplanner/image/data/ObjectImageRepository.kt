@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.image.data
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
@@ -13,6 +14,7 @@ import com.jeffrwatts.astroplanner.image.data.network.NetworkThumbnailCrop
 import io.ktor.client.plugins.ResponseException
 import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
@@ -35,14 +37,15 @@ interface ObjectImageRepository {
 internal class OfflineFirstObjectImageRepository(
     private val network: ImageManifestNetworkDataSource,
     private val dao: ObjectImageDao,
+    private val dispatchers: AppDispatchers,
     private val errors: ErrorReporter = ErrorReporter { },
 ) : ObjectImageRepository {
 
     override fun observeImageUrls(): Flow<Map<String, String>> =
-        dao.observeAll().map { rows -> rows.associate { it.objectId to it.imageUrl } }
+        dao.observeAll().map { rows -> rows.associate { it.objectId to it.imageUrl } }.flowOn(dispatchers.default)
 
     override fun observeThumbnailUrls(): Flow<Map<String, String>> =
-        dao.observeAll().map { rows -> rows.associate { it.objectId to it.thumbnailUrl } }
+        dao.observeAll().map { rows -> rows.associate { it.objectId to it.thumbnailUrl } }.flowOn(dispatchers.default)
 
     override suspend fun refresh(): RefreshResult {
         val images = try {

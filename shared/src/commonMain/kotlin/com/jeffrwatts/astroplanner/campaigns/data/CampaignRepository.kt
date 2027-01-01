@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.campaigns.data.network.CampaignNetworkDataSou
 import com.jeffrwatts.astroplanner.campaigns.model.Campaign
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignSummary
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.reportDownloadFailure
 import com.jeffrwatts.astroplanner.core.data.RefreshError
@@ -16,6 +17,7 @@ import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.datetime.LocalDate
@@ -53,11 +55,12 @@ val CAMPAIGNS_MAX_AGE = 12.hours
 internal class OfflineFirstCampaignRepository(
     private val network: CampaignNetworkDataSource,
     private val dao: CampaignDao,
+    private val dispatchers: AppDispatchers,
     private val clock: Clock = Clock.System,
     private val errors: ErrorReporter = ErrorReporter { },
 ) : CampaignRepository {
 
-    override fun observeCampaigns(): Flow<List<CampaignSummary>> = dao.observeCampaigns().map { rows -> rows.map { it.toDomain() } }
+    override fun observeCampaigns(): Flow<List<CampaignSummary>> = dao.observeCampaigns().map { rows -> rows.map { it.toDomain() } }.flowOn(dispatchers.default)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeCampaign(id: Int): Flow<Campaign?> =
@@ -71,17 +74,17 @@ internal class OfflineFirstCampaignRepository(
                     requestedDataTypes = campaign.requestedDataTypes, forumUrl = campaign.forumUrl,
                     targets = targets.map { t -> CampaignTarget(t.name, t.targetId?.let { entries[it] }?.toDomain()) },
                 )
-            }
+            }.flowOn(dispatchers.default)
 
     override fun observeCampaignsByTarget(): Flow<Map<String, List<Int>>> =
-        dao.observeResolvedTargets().map { rows -> rows.groupBy({ it.targetId!! }, { it.campaignId }).mapValues { it.value.distinct() } }
+        dao.observeResolvedTargets().map { rows -> rows.groupBy({ it.targetId!! }, { it.campaignId }).mapValues { it.value.distinct() } }.flowOn(dispatchers.default)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeCampaignTargets(): Flow<Map<Int, List<CampaignTarget>>> =
         dao.observeAllTargets().mapLatest { targets ->
             val entries = dao.entries(targets.mapNotNull { it.targetId }.distinct()).associateBy { it.targetId }
             targets.groupBy({ it.campaignId }, { t -> CampaignTarget(t.name, t.targetId?.let { entries[it] }?.toDomain()) })
-        }
+        }.flowOn(dispatchers.default)
 
     override suspend fun refresh(maxAge: Duration): RefreshResult = try {
         val info = dao.info()

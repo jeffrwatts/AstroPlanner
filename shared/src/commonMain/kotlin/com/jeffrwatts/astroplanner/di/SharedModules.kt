@@ -102,7 +102,7 @@ internal val deepSkyModule = module {
     single<DeepSkyObjectNetworkDataSource> { KtorDeepSkyObjectNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().deepSkyObjectDao() }
     single { get<AstroPlannerDatabase>().customObjectDao() }
-    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get(), customDao = get(), errors = get()) }
+    single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get(), customDao = get(), dispatchers = get(), errors = get()) }
 }
 
 internal val lookupModule = module {
@@ -113,7 +113,7 @@ internal val lookupModule = module {
 internal val imageModule = module {
     single<ImageManifestNetworkDataSource> { KtorImageManifestNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().objectImageDao() }
-    single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get(), errors = get()) }
+    single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get(), dispatchers = get(), errors = get()) }
 }
 
 internal val jupiterModule = module {
@@ -122,26 +122,26 @@ internal val jupiterModule = module {
 
 internal val siteModule = module {
     single { get<AstroPlannerDatabase>().siteDao() }
-    single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get(), errors = get()) }
+    single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get(), dispatchers = get(), errors = get()) }
     single<PointDetailsNetworkDataSource> { OpenMeteoPointDetailsNetworkDataSource(client = get(), dispatchers = get()) }
     single<PlaceLookupRepository> { DefaultPlaceLookupRepository(geocoder = get(), network = get(), errors = get()) }
 }
 
 internal val equipmentModule = module {
     single { get<AstroPlannerDatabase>().equipmentDao() }
-    single<EquipmentRepository> { DefaultEquipmentRepository(dao = get()) }
+    single<EquipmentRepository> { DefaultEquipmentRepository(dao = get(), dispatchers = get()) }
     single<EquipmentListNetworkDataSource> { KtorEquipmentListNetworkDataSource(client = get(), dispatchers = get()) }
     single<EquipmentCatalogRepository> { DefaultEquipmentCatalogRepository(network = get(), errors = get()) }
 }
 
 internal val preferencesModule = module {
     single { get<AstroPlannerDatabase>().observingPreferencesDao() }
-    single<ObservingPreferencesRepository> { DefaultObservingPreferencesRepository(get()) }
+    single<ObservingPreferencesRepository> { DefaultObservingPreferencesRepository(dao = get(), dispatchers = get()) }
 }
 
 internal val plansModule = module {
     single { get<AstroPlannerDatabase>().objectPlanDao() }
-    single<ObjectPlanRepository> { DefaultObjectPlanRepository(get()) }
+    single<ObjectPlanRepository> { DefaultObjectPlanRepository(dao = get(), dispatchers = get()) }
 }
 
 internal val backupModule = module {
@@ -153,10 +153,10 @@ internal val photometryModule = module {
     single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
     single<PreparationNetworkDataSource> { KtorPreparationNetworkDataSource(client = get(), appCheck = get()) }
-    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get(), errors = get()) }
+    single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get(), dispatchers = get(), errors = get()) }
     single<CampaignNetworkDataSource> { KtorCampaignNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().campaignDao() }
-    single<CampaignRepository> { OfflineFirstCampaignRepository(network = get(), dao = get(), errors = get()) }
+    single<CampaignRepository> { OfflineFirstCampaignRepository(network = get(), dao = get(), dispatchers = get(), errors = get()) }
     factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }
 }
 

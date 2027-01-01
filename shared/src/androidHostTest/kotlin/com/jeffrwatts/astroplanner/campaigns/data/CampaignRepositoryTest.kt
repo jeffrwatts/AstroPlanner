@@ -4,6 +4,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.jeffrwatts.astroplanner.campaigns.data.network.CampaignNetworkDataSource
 import com.jeffrwatts.astroplanner.campaigns.data.network.NetworkCampaignsFile
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.UnconfinedDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.core.database.AstroPlannerDatabase
@@ -36,7 +39,7 @@ class CampaignRepositoryTest {
     private var now = Instant.parse("2026-12-28T08:00:00Z")
     private val clock = object : Clock { override fun now() = now }
     private val network = FakeNetwork(file(FILE))
-    private val repository = OfflineFirstCampaignRepository(network, database.campaignDao(), clock)
+    private val repository = OfflineFirstCampaignRepository(network, database.campaignDao(), UnconfinedDispatchers, clock)
     private val photometry = database.photometryDao()
 
     @After
@@ -60,6 +63,25 @@ class CampaignRepositoryTest {
     )
 
     private suspend fun withIndex() = photometry.replaceIndex(listOf(mpUma), PhotometryIndexInfoEntity(vsxVersion = "2026-10-18", downloadedAtEpochMillis = 0))
+
+    /** ADR 0041: the mapping behind each Flow runs off the collector's thread, which in the app is the main thread. */
+    @Test
+    fun flowsMapOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        val mainSafe = OfflineFirstCampaignRepository(network, database.campaignDao(), recordingDispatchers(recording), clock)
+        val before1 = recording.dispatches
+        mainSafe.observeCampaigns().first()
+        assertTrue(recording.dispatches > before1, "observeCampaigns mapped on the collector's thread")
+        val before2 = recording.dispatches
+        mainSafe.observeCampaign(926).first()
+        assertTrue(recording.dispatches > before2, "observeCampaign mapped on the collector's thread")
+        val before3 = recording.dispatches
+        mainSafe.observeCampaignsByTarget().first()
+        assertTrue(recording.dispatches > before3, "observeCampaignsByTarget mapped on the collector's thread")
+        val before4 = recording.dispatches
+        mainSafe.observeCampaignTargets().first()
+        assertTrue(recording.dispatches > before4, "observeCampaignTargets mapped on the collector's thread")
+    }
 
     @Test
     fun campaignsAreListedNewestFirstWithTheirTargetCounts() = runTest {
