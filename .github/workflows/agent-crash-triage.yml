@@ -10,20 +10,43 @@ name: Agent - Crash triage
 #   the text is anyone's, so a person decides (adds agent:build) before code is written from it.
 # The workflow fetches the latest event with a read-only Sentry token; the agent itself has no
 # Sentry access.
+#
+# Started by hand (workflow_dispatch), it is an eval run of the current prompt against a past
+# issue: the code is checked out at `ref` (the release the report came from) with later history
+# removed, the agent sees only the issue's title and body (later comments can give the answer
+# away), and it comments on nothing and hands nothing to the Builder. Its report is on the run's
+# Summary page.
 
 on:
   issues:
     types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to triage
+        required: true
+        type: number
+      kind:
+        description: The issue's kind
+        type: choice
+        options: [crash, field-error, feedback]
+        default: crash
+      ref:
+        description: Commit the reported release was built from (the code the agent reads)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   triage:
-    if: contains(fromJSON('["crash", "field-error", "feedback"]'), github.event.label.name)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(fromJSON('["crash", "field-error", "feedback"]'), github.event.label.name)
     # Job-level, so events that the if: skips never join (and displace) the group.
     concurrency:
-      group: agent-crash-triage-${{ github.event.issue.number }}
+      group: agent-crash-triage-${{ inputs.issue || github.event.issue.number }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -34,8 +57,9 @@ jobs:
       actions: write # dispatches the Builder
       id-token: write # exchanged for the Claude GitHub App's token
     env:
-      ISSUE: ${{ github.event.issue.number }}
-      KIND: ${{ github.event.label.name }}
+      ISSUE: ${{ inputs.issue || github.event.issue.number }}
+      KIND: ${{ inputs.kind || github.event.label.name }}
+      EVAL: ${{ github.event_name == 'workflow_dispatch' }}
       SENTRY_ORG: island-skies-astro
       PIPELINE_TIMEZONE: ${{ vars.PIPELINE_TIMEZONE }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -43,11 +67,34 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: ${{ inputs.ref || '' }}
           # The agent's git must use the Claude App token the action configures. A persisted
           # workflow token (read-only here) would take precedence and make pushes fail.
           persist-credentials: false
 
+      - name: Agent settings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base='Read,Glob,Grep,Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(curl -sS --compressed -o feed.json https://storage.googleapis.com/astroplanner-sky-images/:*),Bash(wc -c feed.json),Bash(jq:*)'
+          if [ "$EVAL" = true ]; then
+            # The prompt under test is this workflow's commit's, not the old ref's.
+            git show "$GITHUB_SHA:.claude/prompts/crash-triage.md" > .claude/prompts/crash-triage.md
+            # Only the issue as it was reported: no comments.
+            gh issue view "$ISSUE" --json title,body --jq '"# " + .title + "\n\n" + .body' > issue.md
+            # No history after the release: drop every other ref and the reflog.
+            git checkout -q --detach
+            git for-each-ref --format='%(refname)' refs/heads refs/remotes refs/tags | xargs -r -n1 git update-ref -d
+            git reflog expire --expire=now --all && git gc -q --prune=now
+            echo "TRIAGE_TOOLS=$base" >> "$GITHUB_ENV"
+            echo "TRIAGE_NOTE=Eval run: the issue is in issue.md (read it with Read; it has no comments). Do not comment on any issue: put your whole report, in the Report format, in summary." >> "$GITHUB_ENV"
+          else
+            echo "TRIAGE_TOOLS=$base,Bash(gh issue view:*),Bash(gh issue comment:*)" >> "$GITHUB_ENV"
+            echo "TRIAGE_NOTE=" >> "$GITHUB_ENV"
+          fi
+
       - name: Pipeline status
+        if: env.EVAL != 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,19 +130,34 @@ jobs:
           prompt: |
             Read and follow .claude/prompts/crash-triage.md.
             Repository: ${{ github.repository }}
-            Issue: ${{ github.event.issue.number }}
-            Kind: ${{ github.event.label.name }}
+            Issue: ${{ env.ISSUE }}
+            Kind: ${{ env.KIND }}
+            ${{ env.TRIAGE_NOTE }}
           # curl: read-only downloads of the app's public data files, to size what a hang may
           # have decoded (crash-triage.md). Only the public bucket, and only into feed.json.
           claude_args: |
             --max-turns 40
             --permission-mode default
-            --allowedTools "Read,Glob,Grep,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(curl -sS --compressed -o feed.json https://storage.googleapis.com/astroplanner-sky-images/:*),Bash(wc -c feed.json),Bash(jq:*)"
+            --allowedTools "${{ env.TRIAGE_TOOLS }}"
             --json-schema '{"type":"object","properties":{"fixable":{"type":"boolean"},"summary":{"type":"string"}},"required":["fixable","summary"]}'
+
+      - name: Eval report
+        if: ${{ !cancelled() && env.EVAL == 'true' }}
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          result="${RESULT:-}"; [ -n "$result" ] || result='{}'
+          {
+            echo "### Crash triage eval: issue #$ISSUE at ${{ inputs.ref }}"
+            echo
+            echo "Fixable in code: $(jq -r 'if has("fixable") then .fixable | tostring else "no verdict" end' <<< "$result")"
+            echo
+            jq -r '.summary // "(no report)"' <<< "$result"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Hand off
         id: handoff
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.EVAL != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ steps.claude.outputs.structured_output }}
