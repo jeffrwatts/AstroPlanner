@@ -93,6 +93,18 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun aRestoreFetchesTheRestoredTargetsData() {
+        var fetched = 0
+        val vm = BackupViewModel(repository, afterRestore = { fetched++ })
+
+        vm.openBackup("ok")
+        assertEquals(0, fetched)
+        vm.restore(RestoreMode.REPLACE)
+
+        assertEquals(1, fetched)
+    }
+
+    @Test
     fun cancellingARestoreWritesNothing() {
         val vm = BackupViewModel(repository)
         vm.openBackup("ok")

@@ -45,6 +45,8 @@ enum class ExportOutcome { SAVED, CANCELLED, FAILED }
 
 class BackupViewModel internal constructor(
     private val data: UserDataRepository,
+    /** Fetches what a backup doesn't hold, such as the restored photometry targets' data. */
+    private val afterRestore: () -> Unit = {},
     private val errors: ErrorReporter = ErrorReporter { },
 ) : ViewModel() {
 
@@ -94,7 +96,7 @@ class BackupViewModel internal constructor(
         state.update { it.copy(restore = null, working = true, message = null) }
         viewModelScope.launch {
             val message = try {
-                BackupMessage.Restored(data.restore(backup, mode), mode)
+                BackupMessage.Restored(data.restore(backup, mode), mode).also { afterRestore() }
             } catch (e: SQLiteException) {
                 errors.report(HandledFailure("backup.restore", "database", details = mapOf("mode" to mode.name), cause = e))
                 BackupMessage.RestoreFailed
