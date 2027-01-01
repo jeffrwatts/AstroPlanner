@@ -22,11 +22,13 @@ import com.jeffrwatts.astroplanner.photometry.model.variableSearchKey
 import com.jeffrwatts.astroplanner.photometry.model.variableSummary
 import io.ktor.client.plugins.ResponseException
 import io.ktor.serialization.ContentConvertException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -254,7 +256,8 @@ internal class OfflineFirstPhotometryRepository(
         val count = dao.indexCount()
         if (info != null && now - info.downloadedAtEpochMillis < maxAge.inWholeMilliseconds && count > 0) return@withLock RefreshResult.Success(count)
         val file = network.fetchIndex()
-        val entries = file.targets.usable().map { it.toEntity() }
+        // About 16,000 entries: mapped off the main thread, like the decoding (decodeOffMain).
+        val entries = withContext(Dispatchers.Default) { file.targets.usable().map { it.toEntity() } }
         dao.replaceIndex(entries, PhotometryIndexInfoEntity(vsxVersion = file.vsxVersion, downloadedAtEpochMillis = now))
         return RefreshResult.Success(entries.size)
     }

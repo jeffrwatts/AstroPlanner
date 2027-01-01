@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.campaigns.data.network
 
+import com.jeffrwatts.astroplanner.core.network.decodeOffMain
 import com.jeffrwatts.astroplanner.photometry.data.network.PHOTOMETRY_BASE_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -21,7 +22,7 @@ internal class KtorCampaignNetworkDataSource(
     private val baseUrl: String = PHOTOMETRY_BASE_URL,
 ) : CampaignNetworkDataSource {
     override suspend fun fetchCampaigns(): NetworkCampaignsFile {
-        val file: NetworkCampaignsFile = client.get("$baseUrl/campaigns.json").body()
+        val file: NetworkCampaignsFile = decodeOffMain { client.get("$baseUrl/campaigns.json").body() }
         if (file.version != CAMPAIGNS_VERSION) throw SerializationException("campaigns format ${file.version}, expected $CAMPAIGNS_VERSION")
         return file
     }
