@@ -254,9 +254,10 @@ The rules are in ADR 0041. In short:
   photos and photometry index.
 - **Shared mutable state** is guarded by a `Mutex` or held in a `MutableStateFlow`.
 
-Where things stand: the feed data sources decode off the main thread (`decodeOffMain`, #214), and
-the sky calculations run on each ViewModel's `computeDispatcher`. Repository Flows, injected
-dispatchers and the startup sync follow ADR 0041's migration.
+Where things stand: `AppDispatchers` is bound in DI, and every Ktor data source decodes on
+`dispatchers.default`, with a test that fails if it doesn't (`RecordingDispatcher`). The sky
+calculations still run on each ViewModel's `computeDispatcher`. Repository Flows, the use cases
+and the startup sync follow ADR 0041's migration.
 
 ## Outside the app
 

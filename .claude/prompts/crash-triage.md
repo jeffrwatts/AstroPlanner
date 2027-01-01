@@ -52,8 +52,8 @@ the end of triage. Work from what the event does show:
    it looks like a first launch (nothing cached yet).
 3. **What runs on the main thread there.** Read that screen's ViewModel: its `init`, the flows it
    combines and every repository call it makes. Suspending for network I/O does not block, but CPU
-   work after the call resumes runs on the caller's thread unless `withContext`, `flowOn` or
-   `decodeOffMain` moves it. Examples are JSON decoding in Ktor's `body()`, mapping or sorting
+   work after the call resumes runs on the caller's thread unless `withContext` or `flowOn` moves
+   it (ADR 0041 and the Threading section of `docs/architecture.md` give the rules). Examples are JSON decoding in Ktor's `body()`, mapping or sorting
    large lists, and the sky calculation. Also count work a screen starts for other features (such
    as refreshing their caches).
 4. **The data's size.** Download each published file that work reads with

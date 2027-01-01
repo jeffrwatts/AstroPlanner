@@ -24,14 +24,21 @@ folder depends on it except through AstroPlanner's own API.
 
 1. **Correctness:** logic errors, crashes on unexpected data (nulls, unknown values, empty
    lists), threading and coroutine misuse, resource leaks.
-   - **Main safety:** every suspend function in the data layer must be safe to call from the
-     main thread, because ViewModels call it from `viewModelScope`, which runs on the main thread
-     on both platforms. Ktor decodes a response body (`.body()`) on the caller's thread. Block a
-     new network data source that calls `.body()` on a large or growing file without
-     `decodeOffMain`. Also block new CPU work on large data (mapping, sorting, parsing,
-     astronomy loops) that runs on the main thread without `withContext(...)` or `flowOn(...)`.
-     Small, fixed-size replies are a suggestion at most. This pattern is the likely cause of the launch hang in
-     issue #213.
+   - **Main safety (ADR 0041):** everything below the ViewModel must be safe to call from the
+     main thread, because ViewModels run there on both platforms. Block, in the data and domain
+     layers:
+     - a Ktor `.body()` outside `withContext(dispatchers.default)` (Ktor decodes on the caller's
+       thread, unlike Retrofit);
+     - a repository Flow that maps or sorts without ending in `flowOn(dispatchers.default)`;
+     - CPU work on more than a handful of items (mapping, sorting, parsing, astronomy loops) that
+       runs on the caller's thread;
+     - `Dispatchers.Default` or `Dispatchers.IO` named directly instead of the injected
+       `AppDispatchers`, except in DI and Room's builder;
+     - shared mutable state changed from several coroutines without a `Mutex` or
+       `MutableStateFlow.update`.
+
+     In ViewModels, block heavy work on the main thread, and the same Flow collected twice where
+     once would do.
 2. **Tests:** the change is tested; bug fixes include a test that fails without the fix.
 3. **Architecture:** unidirectional data flow, repositories as interfaces, one source per data
    source, constructor injection, DTO → domain mapping at the boundary, error mapping at layer

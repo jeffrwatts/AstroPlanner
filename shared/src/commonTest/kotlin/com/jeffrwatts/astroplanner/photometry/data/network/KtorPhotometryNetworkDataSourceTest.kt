@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.photometry.data.network
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -7,6 +10,7 @@ import io.ktor.client.plugins.ServerResponseException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
@@ -17,7 +21,7 @@ import kotlin.test.assertNull
 class KtorPhotometryNetworkDataSourceTest {
 
     /** Answers [files] by URL; 404 for anything else, as the bucket does. */
-    private fun dataSource(vararg files: Pair<String, String>, status: HttpStatusCode = HttpStatusCode.OK): KtorPhotometryNetworkDataSource {
+    private fun dataSource(vararg files: Pair<String, String>, status: HttpStatusCode = HttpStatusCode.OK, dispatchers: AppDispatchers = AppDispatchers.Platform): KtorPhotometryNetworkDataSource {
         val byUrl = files.toMap()
         val engine = MockEngine { request ->
             val body = byUrl[request.url.toString()]
@@ -27,7 +31,20 @@ class KtorPhotometryNetworkDataSourceTest {
                 respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         }
-        return KtorPhotometryNetworkDataSource(createHttpClient(engine))
+        return KtorPhotometryNetworkDataSource(createHttpClient(engine), dispatchers)
+    }
+
+    /** ADR 0041: the reply is decoded off the caller's thread, which in the app is the main thread. */
+    @Test
+    fun decodesOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        val source = dataSource("$PHOTOMETRY_BASE_URL/index.json" to INDEX, "$PHOTOMETRY_BASE_URL/stars/vsx136545.json" to STAR_FILE, dispatchers = recordingDispatchers(recording))
+        source.fetchIndex()
+        val afterIndex = recording.dispatches
+        assertTrue(afterIndex > 0, "index decoded on the caller's thread")
+        source.fetchTargetFile("vsx136545", "variable")
+        assertTrue(recording.dispatches > afterIndex, "target file decoded on the caller's thread")
+        assertTrue(recording.dispatches > 0, "decoded on the caller's thread")
     }
 
     @Test

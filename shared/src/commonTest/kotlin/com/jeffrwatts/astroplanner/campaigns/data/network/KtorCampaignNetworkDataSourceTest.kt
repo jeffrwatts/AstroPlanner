@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.campaigns.data.network
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import com.jeffrwatts.astroplanner.photometry.data.network.PHOTOMETRY_BASE_URL
 import io.ktor.client.engine.mock.MockEngine
@@ -7,6 +10,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
@@ -15,7 +19,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class KtorCampaignNetworkDataSourceTest {
-    private fun dataSource(body: String) = KtorCampaignNetworkDataSource(
+    private fun dataSource(body: String, dispatchers: AppDispatchers = AppDispatchers.Platform) = KtorCampaignNetworkDataSource(
         createHttpClient(
             MockEngine { request ->
                 if (request.url.toString() == "$PHOTOMETRY_BASE_URL/campaigns.json") {
@@ -25,7 +29,16 @@ class KtorCampaignNetworkDataSourceTest {
                 }
             },
         ),
+        dispatchers,
     )
+
+    /** ADR 0041: the reply is decoded off the caller's thread, which in the app is the main thread. */
+    @Test
+    fun decodesOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        dataSource(FILE, recordingDispatchers(recording)).fetchCampaigns()
+        assertTrue(recording.dispatches > 0, "decoded on the caller's thread")
+    }
 
     @Test
     fun readsCampaignsAndTheirTargets() = runTest {
