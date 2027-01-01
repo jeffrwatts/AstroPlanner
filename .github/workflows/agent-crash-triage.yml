@@ -8,6 +8,7 @@ name: Agent - Crash triage
 # - field-error: a failure the app recovered from (a HandledFailure). The same as a crash.
 # - feedback: text a person typed in the app. Triage explains it but never starts the Builder:
 #   the text is anyone's, so a person decides (adds agent:build) before code is written from it.
+#   Feedback that is only a test of the feedback screen (test_only) is closed as not planned.
 # The workflow fetches the latest event with a read-only Sentry token; the agent itself has no
 # Sentry access.
 #
@@ -144,7 +145,7 @@ jobs:
             --max-turns 40
             --permission-mode default
             --allowedTools "${{ env.TRIAGE_TOOLS }}"
-            --json-schema '{"type":"object","properties":{"fixable":{"type":"boolean"},"summary":{"type":"string"}},"required":["fixable","summary"]}'
+            --json-schema '{"type":"object","properties":{"fixable":{"type":"boolean"},"summary":{"type":"string"},"test_only":{"type":"boolean"}},"required":["fixable","summary","test_only"]}'
 
       - name: Eval report
         if: ${{ !cancelled() && env.EVAL == 'true' }}
@@ -156,6 +157,7 @@ jobs:
             echo "### Crash triage eval: issue #$ISSUE at ${{ inputs.ref }}"
             echo
             echo "Fixable in code: $(jq -r 'if has("fixable") then .fixable | tostring else "no verdict" end' <<< "$result")"
+            echo "Only a test (would be closed): $(jq -r 'if has("test_only") then .test_only | tostring else "no verdict" end' <<< "$result")"
             echo
             jq -r '.summary // "(no report)"' <<< "$result"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -185,6 +187,11 @@ jobs:
             gh issue edit "$ISSUE" --add-label needs-human
             pipeline set "$ISSUE" triage failed "The triage agent returned no verdict" "$RUN_URL"
             pipeline notify "$ISSUE" "Crash triage returned no verdict on this issue." "$RUN_URL"
+          elif [ "$KIND" = feedback ] && [ "$(jq -r '.test_only // false' <<< "$result")" = true ]; then
+            # A test of the feedback screen with nothing to act on: closed, with triage's comment
+            # as the reason. Reopening it sends nothing anywhere.
+            gh issue close "$ISSUE" --reason "not planned" --comment "Closed by Crash triage: this feedback is only a test of the feedback screen. Reopen it if it says something about the app."
+            pipeline set "$ISSUE" triage done "Only a test of the feedback screen: closed" "$RUN_URL"
           elif [ "$KIND" = feedback ]; then
             # Typed by anyone using the app: explained, never built from without a person's go-ahead.
             gh issue edit "$ISSUE" --add-label needs-human
