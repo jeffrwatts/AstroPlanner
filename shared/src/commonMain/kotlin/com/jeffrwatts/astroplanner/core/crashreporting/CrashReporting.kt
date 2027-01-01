@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * [onTestDevice] is true on the devices Google Play's pre-launch report runs each uploaded build on,
  * and on emulators, which Play's app review uses; a few failures their setup causes every time
- * are not reported from them (see [isReportedFrom]).
+ * are not reported from them (see [isReportedFrom]). Everything else they send is tagged
+ * `test_device: true`.
  */
 fun initCrashReporting(dsn: String, environment: String, release: String, onTestDevice: Boolean = false) {
     if (dsn.isBlank()) return
@@ -39,6 +40,9 @@ fun initCrashReporting(dsn: String, environment: String, release: String, onTest
             if (feature != null && reason != null) event.fingerprint = mutableListOf("handled-failure", feature, reason)
             // Every piece of feedback is an issue of its own, however alike two messages are.
             if (event.getTag(TAG_FEEDBACK) != null) event.fingerprint = mutableListOf("feedback", event.eventId.toString())
+            // Lets Sentry's alert rules leave out what Google's test devices and emulators send
+            // (Play's pre-launch report and app review try every button, Send feedback included).
+            if (onTestDevice) event.setTag(TAG_TEST_DEVICE, "true")
             event
         }
     }
@@ -58,6 +62,8 @@ fun recordScreen(name: String) {
 private var lastScreen: String? = null
 
 private var isTestDevice = false
+
+internal const val TAG_TEST_DEVICE = "test_device"
 
 /**
  * False for a failure not worth reporting from a test device (Google Play's pre-launch devices, or
