@@ -7,6 +7,7 @@ import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyPosition
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.retry.retryWithBackoff
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
@@ -24,8 +25,6 @@ import com.jeffrwatts.astroplanner.skytonight.NightView
 import com.jeffrwatts.astroplanner.skytonight.Nights
 import com.jeffrwatts.astroplanner.skytonight.PlanningTimeControls
 import com.jeffrwatts.astroplanner.skytonight.everyMinute
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -108,10 +107,10 @@ class PhotometryViewModel(
     computeSkyTonight: ComputeSkyTonightUseCase,
     private val clock: Clock = Clock.System,
     ticks: Flow<Unit> = everyMinute(),
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
-    private val controls = PlanningTimeControls(planning, sites, computeSkyTonight, clock, computeDispatcher, viewModelScope)
+    private val controls = PlanningTimeControls(planning, sites, computeSkyTonight, clock, dispatchers.default, viewModelScope)
 
     private val targetsState = combine(
         sites.observeActiveSite(),
@@ -129,7 +128,7 @@ class PhotometryViewModel(
                 NightView(at, planned == null, night, Nights.moonFor(night, loc, at))
             },
         )
-    }.flowOn(computeDispatcher).conflate()
+    }.flowOn(dispatchers.default).conflate()
 
     val uiState: StateFlow<PhotometryUiState> = targetsState.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotometryUiState())
 

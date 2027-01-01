@@ -2,6 +2,7 @@ package com.jeffrwatts.astroplanner.photometry
 
 import com.jeffrwatts.astroplanner.astro.Ephemeris
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.coroutines.testDispatchers
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
@@ -52,7 +53,7 @@ class AddPhotometryTargetsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.newViewModel(kind: PhotometryKind) = AddPhotometryTargetsViewModel(
-        kind, photometry, sites, planning, clock = clock, computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+        kind, photometry, sites, planning, clock = clock, dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
     ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
     private suspend fun selectMaunaKea() =

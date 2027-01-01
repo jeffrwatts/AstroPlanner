@@ -1,6 +1,7 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
 import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.fieldofview.FieldMarker
 import com.jeffrwatts.astroplanner.fieldofview.photometryMarkers
 import com.jeffrwatts.astroplanner.photometry.PhotometryDetails
@@ -31,8 +32,6 @@ import com.jeffrwatts.astroplanner.site.model.ActiveSite
 import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import com.jeffrwatts.astroplanner.skytonight.SolarSystemObjects
 import com.jeffrwatts.astroplanner.deepsky.model.ObjectType
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -157,7 +156,7 @@ class ObjectDetailsViewModel(
     private val computeObjectNight: ComputeObjectNightUseCase,
     photometry: PhotometryRepository,
     private val campaigns: CampaignRepository,
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
     init {
@@ -266,7 +265,7 @@ class ObjectDetailsViewModel(
             isPhotometryTarget = true,
             isInPhotometry = t.id in added,
         )
-    }.flowOn(computeDispatcher)
+    }.flowOn(dispatchers.default)
         .combine(campaignLinks) { state, links -> state.copy(campaigns = links) }
         .combine(removedBookmark) { state, removed -> state.copy(removedFromMyList = removed != null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectDetailsUiState())

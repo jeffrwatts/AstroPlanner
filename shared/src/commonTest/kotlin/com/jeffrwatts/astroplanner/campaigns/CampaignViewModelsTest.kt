@@ -6,6 +6,7 @@ import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.model.Campaign
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignSummary
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
+import com.jeffrwatts.astroplanner.core.coroutines.testDispatchers
 import com.jeffrwatts.astroplanner.core.data.RefreshError
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
@@ -90,12 +91,12 @@ class CampaignViewModelsTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.listViewModel() = CampaignsViewModel(
-        repository, sites, planning, clock = clock, ticks = MutableSharedFlow(), computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+        repository, sites, planning, clock = clock, ticks = MutableSharedFlow(), dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
     )
         .also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
     private fun TestScope.pageViewModel(id: Int) = CampaignViewModel(
-        id, repository, photometry, sites, planning, clock = clock, ticks = MutableSharedFlow(), computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+        id, repository, photometry, sites, planning, clock = clock, ticks = MutableSharedFlow(), dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
     ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
     @Test

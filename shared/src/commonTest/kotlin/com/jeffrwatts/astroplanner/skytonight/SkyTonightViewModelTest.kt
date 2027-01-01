@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.skytonight
 
+import com.jeffrwatts.astroplanner.core.coroutines.testDispatchers
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.lookup.model.FoundObject
@@ -21,6 +22,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -74,10 +77,20 @@ class SkyTonightViewModelTest {
         computeSkyTonight = ComputeSkyTonightUseCase(),
         clock = clock,
         ticks = ticks,
-        computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+        dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
     ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
     private suspend fun selectMaunaKea() = sites.selectSavedSite(sites.addSite(maunaKea))
+
+    /** ADR 0041: the sky and the thumbnails share one collection of the catalog. */
+    @Test
+    fun theCatalogIsCollectedOnce() = runTest {
+        selectMaunaKea()
+        catalog.objects.value = listOf(orion, farSouth)
+        newViewModel()
+
+        assertEquals(1, catalog.collectors)
+    }
 
     @Test
     fun deviceLocationWithoutFixNeedsLocationAndAsksForOne() = runTest {
@@ -326,7 +339,12 @@ private class FakeDeepSkyObjectRepository : DeepSkyObjectRepository {
         pending.complete(result)
     }
 
-    override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> = objects
+    /** How many collectors the catalog has right now. */
+    var collectors = 0
+        private set
+
+    override fun observeDeepSkyObjects(): Flow<List<DeepSkyObject>> =
+        objects.onStart { collectors++ }.onCompletion { collectors-- }
     override suspend fun saveCustomObject(found: FoundObject, name: String): String = error("not used")
     override suspend fun removeCustomObject(objectId: String) {
         objects.value = objects.value.filterNot { it.id == objectId }

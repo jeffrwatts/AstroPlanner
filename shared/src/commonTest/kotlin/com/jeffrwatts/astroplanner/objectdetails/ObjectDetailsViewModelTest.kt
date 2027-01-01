@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.objectdetails
 
+import com.jeffrwatts.astroplanner.core.coroutines.testDispatchers
 import com.jeffrwatts.astroplanner.photometry.model.BandMagnitude
 import com.jeffrwatts.astroplanner.photometry.model.ComparisonStar
 import com.jeffrwatts.astroplanner.fieldofview.FieldMarkerKind
@@ -89,7 +90,7 @@ class ObjectDetailsViewModelTest {
     private val campaigns = FakeCampaignRepository()
 
     private fun TestScope.newViewModel(id: String) =
-        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, plans, equipment, ComputeObjectNightUseCase(), photometry, campaigns, UnconfinedTestDispatcher(testScheduler)).also { vm ->
+        ObjectDetailsViewModel(id, at, catalog, ObserveObjectsUseCase(catalog, photometry), images, sites, preferences, plans, equipment, ComputeObjectNightUseCase(), photometry, campaigns, testDispatchers(UnconfinedTestDispatcher(testScheduler))).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 

@@ -176,31 +176,31 @@ internal val skyTonightModule = module {
 }
 
 internal val viewModelModule = module {
-    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), photometry = get(), sites = get(), planning = get(), computeSkyTonight = get(), dispatchers = get()) }
     viewModel { SitesViewModel(sites = get(), preferences = get()) }
     viewModel { SiteChoiceViewModel(sites = get()) }
     viewModel { BackupViewModel(data = get(), errors = get()) }
     viewModel { EquipmentViewModel(equipment = get(), catalog = get()) }
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
-    viewModel { PhotometryViewModel(photometry = get(), campaigns = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
-    viewModel { (kind: PhotometryKind) -> AddPhotometryTargetsViewModel(kind, photometry = get(), sites = get(), planning = get()) }
+    viewModel { PhotometryViewModel(photometry = get(), campaigns = get(), sites = get(), planning = get(), computeSkyTonight = get(), dispatchers = get()) }
+    viewModel { (kind: PhotometryKind) -> AddPhotometryTargetsViewModel(kind, photometry = get(), sites = get(), planning = get(), dispatchers = get()) }
     viewModel { (topic: FeedbackTopic) ->
-        FeedbackViewModel(topic, feedback = get(), photometry = get(), sites = get(), equipment = get(), plans = get(), planning = get(), computeObjectNight = get())
+        FeedbackViewModel(topic, feedback = get(), photometry = get(), sites = get(), equipment = get(), plans = get(), planning = get(), computeObjectNight = get(), dispatchers = get())
     }
-    viewModel { CampaignsViewModel(campaigns = get(), sites = get(), planning = get()) }
-    viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get(), planning = get()) }
-    viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get()) }
+    viewModel { CampaignsViewModel(campaigns = get(), sites = get(), planning = get(), dispatchers = get()) }
+    viewModel { (campaignId: Int) -> CampaignViewModel(campaignId, campaigns = get(), photometry = get(), sites = get(), planning = get(), dispatchers = get()) }
+    viewModel { MyListViewModel(plans = get(), objects = get(), images = get(), equipment = get(), sites = get(), planning = get(), computeSkyTonight = get(), dispatchers = get()) }
     // Created per object: the screen passes the object id.
     viewModel { (objectId: String) ->
         FieldOfViewViewModel(objectId, objects = get(), equipment = get(), skyImages = get(), plans = get(), photometry = get())
     }
     // Created per visit: the screen passes the time the details screen was showing.
     viewModel { (time: Instant) ->
-        JupiterViewModel(time, sites = get(), preferences = get(), computeNight = get())
+        JupiterViewModel(time, sites = get(), preferences = get(), computeNight = get(), dispatchers = get())
     }
     viewModel { (objectId: String, time: Instant) ->
-        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), plans = get(), equipment = get(), computeObjectNight = get(), photometry = get(), campaigns = get())
+        ObjectDetailsViewModel(objectId, time, deepSkyObjects = get(), objects = get(), images = get(), sites = get(), preferences = get(), plans = get(), equipment = get(), computeObjectNight = get(), photometry = get(), campaigns = get(), dispatchers = get())
     }
     // Created per visit: the screen passes what was typed in the Sky Tonight search.
     viewModel { (query: String) -> AddObjectViewModel(query, lookup = get(), deepSkyObjects = get()) }

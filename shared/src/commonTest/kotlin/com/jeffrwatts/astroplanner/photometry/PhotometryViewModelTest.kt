@@ -5,6 +5,7 @@ import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.campaigns.data.FakeCampaignRepository
 import com.jeffrwatts.astroplanner.campaigns.model.Campaign
 import com.jeffrwatts.astroplanner.campaigns.model.CampaignTarget
+import com.jeffrwatts.astroplanner.core.coroutines.testDispatchers
 import com.jeffrwatts.astroplanner.photometry.data.FakePhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.EventKind
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
@@ -63,7 +64,7 @@ class PhotometryViewModelTest {
 
     private fun TestScope.newViewModel() = PhotometryViewModel(
         photometry, campaigns, sites, planning, ComputeSkyTonightUseCase(), clock = clock, ticks = ticks,
-        computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+        dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
     ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
     private suspend fun selectMaunaKea() =
