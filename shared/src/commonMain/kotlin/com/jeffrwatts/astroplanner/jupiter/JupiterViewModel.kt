@@ -9,12 +9,11 @@ import com.jeffrwatts.astroplanner.astro.Night
 import com.jeffrwatts.astroplanner.astro.Sky
 import com.jeffrwatts.astroplanner.astro.SkyTarget
 import com.jeffrwatts.astroplanner.astro.SolarSystemBody
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.jupiter.model.RedSpot
 import com.jeffrwatts.astroplanner.preferences.data.ObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,7 +79,7 @@ class JupiterViewModel(
     private val redSpot: RedSpot = RedSpot.Current,
     private val clock: Clock = Clock.System,
     ticks: Flow<Unit> = everyMinute(),
-    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
     private val planningTime = MutableStateFlow<Instant?>(initialTime)
@@ -93,7 +92,7 @@ class JupiterViewModel(
         sites.observeActiveSite(), preferences.observeMinimumAltitude(), time, planningTime,
     ) { site, minimumAltitude, at, planned ->
         compute(site, redSpot, minimumAltitude, at, isLive = planned == null)
-    }.flowOn(computeDispatcher).conflate()
+    }.flowOn(dispatchers.default).conflate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JupiterUiState())
 
     private fun compute(site: ActiveSite, spot: RedSpot, minimumAltitude: Double, at: Instant, isLive: Boolean): JupiterUiState {
@@ -147,7 +146,7 @@ class JupiterViewModel(
             val location = sites.observeActiveSite().first().location
             val shown = planningTime.value ?: clock.now()
             val target = location?.let {
-                withContext(computeDispatcher) { duskOfNeighbouringNight(it, shown, nights) }
+                withContext(dispatchers.default) { duskOfNeighbouringNight(it, shown, nights) }
             }
             planningTime.value = target ?: (shown + nights.days)
         }

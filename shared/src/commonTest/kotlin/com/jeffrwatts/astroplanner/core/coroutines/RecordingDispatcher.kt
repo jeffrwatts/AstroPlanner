@@ -28,3 +28,6 @@ fun recordingDispatchers(recording: RecordingDispatcher) = AppDispatchers(io = D
  * [AppDispatchers], so timing in tests that don't check threads is unchanged.
  */
 val UnconfinedDispatchers = AppDispatchers(io = Dispatchers.Unconfined, default = Dispatchers.Unconfined)
+
+/** One dispatcher for both roles, for tests that drive time through a test scheduler. */
+fun testDispatchers(dispatcher: CoroutineDispatcher) = AppDispatchers(io = dispatcher, default = dispatcher)

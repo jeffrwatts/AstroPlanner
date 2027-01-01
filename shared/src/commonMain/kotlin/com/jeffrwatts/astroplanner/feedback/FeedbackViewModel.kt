@@ -3,6 +3,7 @@ package com.jeffrwatts.astroplanner.feedback
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.astro.SkyTarget
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.equipment.data.EquipmentRepository
 import com.jeffrwatts.astroplanner.equipment.model.EquipmentSetup
 import com.jeffrwatts.astroplanner.feedback.data.Feedback
@@ -19,8 +20,6 @@ import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.plans.data.ObjectPlanRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -85,7 +84,7 @@ class FeedbackViewModel(
     planning: PlanningTimeRepository,
     private val computeObjectNight: ComputeObjectNightUseCase,
     private val clock: Clock = Clock.System,
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
     private val input = MutableStateFlow(Input())
@@ -109,7 +108,7 @@ class FeedbackViewModel(
     private val context: StateFlow<Context?> = combine(target, sites.observeActiveSite(), setup, planning.plannedTime) { star, site, setup, planned ->
         val time = topic.timeEpochMillis?.let(Instant::fromEpochMilliseconds) ?: planned ?: clock.now()
         Context(star, siteContext(site, time) + (star?.let { starContext(it, site, time, setup) }.orEmpty()), setup)
-    }.flowOn(computeDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.flowOn(dispatchers.default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val uiState: StateFlow<FeedbackUiState> = combine(input, context) { input, context ->
         FeedbackUiState(

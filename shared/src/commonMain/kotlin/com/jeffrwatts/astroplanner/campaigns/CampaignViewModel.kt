@@ -3,6 +3,7 @@ package com.jeffrwatts.astroplanner.campaigns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.campaigns.data.CampaignRepository
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.photometry.PhotometryRow
 import com.jeffrwatts.astroplanner.photometry.PhotometryViewModel
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
@@ -11,8 +12,6 @@ import com.jeffrwatts.astroplanner.photometry.model.variableSummary
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.skytonight.everyMinute
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -73,7 +72,7 @@ class CampaignViewModel(
     planning: PlanningTimeRepository,
     private val clock: Clock = Clock.System,
     ticks: Flow<Unit> = everyMinute(),
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
     val uiState: StateFlow<CampaignUiState> = combine(
@@ -106,7 +105,7 @@ class CampaignViewModel(
             ),
             timeZoneId = site.timeZoneId,
         )
-    }.flowOn(computeDispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CampaignUiState())
+    }.flowOn(dispatchers.default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CampaignUiState())
 
     /** Adds a matched target to the Photometry tab without opening it; its chart arrives with its file (ADR 0033). */
     fun add(id: String) {

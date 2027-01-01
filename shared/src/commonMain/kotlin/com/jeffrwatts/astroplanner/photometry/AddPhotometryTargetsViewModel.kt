@@ -3,14 +3,13 @@ package com.jeffrwatts.astroplanner.photometry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.data.RefreshResult
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import com.jeffrwatts.astroplanner.photometry.model.PhotometryKind
 import com.jeffrwatts.astroplanner.photometry.model.TargetMatch
 import com.jeffrwatts.astroplanner.planning.data.PlanningTimeRepository
 import com.jeffrwatts.astroplanner.site.data.SiteRepository
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,7 +46,7 @@ class AddPhotometryTargetsViewModel(
     sites: SiteRepository,
     planning: PlanningTimeRepository,
     private val clock: Clock = Clock.System,
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -64,7 +63,7 @@ class AddPhotometryTargetsViewModel(
         } else {
             photometry.search(text, kind)
         }
-    }.flowOn(computeDispatcher)
+    }.flowOn(dispatchers.default)
 
     val uiState: StateFlow<AddPhotometryTargetsUiState> = combine(query, matches, listStatus) { text, found, status ->
         AddPhotometryTargetsUiState(kind = kind, query = text, matches = found, listStatus = status)

@@ -3,6 +3,7 @@ package com.jeffrwatts.astroplanner.jupiter
 import com.jeffrwatts.astroplanner.astro.GeoLocation
 import com.jeffrwatts.astroplanner.astro.JupiterEventKind
 import com.jeffrwatts.astroplanner.astro.JupiterMoon
+import com.jeffrwatts.astroplanner.core.coroutines.testDispatchers
 import com.jeffrwatts.astroplanner.preferences.data.FakeObservingPreferencesRepository
 import com.jeffrwatts.astroplanner.site.data.FakeSiteRepository
 import com.jeffrwatts.astroplanner.site.model.NewSite
@@ -54,7 +55,7 @@ class JupiterViewModelTest {
         computeNight = ComputeJupiterNightUseCase(),
         clock = clock,
         ticks = ticks,
-        computeDispatcher = UnconfinedTestDispatcher(testScheduler),
+        dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
     ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
 
     @Test

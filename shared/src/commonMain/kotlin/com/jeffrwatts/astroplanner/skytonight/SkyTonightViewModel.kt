@@ -1,5 +1,7 @@
 package com.jeffrwatts.astroplanner.skytonight
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
+import com.jeffrwatts.astroplanner.deepsky.model.DeepSkyObject
 import com.jeffrwatts.astroplanner.photometry.data.PhotometryRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,8 +15,6 @@ import com.jeffrwatts.astroplanner.site.data.SiteRepository
 import com.jeffrwatts.astroplanner.site.model.ActiveSite
 import com.jeffrwatts.astroplanner.site.model.LocationRefreshResult
 import com.jeffrwatts.astroplanner.tools.LocationStatus
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -65,7 +66,7 @@ data class SkyTonightUiState(
 
 /**
  * State holder for Sky Tonight. Recomputes the sky whenever the site, the catalog or the time
- * changes; the calculation runs on [computeDispatcher], and only the latest result is kept while
+ * changes; the calculation runs on the injected default dispatcher, and only the latest result is kept while
  * the time is being dragged.
  *
  * Time is either live (now, every minute) or the planned time, shared with My list
@@ -80,10 +81,10 @@ class SkyTonightViewModel(
     computeSkyTonight: ComputeSkyTonightUseCase,
     clock: Clock = Clock.System,
     ticks: Flow<Unit> = everyMinute(),
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
-    private val controls = PlanningTimeControls(planning, sites, computeSkyTonight, clock, computeDispatcher, viewModelScope)
+    private val controls = PlanningTimeControls(planning, sites, computeSkyTonight, clock, dispatchers.default, viewModelScope)
     private val planningTime = planning.plannedTime
     private val searchQuery = MutableStateFlow("")
     private val isRefreshing = MutableStateFlow(false)
@@ -93,13 +94,17 @@ class SkyTonightViewModel(
 
     private val time: Flow<Instant> = controls.shownTime(ticks)
 
-    private val sky: Flow<SkyResult> = combine(sites.observeActiveSite(), deepSkyObjects.observeDeepSkyObjects(), time) { site, objects, at ->
+    /** The catalog, collected once for the sky and the thumbnails. */
+    private val catalog: Flow<List<DeepSkyObject>> =
+        deepSkyObjects.observeDeepSkyObjects().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    private val sky: Flow<SkyResult> = combine(sites.observeActiveSite(), catalog, time) { site, objects, at ->
         val location = site.location
         SkyResult(site, at, location?.let { computeSkyTonight(objects, it, at) })
-    }.flowOn(computeDispatcher).conflate()
+    }.flowOn(dispatchers.default).conflate()
 
     private val thumbnails: Flow<Map<String, String>> =
-        combine(deepSkyObjects.observeDeepSkyObjects(), images.observeThumbnailUrls(), ::thumbnailsWithSurveyPictures)
+        combine(catalog, images.observeThumbnailUrls(), ::thumbnailsWithSurveyPictures).flowOn(dispatchers.default)
 
     private val skyAndThumbnails = combine(sky, thumbnails, ::SkyAndThumbnails)
 

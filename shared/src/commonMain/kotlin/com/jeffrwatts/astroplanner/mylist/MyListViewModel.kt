@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.mylist
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.domain.ObserveObjectsUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,8 +28,6 @@ import com.jeffrwatts.astroplanner.skytonight.PlanningTimeControls
 import com.jeffrwatts.astroplanner.skytonight.SkyObjectKind
 import com.jeffrwatts.astroplanner.skytonight.SolarSystemObjects
 import com.jeffrwatts.astroplanner.skytonight.everyMinute
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -103,10 +102,10 @@ class MyListViewModel(
     computeSkyTonight: ComputeSkyTonightUseCase,
     clock: Clock = Clock.System,
     ticks: Flow<Unit> = everyMinute(),
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
-    private val controls = PlanningTimeControls(planning, sites, computeSkyTonight, clock, computeDispatcher, viewModelScope)
+    private val controls = PlanningTimeControls(planning, sites, computeSkyTonight, clock, dispatchers.default, viewModelScope)
 
     /** The row just removed and when its object was bookmarked, for Undo. */
     private val removed = MutableStateFlow<Pair<MyListRow, ObjectPlan>?>(null)
@@ -127,7 +126,7 @@ class MyListViewModel(
     ) { site, items, objects, at, planned ->
         val byId = objects.associateBy { it.id }
         ListSky(site, items, byId, skyAt(site.location, items, byId, at, isLive = planned == null))
-    }.flowOn(computeDispatcher).conflate()
+    }.flowOn(dispatchers.default).conflate()
 
     val uiState: StateFlow<MyListUiState> = combine(
         sky,
