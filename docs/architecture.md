@@ -252,7 +252,8 @@ The rules are in ADR 0041. In short:
 - **Repository Flows** do their mapping and sorting, then apply `flowOn(dispatchers.default)`.
   Room's queries already run on its own threads.
 - **Work that isn't one screen's** runs in the application scope: `StartupSync` refreshes the
-  photo list and the photometry index once per launch. The Objects screen refreshes the catalog,
+  photo list, the campaigns and the photometry index once per launch, and the campaigns and
+  photometry data again after a restore. The Objects screen refreshes the catalog,
   whose download and errors it shows.
 - **Shared mutable state** is guarded by a `Mutex` or held in a `MutableStateFlow`.
 

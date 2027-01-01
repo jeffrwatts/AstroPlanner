@@ -100,7 +100,7 @@ internal val coreModule = module {
     single<FeedbackRepository> { SentryFeedbackRepository }
     single<AstroPlannerDatabase> { get<RoomDatabase.Builder<AstroPlannerDatabase>>().buildAstroPlannerDatabase() }
     // The application scope (ADR 0041): work that outlives every screen. A failed child doesn't cancel the others.
-    single { StartupSync(images = get(), photometry = get(), scope = CoroutineScope(SupervisorJob() + get<AppDispatchers>().default)) }
+    single { StartupSync(images = get(), campaigns = get(), photometry = get(), scope = CoroutineScope(SupervisorJob() + get<AppDispatchers>().default)) }
 }
 
 internal val deepSkyModule = module {
@@ -184,7 +184,7 @@ internal val viewModelModule = module {
     viewModel { SkyTonightViewModel(deepSkyObjects = get(), images = get(), sites = get(), planning = get(), computeSkyTonight = get(), dispatchers = get()) }
     viewModel { SitesViewModel(sites = get(), preferences = get()) }
     viewModel { SiteChoiceViewModel(sites = get()) }
-    viewModel { BackupViewModel(data = get(), errors = get()) }
+    viewModel { BackupViewModel(data = get(), afterRestore = get<StartupSync>()::afterRestore, errors = get()) }
     viewModel { EquipmentViewModel(equipment = get(), catalog = get()) }
     viewModel { AddSiteViewModel(sites = get(), places = get()) }
     viewModel { PolarAlignmentViewModel(sites = get(), pointing = get()) }
