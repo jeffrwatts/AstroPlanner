@@ -1,12 +1,13 @@
 package com.jeffrwatts.astroplanner.photometry.data.network
 
-import com.jeffrwatts.astroplanner.core.network.decodeOffMain
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 
 /** The public bucket's photometry files (ADR 0032): read directly, with no backend call. */
@@ -26,11 +27,12 @@ internal interface PhotometryNetworkDataSource {
 
 internal class KtorPhotometryNetworkDataSource(
     private val client: HttpClient,
+    private val dispatchers: AppDispatchers,
     private val baseUrl: String = PHOTOMETRY_BASE_URL,
 ) : PhotometryNetworkDataSource {
     override suspend fun fetchIndex(): NetworkIndexFile {
         // A larger download than the other files: allow it more time on a slow connection.
-        val file: NetworkIndexFile = decodeOffMain { client.get("$baseUrl/index.json") { timeout { requestTimeoutMillis = 120_000 } }.body() }
+        val file: NetworkIndexFile = withContext(dispatchers.default) { client.get("$baseUrl/index.json") { timeout { requestTimeoutMillis = 120_000 } }.body() }
         if (file.version != PHOTOMETRY_VERSION) throw SerializationException("photometry index format ${file.version}, expected $PHOTOMETRY_VERSION")
         return file
     }
@@ -38,7 +40,7 @@ internal class KtorPhotometryNetworkDataSource(
     override suspend fun fetchTargetFile(id: String, kind: String): NetworkTargetFile? {
         // The client throws for any non-2xx answer; only "not there" is an answer here.
         val file: NetworkTargetFile = try {
-            decodeOffMain { client.get(targetFileUrl(baseUrl, id, kind)).body() }
+            withContext(dispatchers.default) { client.get(targetFileUrl(baseUrl, id, kind)).body() }
         } catch (e: ClientRequestException) {
             if (e.response.status == HttpStatusCode.NotFound) return null
             throw e

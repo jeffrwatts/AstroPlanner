@@ -1,5 +1,8 @@
 package com.jeffrwatts.astroplanner.deepsky.data.network
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -7,6 +10,7 @@ import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
@@ -15,12 +19,20 @@ import kotlin.test.assertFailsWith
 
 class KtorDeepSkyObjectNetworkDataSourceTest {
 
-    private fun dataSource(body: String, status: HttpStatusCode = HttpStatusCode.OK): KtorDeepSkyObjectNetworkDataSource {
+    private fun dataSource(body: String, status: HttpStatusCode = HttpStatusCode.OK, dispatchers: AppDispatchers = AppDispatchers.Platform): KtorDeepSkyObjectNetworkDataSource {
         val engine = MockEngine { request ->
             assertEquals(CATALOG_URL, request.url.toString())
             respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
         }
-        return KtorDeepSkyObjectNetworkDataSource(createHttpClient(engine))
+        return KtorDeepSkyObjectNetworkDataSource(createHttpClient(engine), dispatchers)
+    }
+
+    /** ADR 0041: the reply is decoded off the caller's thread, which in the app is the main thread. */
+    @Test
+    fun decodesOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        dataSource("""{"version":2,"objects":[]}""", dispatchers = recordingDispatchers(recording)).fetchDeepSkyObjects()
+        assertTrue(recording.dispatches > 0, "decoded on the caller's thread")
     }
 
     @Test

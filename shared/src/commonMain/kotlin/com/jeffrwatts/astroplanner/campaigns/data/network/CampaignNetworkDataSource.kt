@@ -1,10 +1,11 @@
 package com.jeffrwatts.astroplanner.campaigns.data.network
 
-import com.jeffrwatts.astroplanner.core.network.decodeOffMain
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.photometry.data.network.PHOTOMETRY_BASE_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 
@@ -19,10 +20,11 @@ internal interface CampaignNetworkDataSource {
 
 internal class KtorCampaignNetworkDataSource(
     private val client: HttpClient,
+    private val dispatchers: AppDispatchers,
     private val baseUrl: String = PHOTOMETRY_BASE_URL,
 ) : CampaignNetworkDataSource {
     override suspend fun fetchCampaigns(): NetworkCampaignsFile {
-        val file: NetworkCampaignsFile = decodeOffMain { client.get("$baseUrl/campaigns.json").body() }
+        val file: NetworkCampaignsFile = withContext(dispatchers.default) { client.get("$baseUrl/campaigns.json").body() }
         if (file.version != CAMPAIGNS_VERSION) throw SerializationException("campaigns format ${file.version}, expected $CAMPAIGNS_VERSION")
         return file
     }
