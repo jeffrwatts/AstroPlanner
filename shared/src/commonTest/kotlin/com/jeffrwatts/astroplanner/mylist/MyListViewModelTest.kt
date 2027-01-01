@@ -156,7 +156,7 @@ class MyListViewModelTest {
         plans.bookmark("m3")
         val vm = newViewModel()
         val tonight = SkyTonightViewModel(
-            catalog, images, FakePhotometryRepository(), sites, planning, ComputeSkyTonightUseCase(),
+            catalog, images, sites, planning, ComputeSkyTonightUseCase(),
             clock = clock, ticks = ticks, dispatchers = testDispatchers(UnconfinedTestDispatcher(testScheduler)),
         ).also { t -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { t.uiState.collect {} } }
 
