@@ -46,6 +46,8 @@ object SkyColors {
     val ObjectTrack = Color(0xFFFFA040)
     /** A variable star's predicted maximum or minimum, in the light-curve blue of its picture. */
     val PredictedEvent = Color(0xFF7FD4FF)
+    /** Altitude chart: the light shade over the time outside astronomical night. */
+    val Twilight = Color.White.copy(alpha = 0.10f)
     val MoonTrack = Color(0xFF90B8E0)
 }
 
