@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.image.data.network
 
+import com.jeffrwatts.astroplanner.core.network.decodeOffMain
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -35,5 +36,5 @@ internal class KtorImageManifestNetworkDataSource(
     private val client: HttpClient,
     private val manifestUrl: String = IMAGE_MANIFEST_URL,
 ) : ImageManifestNetworkDataSource {
-    override suspend fun fetchImages(): List<NetworkImage> = client.get(manifestUrl).body()
+    override suspend fun fetchImages(): List<NetworkImage> = decodeOffMain { client.get(manifestUrl).body() }
 }

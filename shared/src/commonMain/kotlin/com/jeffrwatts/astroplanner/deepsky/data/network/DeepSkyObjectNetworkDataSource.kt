@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.deepsky.data.network
 
+import com.jeffrwatts.astroplanner.core.network.decodeOffMain
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -20,7 +21,7 @@ internal class KtorDeepSkyObjectNetworkDataSource(
     private val catalogUrl: String = CATALOG_URL,
 ) : DeepSkyObjectNetworkDataSource {
     override suspend fun fetchDeepSkyObjects(): List<NetworkDeepSkyObject> {
-        val catalog: NetworkCatalog = client.get(catalogUrl).body()
+        val catalog: NetworkCatalog = decodeOffMain { client.get(catalogUrl).body() }
         if (catalog.version != CATALOG_VERSION) throw SerializationException("catalog format ${catalog.version}, expected $CATALOG_VERSION")
         return catalog.objects
     }

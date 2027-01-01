@@ -1,5 +1,6 @@
 package com.jeffrwatts.astroplanner.equipment.data.network
 
+import com.jeffrwatts.astroplanner.core.network.decodeOffMain
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -77,5 +78,5 @@ internal class KtorEquipmentListNetworkDataSource(
     private val client: HttpClient,
     private val url: String = EQUIPMENT_LIST_URL,
 ) : EquipmentListNetworkDataSource {
-    override suspend fun fetchList(): NetworkEquipmentList = client.get(url).body()
+    override suspend fun fetchList(): NetworkEquipmentList = decodeOffMain { client.get(url).body() }
 }
