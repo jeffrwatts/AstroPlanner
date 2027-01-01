@@ -1,6 +1,9 @@
 package com.jeffrwatts.astroplanner.site.data
 
 import com.jeffrwatts.astroplanner.astro.GeoLocation
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
 import com.jeffrwatts.astroplanner.site.data.device.GeocoderDataSource
@@ -13,6 +16,7 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
@@ -33,7 +37,7 @@ class DefaultPlaceLookupRepositoryTest {
         override suspend fun placeName(location: GeoLocation): String? = if (fail) throw IOException("offline") else name
     }
 
-    private fun network(body: String, status: HttpStatusCode = HttpStatusCode.OK, onUrl: (String) -> Unit = {}) =
+    private fun network(body: String, status: HttpStatusCode = HttpStatusCode.OK, dispatchers: AppDispatchers = AppDispatchers.Platform, onUrl: (String) -> Unit = {}) =
         OpenMeteoPointDetailsNetworkDataSource(
             createHttpClient(
                 MockEngine { request ->
@@ -41,8 +45,17 @@ class DefaultPlaceLookupRepositoryTest {
                     if (status == HttpStatusCode.OK) respond(body, status, headersOf(HttpHeaders.ContentType, "application/json")) else respondError(status)
                 },
             ),
+            dispatchers = dispatchers,
             url = "https://meteo.test/v1/forecast",
         )
+
+    /** ADR 0041: the reply is decoded off the caller's thread, which in the app is the main thread. */
+    @Test
+    fun decodesOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        network("""{"timezone":"Pacific/Honolulu","elevation":4196.0}""", dispatchers = recordingDispatchers(recording)).fetchDetails(19.86, -155.48)
+        assertTrue(recording.dispatches > 0, "decoded on the caller's thread")
+    }
 
     @Test
     fun describeCombinesThePlaceNameWithOpenMeteosTimeZoneAndElevation() = runTest {

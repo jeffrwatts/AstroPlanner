@@ -1,9 +1,10 @@
 package com.jeffrwatts.astroplanner.image.data.network
 
-import com.jeffrwatts.astroplanner.core.network.decodeOffMain
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 internal const val IMAGE_MANIFEST_URL = "https://res.cloudinary.com/jeffrwatts/raw/upload/island-skies-astro/images.json"
@@ -34,7 +35,8 @@ internal interface ImageManifestNetworkDataSource {
 
 internal class KtorImageManifestNetworkDataSource(
     private val client: HttpClient,
+    private val dispatchers: AppDispatchers,
     private val manifestUrl: String = IMAGE_MANIFEST_URL,
 ) : ImageManifestNetworkDataSource {
-    override suspend fun fetchImages(): List<NetworkImage> = decodeOffMain { client.get(manifestUrl).body() }
+    override suspend fun fetchImages(): List<NetworkImage> = withContext(dispatchers.default) { client.get(manifestUrl).body() }
 }

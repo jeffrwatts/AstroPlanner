@@ -1,9 +1,11 @@
 package com.jeffrwatts.astroplanner.site.data.network
 
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 internal const val OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -25,12 +27,15 @@ internal interface PointDetailsNetworkDataSource {
 
 internal class OpenMeteoPointDetailsNetworkDataSource(
     private val client: HttpClient,
+    private val dispatchers: AppDispatchers,
     private val url: String = OPEN_METEO_FORECAST_URL,
 ) : PointDetailsNetworkDataSource {
     override suspend fun fetchDetails(latitude: Double, longitude: Double): NetworkPointDetails =
-        client.get(url) {
-            parameter("latitude", latitude)
-            parameter("longitude", longitude)
-            parameter("timezone", "auto")
-        }.body()
+        withContext(dispatchers.default) {
+            client.get(url) {
+                parameter("latitude", latitude)
+                parameter("longitude", longitude)
+                parameter("timezone", "auto")
+            }.body()
+        }
 }

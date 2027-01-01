@@ -256,7 +256,7 @@ internal class OfflineFirstPhotometryRepository(
         val count = dao.indexCount()
         if (info != null && now - info.downloadedAtEpochMillis < maxAge.inWholeMilliseconds && count > 0) return@withLock RefreshResult.Success(count)
         val file = network.fetchIndex()
-        // About 16,000 entries: mapped off the main thread, like the decoding (decodeOffMain).
+        // About 16,000 entries: mapped off the main thread, like the decoding (ADR 0041).
         val entries = withContext(Dispatchers.Default) { file.targets.usable().map { it.toEntity() } }
         dao.replaceIndex(entries, PhotometryIndexInfoEntity(vsxVersion = file.vsxVersion, downloadedAtEpochMillis = now))
         return RefreshResult.Success(entries.size)

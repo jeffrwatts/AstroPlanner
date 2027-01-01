@@ -2,6 +2,9 @@ package com.jeffrwatts.astroplanner.lookup.data
 
 import com.jeffrwatts.astroplanner.core.appcheck.AppCheckTokenSource
 import com.jeffrwatts.astroplanner.core.appcheck.NoAppCheckTokenSource
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
+import com.jeffrwatts.astroplanner.core.coroutines.RecordingDispatcher
+import com.jeffrwatts.astroplanner.core.coroutines.recordingDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.HandledFailure
 import com.jeffrwatts.astroplanner.core.network.createHttpClient
@@ -17,6 +20,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.errors.IOException
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import com.jeffrwatts.astroplanner.lookup.data.network.NetworkResolvedObject
 import kotlin.test.Test
@@ -35,6 +39,7 @@ class DefaultObjectLookupRepositoryTest {
         body: String = FOUND,
         appCheck: AppCheckTokenSource = NoAppCheckTokenSource,
         errors: ErrorReporter = ErrorReporter { },
+        dispatchers: AppDispatchers = AppDispatchers.Platform,
     ) = DefaultObjectLookupRepository(
         KtorObjectLookupNetworkDataSource(
             createHttpClient(
@@ -46,12 +51,21 @@ class DefaultObjectLookupRepositoryTest {
                     respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
                 },
             ),
+            dispatchers = dispatchers,
             appCheck = appCheck,
             baseUrl = "https://lookup.test",
             installId = "3f1c2a9e-8b7d-4c6a-9e2f-1a2b3c4d5e6f",
         ),
         errors = errors,
     )
+
+    /** ADR 0041: the reply is decoded off the caller's thread, which in the app is the main thread. */
+    @Test
+    fun decodesOnTheDefaultDispatcher() = runTest {
+        val recording = RecordingDispatcher()
+        repository(dispatchers = recordingDispatchers(recording)).lookUp("M 31")
+        assertTrue(recording.dispatches > 0, "decoded on the caller's thread")
+    }
 
     @Test
     fun foundObjectIsMappedForTheApp() = runTest {
@@ -116,7 +130,7 @@ class DefaultObjectLookupRepositoryTest {
     @Test
     fun noConnectionIsOffline() = runTest {
         val offline = DefaultObjectLookupRepository(
-            KtorObjectLookupNetworkDataSource(createHttpClient(MockEngine { throw IOException("no route") }), NoAppCheckTokenSource, baseUrl = "https://lookup.test"),
+            KtorObjectLookupNetworkDataSource(createHttpClient(MockEngine { throw IOException("no route") }), AppDispatchers.Platform, NoAppCheckTokenSource, baseUrl = "https://lookup.test"),
         )
         assertEquals(LookupResult.Offline, offline.lookUp("M31"))
     }
@@ -129,7 +143,7 @@ class DefaultObjectLookupRepositoryTest {
             respond(FOUND, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         }
         val repository = DefaultObjectLookupRepository(
-            KtorObjectLookupNetworkDataSource(createHttpClient(engine), NoAppCheckTokenSource, baseUrl = "https://lookup.test"),
+            KtorObjectLookupNetworkDataSource(createHttpClient(engine), AppDispatchers.Platform, NoAppCheckTokenSource, baseUrl = "https://lookup.test"),
             errors = { reported += it },
         )
         return repository to { calls }

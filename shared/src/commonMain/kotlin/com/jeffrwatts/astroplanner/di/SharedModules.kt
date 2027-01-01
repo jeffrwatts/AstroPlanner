@@ -30,6 +30,7 @@ import com.jeffrwatts.astroplanner.alignment.data.PointingRepository
 import com.jeffrwatts.astroplanner.backup.BackupViewModel
 import com.jeffrwatts.astroplanner.backup.data.DefaultUserDataRepository
 import com.jeffrwatts.astroplanner.backup.data.UserDataRepository
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import com.jeffrwatts.astroplanner.core.crashreporting.ErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.SentryErrorReporter
 import com.jeffrwatts.astroplanner.core.crashreporting.SentryFeedbackRepository
@@ -90,6 +91,7 @@ import kotlin.time.Instant
 internal expect val platformModule: Module
 
 internal val coreModule = module {
+    single { AppDispatchers.Platform }
     single { createHttpClient(engine = get()) }
     single<ErrorReporter> { SentryErrorReporter }
     single<FeedbackRepository> { SentryFeedbackRepository }
@@ -97,19 +99,19 @@ internal val coreModule = module {
 }
 
 internal val deepSkyModule = module {
-    single<DeepSkyObjectNetworkDataSource> { KtorDeepSkyObjectNetworkDataSource(client = get()) }
+    single<DeepSkyObjectNetworkDataSource> { KtorDeepSkyObjectNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().deepSkyObjectDao() }
     single { get<AstroPlannerDatabase>().customObjectDao() }
     single<DeepSkyObjectRepository> { OfflineFirstDeepSkyObjectRepository(network = get(), dao = get(), customDao = get(), errors = get()) }
 }
 
 internal val lookupModule = module {
-    single<ObjectLookupNetworkDataSource> { KtorObjectLookupNetworkDataSource(client = get(), appCheck = get()) }
+    single<ObjectLookupNetworkDataSource> { KtorObjectLookupNetworkDataSource(client = get(), dispatchers = get(), appCheck = get()) }
     single<ObjectLookupRepository> { DefaultObjectLookupRepository(network = get(), errors = get()) }
 }
 
 internal val imageModule = module {
-    single<ImageManifestNetworkDataSource> { KtorImageManifestNetworkDataSource(client = get()) }
+    single<ImageManifestNetworkDataSource> { KtorImageManifestNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().objectImageDao() }
     single<ObjectImageRepository> { OfflineFirstObjectImageRepository(network = get(), dao = get(), errors = get()) }
 }
@@ -121,14 +123,14 @@ internal val jupiterModule = module {
 internal val siteModule = module {
     single { get<AstroPlannerDatabase>().siteDao() }
     single<SiteRepository> { DefaultSiteRepository(dao = get(), deviceLocation = get(), errors = get()) }
-    single<PointDetailsNetworkDataSource> { OpenMeteoPointDetailsNetworkDataSource(client = get()) }
+    single<PointDetailsNetworkDataSource> { OpenMeteoPointDetailsNetworkDataSource(client = get(), dispatchers = get()) }
     single<PlaceLookupRepository> { DefaultPlaceLookupRepository(geocoder = get(), network = get(), errors = get()) }
 }
 
 internal val equipmentModule = module {
     single { get<AstroPlannerDatabase>().equipmentDao() }
     single<EquipmentRepository> { DefaultEquipmentRepository(dao = get()) }
-    single<EquipmentListNetworkDataSource> { KtorEquipmentListNetworkDataSource(client = get()) }
+    single<EquipmentListNetworkDataSource> { KtorEquipmentListNetworkDataSource(client = get(), dispatchers = get()) }
     single<EquipmentCatalogRepository> { DefaultEquipmentCatalogRepository(network = get(), errors = get()) }
 }
 
@@ -148,11 +150,11 @@ internal val backupModule = module {
 }
 
 internal val photometryModule = module {
-    single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get()) }
+    single<PhotometryNetworkDataSource> { KtorPhotometryNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().photometryDao() }
     single<PreparationNetworkDataSource> { KtorPreparationNetworkDataSource(client = get(), appCheck = get()) }
     single<PhotometryRepository> { OfflineFirstPhotometryRepository(network = get(), dao = get(), preparation = get(), errors = get()) }
-    single<CampaignNetworkDataSource> { KtorCampaignNetworkDataSource(client = get()) }
+    single<CampaignNetworkDataSource> { KtorCampaignNetworkDataSource(client = get(), dispatchers = get()) }
     single { get<AstroPlannerDatabase>().campaignDao() }
     single<CampaignRepository> { OfflineFirstCampaignRepository(network = get(), dao = get(), errors = get()) }
     factory { ObserveObjectsUseCase(deepSky = get(), photometry = get()) }

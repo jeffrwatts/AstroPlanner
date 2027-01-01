@@ -1,9 +1,10 @@
 package com.jeffrwatts.astroplanner.equipment.data.network
 
-import com.jeffrwatts.astroplanner.core.network.decodeOffMain
+import com.jeffrwatts.astroplanner.core.coroutines.AppDispatchers
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 internal const val EQUIPMENT_LIST_URL = "https://storage.googleapis.com/astroplanner-sky-images/equipment/v1/equipment.json"
@@ -76,7 +77,8 @@ internal interface EquipmentListNetworkDataSource {
 
 internal class KtorEquipmentListNetworkDataSource(
     private val client: HttpClient,
+    private val dispatchers: AppDispatchers,
     private val url: String = EQUIPMENT_LIST_URL,
 ) : EquipmentListNetworkDataSource {
-    override suspend fun fetchList(): NetworkEquipmentList = decodeOffMain { client.get(url).body() }
+    override suspend fun fetchList(): NetworkEquipmentList = withContext(dispatchers.default) { client.get(url).body() }
 }
