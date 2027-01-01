@@ -143,6 +143,10 @@ archives the Release configuration on a macOS runner, signs it with the distribu
 and uploads it with the App Store Connect API key. Apple then processes the build (usually 10–30
 minutes) before it shows in TestFlight for internal testers.
 
+After the upload, the archive's debug symbols (dSYMs) are uploaded to Sentry, so iOS crash and
+hang reports name the function and line. The Kotlin framework is linked statically, so the app's
+dSYM covers the shared Kotlin code too.
+
 App: "Astro Planner (Island Skies)", bundle ID `com.islandskiesastro.astroplanner.ios`, team
 `QJ5B4B4J9U`.
 
@@ -163,6 +167,7 @@ App: "Astro Planner (Island Skies)", bundle ID `com.islandskiesastro.astroplanne
    | `ASC_API_KEY_ID` | secret | the key's ID |
    | `ASC_API_ISSUER_ID` | secret | the issuer ID |
    | `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` | secret | `base64 -i GoogleService-Info.plist`, from the Firebase iOS app (App Check with App Attest, ADR 0025) |
+   | `SENTRY_AUTH_TOKEN` | secret | a Sentry organization token, as for `play-internal`; used only to upload debug symbols |
    | `APPLE_TEAM_ID` | variable | `QJ5B4B4J9U` |
 
 ### Renewals
