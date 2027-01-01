@@ -37,8 +37,10 @@ folder depends on it except through AstroPlanner's own API.
      - shared mutable state changed from several coroutines without a `Mutex` or
        `MutableStateFlow.update`.
 
-     In ViewModels, block heavy work on the main thread, and the same Flow collected twice where
-     once would do.
+     In ViewModels, block heavy work on the main thread: a screen's calculations belong in a
+     Flow ending with `flowOn(dispatchers.default)`, using the injected `AppDispatchers`. Also
+     block the same Flow collected twice where once would do. Don't ask for a use case just to
+     move work off the main thread; suggest one only for logic shared across screens.
 2. **Tests:** the change is tested; bug fixes include a test that fails without the fix.
 3. **Architecture:** unidirectional data flow, repositories as interfaces, one source per data
    source, constructor injection, DTO → domain mapping at the boundary, error mapping at layer
