@@ -28,6 +28,9 @@ adding `agent:build`, since anyone with the app can write it.
 - Each report also carries the **screens shown before it**: both platforms' navigation calls
   `recordScreen` with the same names (`Sky`, `Photometry/AddVariable`, `Tools/Backup`).
 - Debug builds have no Sentry DSN, so nothing is sent from them.
+- **Test devices:** Google Play's pre-launch devices (Firebase Test Lab) and emulators, which Play's app
+  review uses, tag everything they send `test_device: true`. The Sentry alert rules that open GitHub
+  issues leave those events out. They stay in Sentry, searchable as `test_device:true`.
 - **Test devices**, meaning Google Play's pre-launch devices (Firebase Test Lab, which runs every
   uploaded build) and any emulator (Play's app review uses them), don't report two failures their
   setup causes every time: `site.point_details` / `http_429` (their shared
