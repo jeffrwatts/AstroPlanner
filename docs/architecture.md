@@ -236,6 +236,28 @@ Bound per platform in `platformModule`.
 | `MagneticDeclinationDataSource` | `AndroidMagneticDeclinationDataSource`: Android's World Magnetic Model | `TrueNorthMagneticDeclinationDataSource` |
 | `AppCheckTokenSource` | `FirebaseAppCheckTokenSource`: Firebase App Check, with Play Integrity in release builds and debug tokens in debug builds (ADR 0025) | `NoAppCheckTokenSource` until iOS App Check is added |
 
+## Threading
+
+The rules are in ADR 0041. In short:
+
+- **ViewModels run on the main thread** on both platforms (`viewModelScope`; Swift calls them
+  from the main actor). They only combine finished values into UI state.
+- **Everything below them is main-safe.** Data sources, repositories and use cases move their own
+  heavy work to an injected `AppDispatchers.default` or `io`. A caller never needs `withContext`.
+- **Ktor decodes on the caller's thread.** Its engines do the network I/O elsewhere, but `.body()`
+  turns bytes into objects wherever it is called. Every Ktor data source wraps the request and
+  `.body()` in `withContext(dispatchers.default)`. This is the trap behind #213: a 5 MB index
+  decoded on the main thread at launch.
+- **Repository Flows** do their mapping and sorting, then apply `flowOn(dispatchers.default)`.
+  Room's queries already run on its own threads.
+- **Work that isn't one screen's** runs in the application scope: the startup sync of the catalog,
+  photos and photometry index.
+- **Shared mutable state** is guarded by a `Mutex` or held in a `MutableStateFlow`.
+
+Where things stand: the feed data sources decode off the main thread (`decodeOffMain`, #214), and
+the sky calculations run on each ViewModel's `computeDispatcher`. Repository Flows, injected
+dispatchers and the startup sync follow ADR 0041's migration.
+
 ## Outside the app
 
 | Service | Used for |

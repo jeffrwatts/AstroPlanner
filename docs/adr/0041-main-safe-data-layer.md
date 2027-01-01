@@ -1,0 +1,100 @@
+# 0041. Threading: a main-safe data layer
+
+- **Status:** Proposed
+- **Date:** 2027-01-01
+
+## Context
+
+TestFlight build 83 reported a 3-second hang on the main thread at launch (#213). A profile of a
+fresh launch found the 5 MB photometry index, about 16,000 entries, being decoded and mapped on the
+main thread. That happened on both platforms, because the code is shared. PR #214 moved that work
+off the main thread.
+
+The cause was structural, not one bad line. No layer owns threading today:
+
+- **ViewModel coroutines run on the main thread.** `viewModelScope` uses `Dispatchers.Main` on
+  Android and on iOS, where Kotlin's main dispatcher is the main queue. Swift calls into shared
+  ViewModels from the main actor too.
+- **Ktor decodes on the caller's thread.** Its engines do the network I/O on their own threads,
+  but the ContentNegotiation plugin turns the bytes into objects in the calling coroutine. Google's
+  data layer guide lists Ktor's suspend calls as main-safe. That is true of the I/O, not of the
+  decoding. Retrofit's converters do decode on OkHttp's threads, but Retrofit doesn't run in shared
+  Kotlin code.
+- **A repository Flow's `map` and sorting run where the Flow is collected.** They are off the main
+  thread only if the ViewModel happens to add `flowOn`. `SkyTonightViewModel` collects the catalog
+  twice: once under `flowOn` and once without, for thumbnails. So the catalog's mapping and
+  sorting run on the main thread after every database change.
+- **Each of eight ViewModels takes a `computeDispatcher`** and remembers its own `flowOn`. The
+  fixes so far (`decodeOffMain`, one `withContext` in the photometry repository) are patches at the
+  call sites that happened to hurt.
+- **The Objects screen's ViewModel refreshes the photos and the photometry index** when it opens,
+  so they are cached for offline use. That is work for the whole app, started from one screen's
+  scope.
+
+Google's guidance (the [data layer](https://developer.android.com/topic/architecture/data-layer)
+guide, [coroutines best practices](https://developer.android.com/kotlin/coroutines/coroutines-best-practices),
+[Kotlin flows on Android](https://developer.android.com/kotlin/flow)):
+- data sources and repositories are main-safe, and each moves its own long-running work off the
+  main thread;
+- dispatchers are injected;
+- a repository applies `flowOn` after its mapping;
+- work that outlives a screen runs in an injected application scope.
+
+## Decision
+
+1. **Everything below the ViewModel is main-safe.** Any data source, repository or use case may be
+   called from the main thread. Each one moves its own heavy work (decoding, mapping, sorting,
+   parsing, astronomy loops) off it. Callers never need to know.
+2. **Dispatchers are injected.** A small `AppDispatchers(io, default)` is bound once in DI. Classes
+   take it in their constructor, and tests pass a test dispatcher. No class below the ViewModel
+   names `Dispatchers.Default` or `Dispatchers.IO` directly, except the DI binding and Room's
+   builder.
+3. **Ktor data sources decode on `default`.** A request and its `.body()` run inside
+   `withContext(dispatchers.default)`. `decodeOffMain` becomes that, using the injected
+   dispatcher. Small replies (lookup, place details) follow the same rule, so it has no exceptions.
+4. **Repository Flows end with `flowOn(dispatchers.default)`,** after their mapping and sorting,
+   as in Google's sample. Room already runs its queries on its own threads. The `flowOn` is for
+   the work the repository adds on top.
+5. **Heavy domain work is main-safe too.** The astronomy use cases (`ComputeSkyTonightUseCase` and
+   the like) do their work on the injected `default` dispatcher. ViewModels stop taking a
+   `computeDispatcher`. They keep `conflate` (or an equivalent) where only the latest result
+   matters, so a slider drag doesn't queue up stale calculations.
+6. **ViewModels do light work only:** combining finished values into UI state, on the main thread.
+   A Flow that several parts of one ViewModel need is collected once and shared. It isn't collected
+   twice.
+7. **Startup sync runs in the application scope, not a screen's.** A `StartupSync`, started once
+   by each platform's entry point in an injected application `CoroutineScope`
+   (`SupervisorJob() + default`), refreshes the catalog, photos and photometry index as they fall
+   due. Screens only trigger refreshes of their own data (Objects' pull to refresh).
+8. **Main-safe is not thread-safe.** Shared mutable state in a repository (such as the photometry
+   repository's pending map) is guarded by a `Mutex` or held in a `MutableStateFlow` changed with
+   `update`, because main-safe code runs on several threads at once.
+
+## Guards
+
+- **Tests:** a test pattern for repositories and use cases. They run on a test dispatcher that
+  stands in for the main thread, with fakes that record which dispatcher they ran on. The test
+  asserts that decoding, mapping and computation didn't run on the main stand-in.
+- **Review:** the Reviewer agent's main-safety check (PR #218) is rewritten against these rules.
+- **Documentation:** the "Threading" section of `docs/architecture.md` states the rules. The
+  agents read it, and so does anyone new to the code.
+
+## Consequences
+
+- A ViewModel author can call anything in the data or domain layer without thinking about threads.
+  That removes the class of bug behind #213, on both platforms.
+- More constructor parameters: each data source, repository and heavy use case takes
+  `AppDispatchers`. This is bound once in DI.
+- `flowOn` adds a buffer between upstream and collector. For UI state that is the usual choice.
+  Where a Flow must not lose values, it is collected without conflation.
+- Refreshes started at launch no longer depend on the Objects screen being shown, and they outlive
+  it. A refresh's failure is still reported as a `HandledFailure`, but no screen shows it unless
+  that screen asked.
+- The migration is several small PRs:
+  1. `AppDispatchers` and the data sources;
+  2. the repositories' Flows;
+  3. the use cases and ViewModels;
+  4. `StartupSync`.
+
+  Each lands with its tests. Until all have landed, the rules describe the target, and the
+  architecture doc says which parts are done.
