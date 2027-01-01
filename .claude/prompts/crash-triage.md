@@ -56,10 +56,12 @@ the end of triage. Work from what the event does show:
    `decodeOffMain` moves it. Examples are JSON decoding in Ktor's `body()`, mapping or sorting
    large lists, and the sky calculation. Also count work a screen starts for other features (such
    as refreshing their caches).
-4. **The data's size.** Download the published files that work reads, with `curl -sS --compressed
-   -o feed.json https://storage.googleapis.com/astroplanner-sky-images/<path>` (the paths are in
-   the `*NetworkDataSource.kt` files). Measure them with `wc -c feed.json` and `jq` (for example
-   `jq '.targets | length' feed.json`). A multi-megabyte file decoded on the main thread explains
+4. **The data's size.** Download each published file that work reads with
+   `.github/scripts/fetch-feed.sh <path>`, for example
+   `.github/scripts/fetch-feed.sh photometry/v1/index.json` (the paths follow the public bucket's
+   URL in the `*NetworkDataSource.kt` files). It saves the file as `feed.json` and prints its size.
+   Count entries with `jq`, for example `jq '.targets | length' feed.json`. Run it once per file,
+   with nothing else in the same command. A multi-megabyte file decoded on the main thread explains
    seconds of hang on a phone.
 5. **What changed.** Use `git log` from before the release to find new main-thread work.
 
