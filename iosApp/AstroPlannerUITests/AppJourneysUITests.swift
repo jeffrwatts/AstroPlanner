@@ -113,21 +113,15 @@ final class AppJourneysUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Restore from a backup"].exists)
         save.tap()
-        // The system's export sheet, with the suggested name; closing it leaves the screen as it was.
-        // Newer iOS gives it a Cancel button. iOS 18 has none: its toolbar is Browse, More and Move,
-        // and a "Cancel" element there is not a button and shares More's frame. So the sheet counts
-        // as shown by either, and an iOS 18 sheet is swiped down from its navigation bar.
-        let cancel = app.buttons["Cancel"]
-        let move = app.buttons["Move"]
-        let sheetShown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in cancel.exists || move.exists }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [sheetShown], timeout: 15), .completed, "the system's export sheet didn't open")
-        if cancel.exists {
-            cancel.tap()
-        } else {
-            app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].swipeDown(velocity: .fast)
-        }
+        // The system's export sheet. Newer iOS gives it a Cancel button, which closes it. iOS 18 has
+        // none: the sheet fills the screen and can't be swiped away, its toolbar is Browse, More and
+        // Move, and a "Cancel" element there is not a button and shares More's frame. There Move
+        // saves the file to On My iPhone, which closes the sheet too.
+        let closeSheet = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Move"])).firstMatch
+        XCTAssertTrue(closeSheet.waitForExistence(timeout: 15), "the system's export sheet didn't open")
+        closeSheet.tap()
         // Hittable, not only present: the screen stays in the tree behind an open sheet.
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in save.isHittable }, object: nil)
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: save)
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed, "the export sheet didn't close")
     }
 
