@@ -117,7 +117,10 @@ final class AppJourneysUITests: XCTestCase {
         // none: the sheet fills the screen and can't be swiped away, its toolbar is Browse, More and
         // Move, and a "Cancel" element there is not a button and shares More's frame. There Move
         // saves the file to On My iPhone, which closes the sheet too.
-        let closeSheet = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Move"])).firstMatch
+        // By identifier or label, as `app.buttons["Cancel"]` matches: newer iOS names its Cancel button
+        // by identifier, iOS 18 labels its Move button.
+        let names = ["Cancel", "Move"]
+        let closeSheet = app.buttons.matching(NSPredicate(format: "identifier IN %@ OR label IN %@", names, names)).firstMatch
         XCTAssertTrue(closeSheet.waitForExistence(timeout: 15), "the system's export sheet didn't open")
         closeSheet.tap()
         // Hittable, not only present: the screen stays in the tree behind an open sheet.
