@@ -55,13 +55,17 @@ guide, [coroutines best practices](https://developer.android.com/kotlin/coroutin
 4. **Repository Flows end with `flowOn(dispatchers.default)`,** after their mapping and sorting,
    as in Google's sample. Room already runs its queries on its own threads. The `flowOn` is for
    the work the repository adds on top.
-5. **Heavy domain work is main-safe too.** The astronomy use cases (`ComputeSkyTonightUseCase` and
-   the like) do their work on the injected `default` dispatcher. ViewModels stop taking a
-   `computeDispatcher`. They keep `conflate` (or an equivalent) where only the latest result
-   matters, so a slider drag doesn't queue up stale calculations.
-6. **ViewModels do light work only:** combining finished values into UI state, on the main thread.
-   A Flow that several parts of one ViewModel need is collected once and shared. It isn't collected
-   twice.
+5. **Screen calculations run on the injected `default` dispatcher.** Much of the astronomy for a
+   screen (photometry rows, campaign counts, the sky list) is worked out inside the ViewModel's
+   combined Flow. That may stay there: the Flow ends with `flowOn(dispatchers.default)`, and the
+   ViewModel takes `AppDispatchers` instead of a `computeDispatcher` defaulting to
+   `Dispatchers.Default`. It keeps `conflate` (or an equivalent) where only the latest result
+   matters, so a slider drag doesn't queue up stale calculations. A calculation moves into a use
+   case when it is shared across screens or complex enough to test alone, and then the use case is
+   main-safe like the rest of the domain layer. Threading is no reason to extract one by itself.
+6. **Everything else in a ViewModel is light:** combining finished values into UI state, on the
+   main thread. A Flow that several parts of one ViewModel need is collected once and shared. It
+   isn't collected twice.
 7. **Startup sync runs in the application scope, not a screen's.** A `StartupSync`, started once
    by each platform's entry point in an injected application `CoroutineScope`
    (`SupervisorJob() + default`), refreshes the catalog, photos and photometry index as they fall
@@ -83,8 +87,12 @@ guide, [coroutines best practices](https://developer.android.com/kotlin/coroutin
 
 - A ViewModel author can call anything in the data or domain layer without thinking about threads.
   That removes the class of bug behind #213, on both platforms.
-- More constructor parameters: each data source, repository and heavy use case takes
+- More constructor parameters: each data source, repository and computing ViewModel takes
   `AppDispatchers`. This is bound once in DI.
+- Where a calculation lives stays a layering choice. Point 5 first said every heavy calculation
+  would sit in a main-safe use case. Looking at the ViewModels showed the work spread through
+  eight of them, already off the main thread under their own `flowOn`. Extracting it all would
+  move code without making anything safer, so point 5 was narrowed before acceptance.
 - `flowOn` adds a buffer between upstream and collector. For UI state that is the usual choice.
   Where a Flow must not lose values, it is collected without conflation.
 - Refreshes started at launch no longer depend on the Objects screen being shown, and they outlive
@@ -93,7 +101,7 @@ guide, [coroutines best practices](https://developer.android.com/kotlin/coroutin
 - The migration is several small PRs:
   1. `AppDispatchers` and the data sources;
   2. the repositories' Flows;
-  3. the use cases and ViewModels;
+  3. the ViewModels take the injected dispatcher;
   4. `StartupSync`.
 
   Each lands with its tests. Until all have landed, the rules describe the target, and the

@@ -241,7 +241,8 @@ Bound per platform in `platformModule`.
 The rules are in ADR 0041. In short:
 
 - **ViewModels run on the main thread** on both platforms (`viewModelScope`; Swift calls them
-  from the main actor). They only combine finished values into UI state.
+  from the main actor). A screen's calculations run in its combined Flow under
+  `flowOn(dispatchers.default)`; everything else only combines finished values into UI state.
 - **Everything below them is main-safe.** Data sources, repositories and use cases move their own
   heavy work to an injected `AppDispatchers.default` or `io`. A caller never needs `withContext`.
 - **Ktor decodes on the caller's thread.** Its engines do the network I/O elsewhere, but `.body()`
