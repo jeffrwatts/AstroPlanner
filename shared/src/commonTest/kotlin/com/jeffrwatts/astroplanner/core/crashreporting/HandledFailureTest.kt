@@ -108,9 +108,15 @@ class HandledFailureTest {
     }
 
     @Test
-    fun onlyOpenMeteosLimitAndAppCheckAreQuietOnTestDevices() {
+    fun openMeteosDailyLimitIsNeverReported() {
+        val limit = HandledFailure("site.point_details", "http_429")
+        assertFalse(isReportedFrom(limit, onTestDevice = false))
+        assertFalse(isReportedFrom(limit, onTestDevice = true))
+    }
+
+    @Test
+    fun onlyAppCheckIsQuietOnTestDevices() {
         val quiet = listOf(
-            HandledFailure("site.point_details", "http_429"),
             HandledFailure("appcheck.token", "http_403"),
             HandledFailure("appcheck.refused", "http_401"),
         )
