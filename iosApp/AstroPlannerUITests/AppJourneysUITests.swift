@@ -113,16 +113,22 @@ final class AppJourneysUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Restore from a backup"].exists)
         save.tap()
-        // The system's export sheet. Newer iOS gives it a Cancel button, which closes it. iOS 18 has
-        // none: the sheet fills the screen and can't be swiped away, its toolbar is Browse, More and
-        // Move, and a "Cancel" element there is not a button and shares More's frame. There Move
-        // saves the file to On My iPhone, which closes the sheet too.
-        // By identifier or label, as `app.buttons["Cancel"]` matches: newer iOS names its Cancel button
-        // by identifier, iOS 18 labels its Move button.
-        let names = ["Cancel", "Move"]
-        let closeSheet = app.buttons.matching(NSPredicate(format: "identifier IN %@ OR label IN %@", names, names)).firstMatch
-        XCTAssertTrue(closeSheet.waitForExistence(timeout: 15), "the system's export sheet didn't open")
-        closeSheet.tap()
+        // The system's export sheet. Its controls differ by iOS version: some give it a Cancel
+        // button; others (iOS 18 and some later) show a file browser whose confirm button is Move or
+        // Save, with a "Cancel" that is not a button and, while the sheet opens, a passing Cancel
+        // button that is gone before it can be tapped. So the file browser's confirm button is
+        // preferred, which saves the backup to On My iPhone and closes the sheet; Cancel otherwise.
+        let browser = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+        let cancel = app.buttons["Cancel"]
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: browser)
+        if XCTWaiter.wait(for: [opened], timeout: 15) == .completed {
+            let confirm = browser.buttons.matching(NSPredicate(format: "label IN %@", ["Save", "Move"])).firstMatch
+            XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the file browser has no Save or Move button")
+            confirm.tap()
+        } else {
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5), "the system's export sheet didn't open")
+            cancel.tap()
+        }
         // Hittable, not only present: the screen stays in the tree behind an open sheet.
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: save)
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed, "the export sheet didn't close")
