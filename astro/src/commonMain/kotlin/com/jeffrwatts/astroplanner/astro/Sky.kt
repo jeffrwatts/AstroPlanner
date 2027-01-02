@@ -103,11 +103,11 @@ object Sky {
     }
 
     /**
-     * The Sun's lowest point (hour angle 12 h) within 12 hours of [near]. Unlike the midpoint of
-     * sunset and sunrise, it exists under the midnight sun, when the Sun never sets.
+     * The Sun's next lowest point (hour angle 12 h) after [after]. Unlike the midpoint of sunset and
+     * sunrise, it exists under the midnight sun, when the Sun never sets.
      */
-    fun solarMidnight(location: GeoLocation, near: Instant): Instant =
-        searchHourAngle(Body.Sun, location.toObserver(), 12.0, (near - 12.hours).toTime()).time.toInstant()
+    fun nextSolarMidnight(location: GeoLocation, after: Instant): Instant =
+        searchHourAngle(Body.Sun, location.toObserver(), 12.0, after.toTime()).time.toInstant()
 
     fun moonPhase(at: Instant): MoonPhase {
         val time = at.toTime()

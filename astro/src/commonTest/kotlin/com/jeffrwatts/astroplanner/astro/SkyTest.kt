@@ -168,14 +168,13 @@ class SkyTest {
     }
 
     @Test
-    fun solarMidnightIsTheSunsLowestPointEvenUnderTheMidnightSun() {
+    fun nextSolarMidnightIsTheSunsLowestPointEvenUnderTheMidnightSun() {
         val tromso = GeoLocation(69.65, 18.96, 0.0)
         val sun = SkyTarget.SolarSystem(SolarSystemBody.SUN)
         val near = Instant.parse("2025-06-21T20:00:00Z")
 
-        val midnight = Sky.solarMidnight(tromso, near)
-
-        assertTrue(midnight > near - 12.hours && midnight <= near + 12.hours, "within 12 h of $near: $midnight")
+        val midnight = Sky.nextSolarMidnight(tromso, near)
+        assertTrue(midnight > near && midnight <= near + 24.hours, "the next one after $near: $midnight")
         val low = Sky.position(sun, midnight, tromso).altitudeDegrees
         assertTrue(low > 0.0, "the Sun stays up: $low")
         assertTrue(Sky.position(sun, midnight - 30.minutes, tromso).altitudeDegrees > low)

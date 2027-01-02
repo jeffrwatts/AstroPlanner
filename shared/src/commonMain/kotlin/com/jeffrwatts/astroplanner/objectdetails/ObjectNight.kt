@@ -113,8 +113,9 @@ class ComputeObjectNightUseCase {
         if (night != null && night.darkEnd - night.darkStart >= ObjectNight.MIN_CHART_SPAN) {
             return night.darkStart to night.darkEnd
         }
-        val middle = night?.let { it.darkStart + (it.darkEnd - it.darkStart) / 2 } ?: Sky.solarMidnight(location, at)
         val half = ObjectNight.MIN_CHART_SPAN / 2
+        // With no night, the chart in progress at [at], otherwise the next, as Nights.around picks a night.
+        val middle = night?.let { it.darkStart + (it.darkEnd - it.darkStart) / 2 } ?: Sky.nextSolarMidnight(location, at - half)
         return (middle - half) to (middle + half)
     }
 
