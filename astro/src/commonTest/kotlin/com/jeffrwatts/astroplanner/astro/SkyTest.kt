@@ -168,6 +168,22 @@ class SkyTest {
     }
 
     @Test
+    fun nextSolarMidnightIsTheSunsLowestPointEvenUnderTheMidnightSun() {
+        val tromso = GeoLocation(69.65, 18.96, 0.0)
+        val sun = SkyTarget.SolarSystem(SolarSystemBody.SUN)
+        val near = Instant.parse("2025-06-21T20:00:00Z")
+
+        val midnight = Sky.nextSolarMidnight(tromso, near)
+        assertTrue(midnight > near && midnight <= near + 24.hours, "the next one after $near: $midnight")
+        val low = Sky.position(sun, midnight, tromso).altitudeDegrees
+        assertTrue(low > 0.0, "the Sun stays up: $low")
+        assertTrue(Sky.position(sun, midnight - 30.minutes, tromso).altitudeDegrees > low)
+        assertTrue(Sky.position(sun, midnight + 30.minutes, tromso).altitudeDegrees > low)
+        // Tromsø is 19° east of Greenwich; solar midnight is near 22:45 UT, less the equation of time.
+        assertTrue(abs((midnight - Instant.parse("2025-06-21T22:45:00Z")).inWholeMinutes) < 15, "$midnight")
+    }
+
+    @Test
     fun polarisHasPrecessedWellAwayFromItsJ2000RightAscension() {
         val polaris = SkyTarget.Fixed(2.530301028, 89.264109444)
 

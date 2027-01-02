@@ -16,7 +16,7 @@ import kotlin.time.Instant
 
 /** One object over one night: what the details screen shows and charts. */
 data class ObjectNight(
-    /** The dark period charted; null if there is none (the chart then covers 12 hours). */
+    /** The dark period charted; null if there is none (midnight sun). The chart is the night, or [MIN_CHART_SPAN] around its middle (or around solar midnight) if that is longer. */
     val night: Night?,
     val chartStart: Instant,
     val chartEnd: Instant,
@@ -41,10 +41,28 @@ data class ObjectNight(
     /** The transit, if it falls within the chart. */
     val transitInChart: Instant? get() = transit.takeIf { it in chartStart..chartEnd }
 
+    /**
+     * The part of the chart that is astronomical night; the screens shade the rest. Null if
+     * there is none (midnight sun). The chart reaches past dusk and dawn when the night is short.
+     */
+    val darkSpan: DarkSpan?
+        get() {
+            val dark = night ?: return null
+            val start = maxOf(dark.darkStart, chartStart)
+            val end = minOf(dark.darkEnd, chartEnd)
+            return if (start < end) DarkSpan(start, end) else null
+        }
+
     companion object {
         val SAMPLE_INTERVAL: Duration = 10.minutes
+
+        /** The chart never covers less than this; a shorter night is widened evenly on both sides. */
+        val MIN_CHART_SPAN: Duration = 8.hours
     }
 }
+
+/** Astronomical night within the chart. */
+data class DarkSpan(val start: Instant, val end: Instant)
 
 data class AltitudeSample(val time: Instant, val objectAltitudeDegrees: Double, val moonAltitudeDegrees: Double)
 
@@ -61,8 +79,7 @@ class ComputeObjectNightUseCase {
         minimumAltitudeDegrees: Double = 30.0,
     ): ObjectNight {
         val night = Nights.around(location, at)
-        val start = night?.darkStart ?: (at - 6.hours)
-        val end = night?.darkEnd ?: (at + 6.hours)
+        val (start, end) = chartWindow(night, location, at)
         val moon = SkyTarget.SolarSystem(SolarSystemBody.MOON)
 
         val samples = buildList {
@@ -89,6 +106,17 @@ class ComputeObjectNightUseCase {
             minimumAltitudeDegrees = minimumAltitudeDegrees,
             minimumAltitudeCrossings = crossings(target, location, samples, minimumAltitudeDegrees),
         )
+    }
+
+    /** Dusk to dawn if that spans [ObjectNight.MIN_CHART_SPAN]; else that span around the middle of the night or solar midnight. */
+    private fun chartWindow(night: Night?, location: GeoLocation, at: Instant): Pair<Instant, Instant> {
+        if (night != null && night.darkEnd - night.darkStart >= ObjectNight.MIN_CHART_SPAN) {
+            return night.darkStart to night.darkEnd
+        }
+        val half = ObjectNight.MIN_CHART_SPAN / 2
+        // With no night, the chart in progress at [at], otherwise the next, as Nights.around picks a night.
+        val middle = night?.let { it.darkStart + (it.darkEnd - it.darkStart) / 2 } ?: Sky.nextSolarMidnight(location, at - half)
+        return (middle - half) to (middle + half)
     }
 
     /**

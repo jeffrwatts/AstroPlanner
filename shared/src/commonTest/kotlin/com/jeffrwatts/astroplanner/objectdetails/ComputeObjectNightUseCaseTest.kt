@@ -82,4 +82,58 @@ class ComputeObjectNightUseCaseTest {
         assertTrue(compute(orion, maunaKea, at, minimumAltitudeDegrees = 70.0).minimumAltitudeCrossings.isEmpty())
     }
 
+    @Test
+    fun aLongNightKeepsDuskToDawnAndIsAllDark() {
+        val night = compute(orion, maunaKea, at)
+
+        assertEquals(DarkSpan(night.chartStart, night.chartEnd), night.darkSpan)
+    }
+
+    @Test
+    fun aShortNightIsWidenedEvenlyToEightHours() {
+        val paris = GeoLocation(48.0, 0.0, 0.0)
+        val night = compute(orion, paris, Instant.parse("2025-06-01T00:00:00Z"))
+
+        val dark = night.night!!
+        assertTrue(dark.darkEnd - dark.darkStart < ObjectNight.MIN_CHART_SPAN, "the night is short")
+        assertEquals(ObjectNight.MIN_CHART_SPAN, night.chartEnd - night.chartStart)
+        assertEquals(night.chartStart - dark.darkStart, dark.darkEnd - night.chartEnd, "equal margins around the night")
+        assertEquals(DarkSpan(dark.darkStart, dark.darkEnd), night.darkSpan)
+        assertSamplesSpanTheChart(night)
+    }
+
+    @Test
+    fun withoutAnAstronomicalNightTheChartIsCenteredOnSolarMidnight() {
+        val tromso = GeoLocation(69.65, 18.96, 0.0)
+        val at = Instant.parse("2025-06-21T20:00:00Z")
+        val night = compute(orion, tromso, at)
+
+        assertNull(night.night)
+        assertNull(night.darkSpan)
+        assertEquals(ObjectNight.MIN_CHART_SPAN, night.chartEnd - night.chartStart)
+        val middle = night.chartStart + (night.chartEnd - night.chartStart) / 2
+        assertEquals(Sky.nextSolarMidnight(tromso, at - ObjectNight.MIN_CHART_SPAN / 2), middle)
+        assertSamplesSpanTheChart(night)
+    }
+
+    private fun assertSamplesSpanTheChart(night: ObjectNight) {
+        assertEquals(night.chartStart, night.samples.first().time)
+        assertEquals(night.chartEnd, night.samples.last().time)
+        assertEquals(49, night.samples.size, "8 hours in 10-minute steps, plus the end")
+    }
+
+
+    /** During the day, the coming night is charted, not the one before, as elsewhere in the app. */
+    @Test
+    fun withoutAnAstronomicalNightTheDayShowsTheComingNightAndTheSmallHoursTheCurrentOne() {
+        val tromso = GeoLocation(69.65, 18.96, 0.0)
+        // Solar midnight in Tromsø is near 22:45 UT in late June.
+        val comingMidnight = Sky.nextSolarMidnight(tromso, Instant.parse("2025-06-21T12:00:00Z"))
+
+        val midday = compute(orion, tromso, Instant.parse("2025-06-21T10:00:00Z"))
+        assertTrue(comingMidnight in midday.chartStart..midday.chartEnd, "at 10:00 UT the chart is the coming night")
+
+        val smallHours = compute(orion, tromso, Instant.parse("2025-06-22T01:00:00Z"))
+        assertTrue(comingMidnight in smallHours.chartStart..smallHours.chartEnd, "at 01:00 UT it is still the night in progress")
+    }
 }

@@ -81,6 +81,15 @@ fun NightAltitudeChart(
         fun x(t: Instant) = left + width * ((t - night.chartStart).inWholeMilliseconds / span)
         fun y(alt: Double) = top + height * ((MAX_ALTITUDE - alt.coerceIn(MIN_ALTITUDE, MAX_ALTITUDE)) / (MAX_ALTITUDE - MIN_ALTITUDE)).toFloat()
 
+        // Outside astronomical night (all of it if there is none), lightly shaded.
+        val dark = night.darkSpan
+        if (dark == null) {
+            drawRect(SkyColors.Twilight, topLeft = Offset(left, top), size = Size(width, height))
+        } else {
+            if (dark.start > night.chartStart) drawRect(SkyColors.Twilight, topLeft = Offset(left, top), size = Size(x(dark.start) - left, height))
+            if (dark.end < night.chartEnd) drawRect(SkyColors.Twilight, topLeft = Offset(x(dark.end), top), size = Size(left + width - x(dark.end), height))
+        }
+
         // Below the horizon, shaded.
         drawRect(Color.White.copy(alpha = 0.06f), topLeft = Offset(left, y(0.0)), size = Size(width, bottom - y(0.0)))
 

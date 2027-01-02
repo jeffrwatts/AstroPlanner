@@ -541,6 +541,15 @@ struct NightAltitudeChart: View {
         let series: String
     }
 
+    /// The stretches of the chart outside astronomical night, from the shared `darkSpan`.
+    private func twilightRanges(start: Date, end: Date) -> [(Date, Date)] {
+        guard let dark = night.darkSpan else { return [(start, end)] }
+        var ranges: [(Date, Date)] = []
+        if dark.start.date > start { ranges.append((start, dark.start.date)) }
+        if dark.end.date < end { ranges.append((dark.end.date, end)) }
+        return ranges
+    }
+
     var body: some View {
         let samples = night.samples
         let points = samples.enumerated().flatMap { i, s in
@@ -550,6 +559,11 @@ struct NightAltitudeChart: View {
         let start = night.chartStart.date
         let end = night.chartEnd.date
         Chart {
+            // Outside astronomical night (all of it if there is none), lightly shaded.
+            ForEach(Array(twilightRanges(start: start, end: end).enumerated()), id: \.offset) { _, range in
+                RectangleMark(xStart: .value("Start", range.0), xEnd: .value("End", range.1), yStart: .value("Top", 90), yEnd: .value("Bottom", -90))
+                    .foregroundStyle(SkyColors.twilight)
+            }
             RectangleMark(xStart: .value("Start", start), xEnd: .value("End", end), yStart: .value("Horizon", 0), yEnd: .value("Bottom", -90))
                 .foregroundStyle(.white.opacity(0.06))
             RuleMark(y: .value("Horizon", 0)).foregroundStyle(.white.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1.5))
