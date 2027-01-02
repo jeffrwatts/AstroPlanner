@@ -32,11 +32,13 @@ adding `agent:build`, since anyone with the app can write it.
   review uses, tag everything they send `test_device: true`. The Sentry alert rules that open GitHub
   issues leave those events out. They stay in Sentry, searchable as `test_device:true`.
 - **Test devices**, meaning Google Play's pre-launch devices (Firebase Test Lab, which runs every
-  uploaded build) and any emulator (Play's app review uses them), don't report two failures their
-  setup causes every time: `site.point_details` / `http_429` (their shared
-  addresses use up Open-Meteo's daily limit through other apps) and `appcheck.token` /
+  uploaded build) and any emulator (Play's app review uses them), don't report `appcheck.token` /
   `appcheck.refused` (emulators can never pass Play Integrity). Everything else, crashes
   included, is reported from them as from any phone.
+- **Open-Meteo's daily limit** (`site.point_details` / `http_429`) is reported from no phone. The
+  limit counts requests per network address, and shared addresses (Google's review devices,
+  carriers' shared addresses) reach it through other apps' use (#177). The app can't change that,
+  and adding a site recovers by leaving elevation and time zone to fill in.
 
 ## What is reported
 

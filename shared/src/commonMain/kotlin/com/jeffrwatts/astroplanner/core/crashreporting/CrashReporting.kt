@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * it automatically, and without it Sentry cannot track sessions or tie a crash to a build.
  *
  * [onTestDevice] is true on the devices Google Play's pre-launch report runs each uploaded build on,
- * and on emulators, which Play's app review uses; a few failures their setup causes every time
- * are not reported from them (see [isReportedFrom]). Everything else they send is tagged
+ * and on emulators, which Play's app review uses; App Check failures, which emulators cause every
+ * time, are not reported from them (see [isReportedFrom]). Everything else they send is tagged
  * `test_device: true`.
  */
 fun initCrashReporting(dsn: String, environment: String, release: String, onTestDevice: Boolean = false) {
@@ -66,14 +66,19 @@ private var isTestDevice = false
 internal const val TAG_TEST_DEVICE = "test_device"
 
 /**
- * False for a failure not worth reporting from a test device (Google Play's pre-launch devices, or
- * an emulator such as Play's app review uses), because its setup causes it every time:
- * Open-Meteo's daily limit, which Google's shared addresses reach through other apps' use (#177),
- * and App Check, which emulators can never pass (#184, #185, #196). Everything else, crashes
- * included, is reported from them as from any phone.
+ * False for a failure not worth reporting.
+ *
+ * - Open-Meteo's daily limit, from any phone: it counts requests per network address, and shared
+ *   addresses (Google's review devices, carriers' shared addresses) reach it through other apps'
+ *   use (#177). Nothing in the app can change that, and adding a site recovers by leaving
+ *   elevation and time zone to fill in.
+ * - App Check, from a test device (Google Play's pre-launch devices, or an emulator such as Play's
+ *   app review uses), which emulators can never pass (#184, #185, #196).
+ *
+ * Everything else, crashes included, is reported, from test devices as from any phone.
  */
 internal fun isReportedFrom(failure: HandledFailure, onTestDevice: Boolean): Boolean =
-    !(onTestDevice && (failure.isOpenMeteoLimit || failure.feature in APP_CHECK_FEATURES))
+    !failure.isOpenMeteoLimit && !(onTestDevice && failure.feature in APP_CHECK_FEATURES)
 
 private val HandledFailure.isOpenMeteoLimit: Boolean
     get() = feature == "site.point_details" && reason == "http_429"
